@@ -1324,7 +1324,7 @@ return url;
 
 function streamingCatalogList(listParams, owner, onComplete, onError) {
 var path = String(listParams.url || '').slice(STREAMING_CATALOG_PREFIX.length);
-var match = /^tv\\?network=(\\d+)&sort=(popularity\\.desc|first_air_date\\.desc|vote_average\\.desc|vote_count\\.desc)$/.exec(path);
+var match = /^tv\?network=(\d+)&sort=(popularity\.desc|first_air_date\.desc|vote_average\.desc|vote_count\.desc)$/.exec(path);
 if (!match || typeof owner.get !== 'function') {
 if (typeof onError === 'function') onError();
 return;
