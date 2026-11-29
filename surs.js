@@ -1,6 +1,6 @@
 /**
 * SURS Pro / Fixed & Configurable (Полный контроль над Главным экраном)
-* Версия: 4.0.18 (Hot Discovery 5.0 fresh data on upgrade)
+* Версия: 4.0.19 (Hot Discovery 5.0 fresh data on upgrade)
 * Релиз: сбалансированный рейтинг 8+ с порогами 300/150 голосов; диагностика глубины и отбора.
 *   - Нормализация карточек Trakt (извлечение show/movie/episode, замена {release_year} реальным годом, TMDB-постеры).
 *   - Прямые кнопки на строке: [ ▲ ] на 1 шаг выше, [ ▼ ] на 1 шаг ниже, [ ⤒ В топ ], [ ✓ Вкл ], [ ··· ].
@@ -1297,85 +1297,131 @@ json && Array.isArray(json.results) ? null : 'invalid_response');
 {cache:{life:60*12}});
 } catch(e) { finish(null,'exception'); }
 }
-function streamingCatalogQuery(service, provider, type, mode) {
-var days = streamingDate(mode === 'episodes' ?
-STREAMING_EPISODE_DAYS : STREAMING_PREMIERE_DAYS);
-var base = 'discover/' + type + '?';
-if (mode === 'originals') {
-base += 'with_networks=' + service.id;
-} else {
-base += 'with_watch_providers=' + provider.provider_id +
+
+
+function streamingCatalogQuery(service, provider, sort) {
+var url = 'discover/tv?';
+if (provider) {
+url += 'with_watch_providers=' + provider.provider_id +
 '&watch_region=' + streamingRegion(service) +
 '&with_watch_monetization_types=flatrate|free|ads';
+} else {
+
+
+url += 'with_networks=' + service.id;
 }
-if (mode === 'premieres') {
-var field = type === 'movie' ? 'primary_release_date' : 'first_air_date';
-base += '&' + field + '.gte=' + days.start +
-'&' + field + '.lte=' + days.end +
-'&sort_by=' + field + '.desc';
-} else if (mode === 'episodes') {
-base += '&air_date.gte=' + days.start +
-'&air_date.lte=' + days.end +
-'&sort_by=popularity.desc';
-} else if (mode === 'originals') {
-base += '&first_air_date.gte=' + days.start +
-'&first_air_date.lte=' + days.end +
-'&sort_by=first_air_date.desc';
-} else base += '&sort_by=popularity.desc';
-return STREAMING_CATALOG_PREFIX + base;
+var votes = sort === 'vote_average.desc' ? 15 :
+sort === 'vote_count.desc' ? 30 :
+sort === 'first_air_date.desc' ? 1 : 10;
+url += '&sort_by=' + sort + '&vote_count.gte=' + votes;
+if (sort === 'first_air_date.desc') {
+var dates = streamingDate(STREAMING_PREMIERE_DAYS);
+url += '&first_air_date.gte=' + dates.start +
+'&first_air_date.lte=' + dates.end;
 }
-function streamingCatalogOpen(service, option) {
-function navigate(provider) {
-var title = service.title + ' · ' + option.title;
-Lampa.Activity.push({
-url: streamingCatalogQuery(service,provider,option.type,option.mode),
-source:'SURS', title:title,
-component:'category_full',card_type:'true',page:1
-});
-window.SURS_PERFORMANCE.streaming = {
-service:service.title, region:streamingRegion(service),
-section:option.title, mode:option.mode,
-provider_id:provider ? provider.provider_id : null,
-status:provider ? 'watch_provider' : 'originals_network',
-refreshed_after_minutes:180
-};
+return url;
 }
-if (option.mode === 'originals') return navigate(null);
-streamingResolveProvider(service,option.type,function(provider,error) {
-if (!provider) {
-window.SURS_PERFORMANCE.streaming = {
-service:service.title, region:streamingRegion(service),
-section:option.title,status:error || 'provider_not_listed',
-provider_id:null
-};
-if (Lampa.Noty && Lampa.Noty.show)
-Lampa.Noty.show(service.title + ': TMDB не подтвердил каталог ' +
-streamingRegion(service) +
-'. Доступны подборки оригинальных сериалов.');
+
+function streamingCatalogList(listParams, owner, onComplete, onError) {
+var path = String(listParams.url || '').slice(STREAMING_CATALOG_PREFIX.length);
+var match = /^tv\?network=(\d+)&sort=(popularity\.desc|first_air_date\.desc|vote_average\.desc|vote_count\.desc)$/.exec(path);
+if (!match || typeof owner.get !== 'function') {
+if (typeof onError === 'function') onError();
 return;
 }
-navigate(provider);
+var id = Number(match[1]), sort = match[2];
+var service = globalStreaming.concat(russianStreaming).find(function(item) {
+return item.id === id;
 });
+if (!service) {
+if (typeof onError === 'function') onError();
+return;
+}
+var finished = false, didFallback = false;
+
+
+var requestParams = Object.assign({}, listParams);
+delete requestParams.sort_by;
+delete requestParams.networks;
+delete requestParams.watch_region;
+delete requestParams.watch_providers;
+
+function query(provider, reason) {
+var url = streamingCatalogQuery(service, provider, sort);
+window.SURS_PERFORMANCE.streaming = {
+service: service.title, region: streamingRegion(service),
+section: sort, provider_id: provider ? provider.provider_id : null,
+status: provider ? 'watch_provider' : 'network_fallback',
+fallback_reason: reason || '', refreshed_after_minutes: 180
+};
+try {
+owner.get(url, requestParams, function(json) {
+if (finished) return;
+if (provider && (!json || !Array.isArray(json.results) ||
+!json.results.length) && !didFallback) {
+didFallback = true;
+return query(null, 'provider_empty');
+}
+finished = true;
+if (json && Array.isArray(json.results))
+onComplete(json);
+else if (typeof onError === 'function') onError();
+}, function() {
+if (finished) return;
+if (provider && !didFallback) {
+didFallback = true;
+return query(null, 'provider_request_failed');
+}
+finished = true;
+if (typeof onError === 'function') onError();
+}, STREAMING_CATALOG_CACHE);
+} catch(error) {
+if (finished) return;
+if (provider && !didFallback) {
+didFallback = true;
+return query(null, 'provider_exception');
+}
+finished = true;
+console.error('[SURS] Streaming catalog request failed:', error);
+if (typeof onError === 'function') onError();
+}
 }
 
 
+
+streamingResolveProvider(service, 'tv', function(provider, error) {
+if (finished) return;
+query(provider, provider ? '' : (error || 'provider_not_listed'));
+});
+}
+
 function openStreamingService(service) {
-var options = [
-{title:'Премьеры фильмов · 120 дней',type:'movie',mode:'premieres'},
-{title:'Премьеры сериалов · 120 дней',type:'tv',mode:'premieres'},
-{title:'Сериалы с новыми сериями · 45 дней',type:'tv',mode:'episodes'},
-{title:'Популярные фильмы в каталоге',type:'movie',mode:'popular'},
-{title:'Популярные сериалы в каталоге',type:'tv',mode:'popular'},
-{title:'Оригинальные сериалы · 120 дней',type:'tv',mode:'originals'}
+var sorts = [
+{ title: 'Популярное', sort: 'popularity.desc' },
+{ title: 'Новинки', sort: 'first_air_date.desc' },
+{ title: 'По рейтингу', sort: 'vote_average.desc' },
+{ title: 'Самые оцениваемые', sort: 'vote_count.desc' }
 ];
 Lampa.Select.show({
-title:service.title + ' · ' + streamingRegion(service),
-items:options.map(function(option) {
-return {title:option.title,
-action:function() { streamingCatalogOpen(service,option); }};
+title: service.title,
+items: sorts.map(function(option) {
+return {
+title: option.title,
+action: function() {
+
+
+Lampa.Activity.push({
+url: STREAMING_CATALOG_PREFIX + 'tv?network=' +
+service.id + '&sort=' + option.sort,
+title: service.title + ' · ' + option.title,
+component: 'category_full', source: 'SURS',
+card_type: 'true', page: 1
+});
+}
+};
 }),
-onSelect:function(item) { item.action(); },
-onBack:function() { Lampa.Controller.toggle('content'); }
+onSelect: function(item) { item.action(); },
+onBack: function() { Lampa.Controller.toggle('content'); }
 });
 }
 
@@ -3824,7 +3870,7 @@ var baseUrl = window.__SURS_MAIN_SCRIPT_URL || '';
 var resolved = /\/surs\.js(?:[?#]|$)/.test(baseUrl);
 script.src = resolved ?
 baseUrl.replace(/\/surs\.js(?=[?#]|$)/, '/surs-editor.js') :
-'https://cdn.jsdelivr.net/gh/Alexgood321/lampa-plugins@main/surs-editor.js?v=4.0.18';
+'https://cdn.jsdelivr.net/gh/Alexgood321/lampa-plugins@main/surs-editor.js?v=4.0.19';
 script.async = true;
 function done(error) {
 if (token !== sursEditorRequestToken) return;
@@ -3881,14 +3927,9 @@ this.discovery = false;
 this.list = function(listParams, onComplete, onError) {
 if (listParams && typeof listParams.url === 'string' &&
 listParams.url.indexOf(STREAMING_CATALOG_PREFIX) === 0) {
-var path = listParams.url.slice(STREAMING_CATALOG_PREFIX.length);
-if (!/^discover\/(movie|tv)\?/.test(path) ||
-typeof this.get !== 'function')
-return typeof onError === 'function' && onError();
 
 
-return this.get(path, listParams, onComplete, onError,
-STREAMING_CATALOG_CACHE);
+return streamingCatalogList(listParams, this, onComplete, onError);
 }
 if (listParams && listParams.url === HOT_US_CATALOG_URL) {
 hotCatalog(listParams.page || 1, this, listParams, onComplete, onError);
@@ -4490,7 +4531,7 @@ window.SURS_PERFORMANCE.ready_at = Date.now();
 window.SURS_PERFORMANCE.init_ms = Date.now() - initStartedAt;
 scheduleSursBootRecovery();
 kp8PreloadEnabledSource();
-console.log('SURS Pro v4.0.18 (Hot Discovery 5.0) успешно инициализирован.');
+console.log('SURS Pro v4.0.19 (Hot Discovery 5.0) успешно инициализирован.');
 } catch(err) {
 console.error('[SURS] Ошибка запуска, повторная попытка:', err);
 if (window.surs_retry_count++ < 10) {
@@ -4521,7 +4562,7 @@ return defaults;
 getDefaultSectionShelves: getDefaultSectionShelves,
 hotDiagnostics: function(){return window.SURS_PERFORMANCE.hot_us||{};},
 openHotDiagnostics: openHotDiagnostics,
-version: '4.0.18'
+version: '4.0.19'
 };
 
 

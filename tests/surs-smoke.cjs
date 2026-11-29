@@ -1116,103 +1116,181 @@ test('compact source builds with preserved UI and smaller initial script', () =>
     assert.match(mainSource, /surs-fixed-styles/);
     assert.doesNotMatch(mainSource, /function addEditorStyles\(/);
 });
-test('streaming service menu separates movies, series, episodes and originals',()=>{
-    const app=boot({saved:[{id:'streaming_global',enabled:true}]});
-    const modals=[];
-    app.Lampa.Select={show:modal=>modals.push(modal)};
-    const row=app.getMain()[0];
-    const netflix=row.results.find(x=>x.title==='Netflix');
-    netflix.params.emit.onlyEnter();
-    assert.equal(modals.length,1);
-    assert.ok(modals[0].title.includes('US'));
-    assert.equal(modals[0].items.length,6);
-    assert.ok(modals[0].items.some(x=>x.title.includes('120 дней')));
-    assert.ok(modals[0].items.some(x=>x.title.includes('45 дней')));
-    assert.ok(modals[0].items.some(x=>x.title.includes('Оригинальные')));
+test('streaming menu is exactly the original four options on international and RU platforms',()=>{
+    for(const id of ['streaming_global','streaming_russian']){
+        const app=boot({saved:[{id,enabled:true}]});
+        let menu;
+        app.Lampa.Select={show:x=>menu=x};
+        const row=app.getMain()[0];
+        const target=row.results.find(x=>x.title==='Netflix'||x.title==='Wink');
+        assert.ok(target);
+        target.params.emit.onlyEnter();
+        assert.equal(menu.title,target.title);
+        assert.deepEqual(Array.from(menu.items,x=>x.title),
+            ['Популярное','Новинки','По рейтингу','Самые оцениваемые']);
+    }
 });
-test('Netflix movie premieres use the live US watch provider instead of the TV network',()=>{
+test('Wink every original tab immediately opens a native category without TMDB provider registration',()=>{
+    const app=boot({saved:[{id:'streaming_russian',enabled:true}]});
+    let menu;
+    app.Lampa.Select={show:x=>menu=x};
+    const wink=app.getMain()[0].results.find(x=>x.title==='Wink');
+    wink.params.emit.onlyEnter();
+    for(let i=0;i<menu.items.length;i++){
+        const count=app.navigations.length;
+        menu.items[i].action();
+        assert.equal(app.navigations.length,count+1,'every item must navigate, not show a toast');
+        const page=app.navigations.at(-1);
+        assert.equal(page.component,'category_full');
+        assert.equal(page.source,'SURS');
+        assert.equal(page.page,1);
+        assert.ok(page.url.includes('surs_stream_discover/tv?network=5806&sort='));
+    }
+});
+test('Wink no provider fallback fetches fresh network TV without preventing navigation',()=>{
+    const app=boot({saved:[{id:'streaming_russian',enabled:true}]});
+    let menu;
+    app.Lampa.Select={show:x=>menu=x};
+    app.getMain()[0].results.find(x=>x.title==='Wink').params.emit.onlyEnter();
+    menu.items[1].action();
+    const page=app.navigations.at(-1);
+    const requests=[];
+    app.Lampa.Api.sources.SURS.get=(url,params,done,fail,cache)=>{
+        requests.push({url,params,cache});
+        done({results:[{id:580601,name:'Сериал'}],page:1,total_pages:10});
+    };
+    let result=null;
+    app.Lampa.Api.sources.SURS.list(page,x=>{result=x;},()=>{throw Error('list must not fail')});
+    assert.equal(result.results[0].id,580601);
+    assert.equal(requests.length,1);
+    assert.ok(requests[0].url.includes('with_networks=5806'));
+    assert.ok(requests[0].url.includes('sort_by=first_air_date.desc'));
+    assert.ok(requests[0].url.includes('first_air_date.gte='));
+    assert.ok(requests[0].url.includes('first_air_date.lte='));
+    assert.equal(requests[0].cache.life,180);
+    assert.equal(app.window.SURS_PERFORMANCE.streaming.status,'network_fallback');
+    assert.equal(app.window.SURS_PERFORMANCE.streaming.fallback_reason,'tmdb_unavailable');
+});
+test('Netflix 4-tab menu uses verified watch provider for available US catalog',()=>{
     const app=boot({saved:[{id:'streaming_global',enabled:true}]});
-    let menu, networkCall=null;
+    let menu,lookup=null;
     app.Lampa.Select={show:x=>menu=x};
     app.Lampa.TMDB={api:s=>s,key:()=> 'key'};
     app.Lampa.Network={silent:(url,ok,fail,progress,options)=>{
-        networkCall={url,options};
+        lookup={url,options};
         ok({results:[{provider_id:8,provider_name:'Netflix'}]});
     }};
-    app.getMain()[0].results[0].params.emit.onlyEnter();
+    const netflix=app.getMain()[0].results.find(x=>x.title==='Netflix');
+    netflix.params.emit.onlyEnter();
     menu.items[0].action();
-    assert.match(networkCall.url,/watch\/providers\/movie/);
-    assert.match(networkCall.url,/watch_region=US/);
-    assert.equal(networkCall.options.cache.life,60*12);
-    const activity=app.navigations.at(-1);
-    assert.equal(activity.component,'category_full');
-    assert.equal(activity.source,'SURS');
-    assert.match(activity.url,/^surs_stream_discover\/discover\/movie\?/);
-    assert.match(activity.url,/with_watch_providers=8/);
-    assert.match(activity.url,/watch_region=US/);
-    assert.match(activity.url,/primary_release_date.gte=/);
-    assert.match(activity.url,/primary_release_date.lte=/);
-    assert.doesNotMatch(activity.url,/with_networks=213/);
-});
-test('Russian stream icons resolve RU providers by exact names and do not assume production networks',()=>{
-    const app=boot({saved:[{id:'streaming_russian',enabled:true}]});
-    let modal,requested='';
-    app.Lampa.Select={show:v=>modal=v};
-    app.Lampa.TMDB={api:s=>s,key:()=> 'key'};
-    app.Lampa.Network={silent:(url,ok)=>{
-        requested=url;
-        ok({results:[{provider_id:915,provider_name:'Кинопоиск'}]});
-    }};
-    app.getMain()[0].results[0].params.emit.onlyEnter();
-    assert.match(modal.title,/RU/);
-    modal.items[1].action();
-    assert.match(requested,/watch_region=RU/);
     const page=app.navigations.at(-1);
-    assert.match(page.url,/discover\/tv/);
-    assert.match(page.url,/with_watch_providers=915/);
-    assert.match(page.url,/first_air_date.gte=/);
-    assert.match(page.url,/first_air_date.lte=/);
-    assert.doesNotMatch(page.url,/with_networks=3827/);
+    assert.ok(page,'category must be opened immediately, before provider lookup');
+    const requests=[];
+    app.Lampa.Api.sources.SURS.get=(url,params,done,err,cache)=>{
+        requests.push({url,params,cache});
+        done({results:[{id:81,name:'Фильм'}],page:1,total_pages:3});
+    };
+    let result=null;
+    app.Lampa.Api.sources.SURS.list(page,x=>{result=x;},()=>{throw Error('list must load')});
+    assert.ok(lookup.url.includes('watch/providers/tv'));
+    assert.ok(lookup.url.includes('watch_region=US'));
+    assert.equal(lookup.options.cache.life,720);
+    assert.ok(requests[0].url.includes('with_watch_providers=8'));
+    assert.ok(requests[0].url.includes('watch_region=US'));
+    assert.ok(!requests[0].url.includes('with_networks=213'));
+    assert.ok(requests[0].url.includes('sort_by=popularity.desc'));
+    assert.equal(requests[0].cache.life,180);
+    assert.equal(result.results[0].id,81);
 });
-test('streaming provider lookup fails visibly instead of disguising networks as actual catalogs',()=>{
+test('Apple TV Store is not Apple TV+; absent provider triggers working network catalog',()=>{
     const app=boot({saved:[{id:'streaming_global',enabled:true}]});
-    let menu;const notices=[];
+    let menu;
     app.Lampa.Select={show:x=>menu=x};
     app.Lampa.TMDB={api:s=>s,key:()=> 'key'};
-    app.Lampa.Noty={show:x=>notices.push(x)};
     app.Lampa.Network={silent:(url,ok)=>ok({results:[
         {provider_id:2,provider_name:'Apple TV Store'},
         {provider_id:9,provider_name:'Prime Video'}
     ]})};
-    app.getMain()[0].results[1].params.emit.onlyEnter();
+    app.getMain()[0].results.find(x=>x.title==='Apple TV+').params.emit.onlyEnter();
     menu.items[0].action();
-    assert.equal(app.navigations.length,0);
-    assert.equal(notices.length,1);
-    assert.match(notices[0],/не подтвердил каталог/);
-    assert.equal(app.window.SURS_PERFORMANCE.streaming.status,'provider_not_listed');
-    // Network originals are explicitly marked, and still work without catalog data.
-    menu.items[5].action();
     assert.equal(app.navigations.length,1);
-    assert.match(app.navigations[0].url,/with_networks=2552/);
-    assert.doesNotMatch(app.navigations[0].url,/with_watch_providers=/);
-});
-test('custom streaming CategoryFull applies 3h cache while unrelated catalogs keep original implementation',()=>{
-    const app=boot({saved:[{id:'nav_buttons',enabled:true}]});
-    const called=[];
-    app.Lampa.Api.sources.SURS.get=(url,params,ok,err,cache)=>{
-        called.push({url,page:params.page,cache});
-        ok({results:[{id:1}],page:params.page,total_pages:4});
+    const fetched=[];
+    app.Lampa.Api.sources.SURS.get=(url,params,done,fail,cache)=>{
+        fetched.push({url,cache});done({results:[{id:7,name:'Сериал'}]});
     };
-    let result=null;
+    let result;
+    app.Lampa.Api.sources.SURS.list(app.navigations[0],x=>result=x,()=>{throw Error('fallback failed')});
+    assert.equal(result.results[0].id,7);
+    assert.equal(fetched.length,1);
+    assert.ok(fetched[0].url.includes('with_networks=2552'));
+    assert.ok(!fetched[0].url.includes('with_watch_providers=2'));
+    assert.equal(app.window.SURS_PERFORMANCE.streaming.fallback_reason,'provider_not_listed');
+});
+test('failed or empty provider catalog transparently falls back to original network and completes once',()=>{
+    for(const failMode of ['failed','empty']){
+        const app=boot({saved:[{id:'streaming_global',enabled:true}]});
+        let menu;
+        app.Lampa.Select={show:x=>menu=x};
+        app.Lampa.TMDB={api:s=>s,key:()=> 'key'};
+        app.Lampa.Network={silent:(url,ok)=>ok({results:[{provider_id:8,provider_name:'Netflix'}]})};
+        app.getMain()[0].results.find(x=>x.title==='Netflix').params.emit.onlyEnter();
+        menu.items[2].action();
+        const calls=[];
+        app.Lampa.Api.sources.SURS.get=(url,params,done,fail)=>{
+            calls.push(url);
+            if(calls.length===1){
+                if(failMode==='failed')return fail();
+                return done({results:[]});
+            }
+            done({results:[{id:123,name:'Новая серия'}],page:1});
+        };
+        let success=0;
+        app.Lampa.Api.sources.SURS.list(app.navigations.at(-1),
+            x=>{success++;assert.equal(x.results[0].id,123);},
+            ()=>{throw Error('should fallback instead of reporting failure')});
+        assert.equal(calls.length,2);
+        assert.equal(success,1);
+        assert.ok(calls[0].includes('with_watch_providers=8'));
+        assert.ok(calls[1].includes('with_networks=213'));
+        assert.equal(app.window.SURS_PERFORMANCE.streaming.status,'network_fallback');
+    }
+});
+test('each old streaming sort opens matching TMDB query, and only New restricts premieres to 120 days',()=>{
+    const app=boot({saved:[{id:'streaming_russian',enabled:true}]});
+    let menu;
+    app.Lampa.Select={show:x=>menu=x};
+    app.getMain()[0].results.find(x=>x.title==='Wink').params.emit.onlyEnter();
+    const sorts=['popularity.desc','first_air_date.desc','vote_average.desc','vote_count.desc'];
+    const requests=[];
+    app.Lampa.Api.sources.SURS.get=(url,params,ok,err,cache)=>{
+        requests.push({url,page:params.page,cache,sort_by:params.sort_by});
+        ok({results:[{id:42,name:'Показ'}],page:params.page});
+    };
+    for(let i=0;i<4;i++){
+        menu.items[i].action();
+        const activity=app.navigations.at(-1);
+        const params=Object.assign({},activity,{page:2,sort_by:'popularity.desc'});
+        let result;
+        app.Lampa.Api.sources.SURS.list(params,x=>result=x,()=>{throw Error('load failed')});
+        assert.equal(result.page,2);
+        assert.ok(requests[i].url.includes('sort_by='+sorts[i]));
+        assert.equal(requests[i].sort_by,undefined,'CategoryFull must not override chosen sort');
+        assert.equal(requests[i].page,2);
+        assert.equal(requests[i].cache.life,180);
+        if(i===1){
+            assert.ok(requests[i].url.includes('first_air_date.gte='));
+            assert.ok(requests[i].url.includes('first_air_date.lte='));
+        }else assert.ok(!requests[i].url.includes('first_air_date.gte='));
+    }
+});
+test('invalid virtual streaming URL cannot invoke arbitrary TMDB endpoints',()=>{
+    const app=boot();
+    let failed=0;
+    app.Lampa.Api.sources.SURS.get=()=>{throw Error('unapproved endpoint');};
     app.Lampa.Api.sources.SURS.list({
-        url:'surs_stream_discover/discover/tv?with_watch_providers=8&watch_region=US',
-        page:2
-    },x=>result=x,()=>{throw Error('catalog unexpectedly failed')});
-    assert.equal(called.length,1);
-    assert.match(called[0].url,/^discover\/tv\?/);
-    assert.equal(called[0].page,2);
-    assert.equal(called[0].cache.life,180);
-    assert.equal(result.page,2);
+        url:'surs_stream_discover/movie?network=5806&sort=popularity.desc'
+    },()=>{throw Error('invalid route must fail');},()=>{failed++;});
+    assert.equal(failed,1);
 });
 test('new Russian film and TV shelves use 120-day bounds and exclude future dates',()=>{
     const app=boot({saved:[{id:'rus_movies',enabled:true},{id:'rus_tv',enabled:true}]});
