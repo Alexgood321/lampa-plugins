@@ -1,6 +1,6 @@
 /**
 * SURS Pro / Fixed & Configurable (Полный контроль над Главным экраном)
-* Версия: 4.0.16 (Hot Discovery 5.0 fresh data on upgrade)
+* Версия: 4.0.17 (Hot Discovery 5.0 fresh data on upgrade)
 * Релиз: сбалансированный рейтинг 8+ с порогами 300/150 голосов; диагностика глубины и отбора.
 *   - Нормализация карточек Trakt (извлечение show/movie/episode, замена {release_year} реальным годом, TMDB-постеры).
 *   - Прямые кнопки на строке: [ ▲ ] на 1 шаг выше, [ ▼ ] на 1 шаг ниже, [ ⤒ В топ ], [ ✓ Вкл ], [ ··· ].
@@ -8,7 +8,7 @@
 * Авторы: aviamovie (оригинальная идея) & Lampa Community / Alexgood321 (стабилизация и визуальный редактор)
 *
 * Особенности:
-*   - Полностью вырезан рандом и тасовка (никаких shuffleArray и случайных прыжков полок).
+*   - Порядок полок фиксирован; фильмы в двух полках 2000-х/2010-х обновляют порядок каждые 5 минут при открытии главной.
 *   - Интерактивный редактор полок прямо на ТВ пультом (Вверх ▲ / Вниз ▼ / Скрыть ✕ / Добавить +).
 *   - Быстрый доступ к редактору через кнопку «⚙️ Порядок полок» в верхней строке.
 *   - Все стриминги РФ (Кинопоиск, Premier, Start, Иви, Okko, Kion, Wink) и Мира (Netflix, Apple TV, Disney, HBO...).
@@ -3142,6 +3142,25 @@ callback(prepareResults(json, gm.title + ': Лучшее'));
 }
 
 
+
+function mixClassicMovies(cards, id, slot) {
+var mixed = cards.slice();
+var seed = (Math.imul(slot + 1, 0x9e3779b1) ^
+(id === 'period_00s' ? 0x85ebca77 : 0xc2b2ae3d)) >>> 0;
+if (!seed) seed = 1;
+for (var i = mixed.length - 1; i > 0; i--) {
+seed ^= seed << 13;
+seed ^= seed >>> 17;
+seed ^= seed << 5;
+var n = (seed >>> 0) % (i + 1);
+var tmp = mixed[i];
+mixed[i] = mixed[n];
+mixed[n] = tmp;
+}
+return mixed;
+}
+
+
 if (shelfId === 'period_90s') {
 return function(callback) {
 var url = 'discover/movie?primary_release_date.gte=1990-01-01&primary_release_date.lte=1999-12-31&sort_by=vote_count.desc';
@@ -3154,27 +3173,64 @@ callback(json);
 };
 }
 
-if (shelfId === 'period_00s') {
+if (shelfId === 'period_00s' || shelfId === 'period_10s') {
 return function(callback) {
-var url = 'discover/movie?primary_release_date.gte=2000-01-01&primary_release_date.lte=2009-12-31&sort_by=vote_count.desc';
-owner.get(url, params, function(json) {
-if (!json || !Array.isArray(json.results)) return callback({ results: [] });
-json.results = filterCyrillic(json.results);
-json.title = 'Культовые фильмы 2000-х';
-callback(json);
-}, function() { callback({ results: [] }); });
-};
+var is2000s = shelfId === 'period_00s';
+var from = is2000s ? '2000-01-01' : '2010-01-01';
+var to = is2000s ? '2009-12-31' : '2019-12-31';
+var title = is2000s ? 'Культовые фильмы 2000-х' : 'Хиты кино 2010-х';
+var url = 'discover/movie?primary_release_date.gte=' + from +
+'&primary_release_date.lte=' + to + '&sort_by=vote_count.desc';
+var slot = Math.floor(Date.now() / 300000);
+var pages = {}, firstPage = null, fallback = null;
+var remaining = 3, completed = false;
+
+var deadline = setTimeout(finish, 3000);
+
+function finish() {
+if (completed) return;
+completed = true;
+clearTimeout(deadline);
+var items = [], seen = {};
+for (var p = 1; p <= 3; p++) {
+(pages[p] || []).forEach(function(item) {
+if (!item || item.id == null || seen[item.id]) return;
+seen[item.id] = true;
+items.push(item);
+});
+}
+var result = firstPage || fallback;
+if (!result) return callback({ results: [] });
+var shuffled = mixClassicMovies(filterCyrillic(items), shelfId, slot);
+callback(Object.assign({}, result, {
+title: title, page: 1, results: shuffled.slice(0, 40)
+}));
 }
 
-if (shelfId === 'period_10s') {
-return function(callback) {
-var url = 'discover/movie?primary_release_date.gte=2010-01-01&primary_release_date.lte=2019-12-31&sort_by=vote_count.desc';
-owner.get(url, params, function(json) {
-if (!json || !Array.isArray(json.results)) return callback({ results: [] });
-json.results = filterCyrillic(json.results);
-json.title = 'Хиты кино 2010-х';
-callback(json);
-}, function() { callback({ results: [] }); });
+for (var page = 1; page <= 3; page++) {
+(function(pageNumber) {
+var requestParams = Object.assign({}, params, {page: pageNumber});
+var answered = false;
+function received(json) {
+if (answered) return;
+answered = true;
+if (completed) return;
+if (json && Array.isArray(json.results)) {
+pages[pageNumber] = json.results;
+if (!fallback) fallback = json;
+if (pageNumber === 1) firstPage = json;
+}
+if (--remaining === 0) finish();
+}
+try {
+owner.get(url, requestParams, received, function() {
+received(null);
+});
+} catch (error) {
+received(null);
+}
+})(page);
+}
 };
 }
 
@@ -3619,7 +3675,7 @@ var baseUrl = window.__SURS_MAIN_SCRIPT_URL || '';
 var resolved = /\/surs\.js(?:[?#]|$)/.test(baseUrl);
 script.src = resolved ?
 baseUrl.replace(/\/surs\.js(?=[?#]|$)/, '/surs-editor.js') :
-'https://cdn.jsdelivr.net/gh/Alexgood321/lampa-plugins@main/surs-editor.js?v=4.0.16';
+'https://cdn.jsdelivr.net/gh/Alexgood321/lampa-plugins@main/surs-editor.js?v=4.0.17';
 script.async = true;
 function done(error) {
 if (token !== sursEditorRequestToken) return;
@@ -4274,7 +4330,7 @@ window.SURS_PERFORMANCE.ready_at = Date.now();
 window.SURS_PERFORMANCE.init_ms = Date.now() - initStartedAt;
 scheduleSursBootRecovery();
 kp8PreloadEnabledSource();
-console.log('SURS Pro v4.0.16 (Hot Discovery 5.0) успешно инициализирован.');
+console.log('SURS Pro v4.0.17 (Hot Discovery 5.0) успешно инициализирован.');
 } catch(err) {
 console.error('[SURS] Ошибка запуска, повторная попытка:', err);
 if (window.surs_retry_count++ < 10) {
@@ -4305,7 +4361,7 @@ return defaults;
 getDefaultSectionShelves: getDefaultSectionShelves,
 hotDiagnostics: function(){return window.SURS_PERFORMANCE.hot_us||{};},
 openHotDiagnostics: openHotDiagnostics,
-version: '4.0.16'
+version: '4.0.17'
 };
 
 

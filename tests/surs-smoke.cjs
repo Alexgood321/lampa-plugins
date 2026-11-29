@@ -127,6 +127,86 @@ function boot({ ready = true, saved = null, tv = false, coarse = false, touchPoi
 
 
 
+// Rotation is deliberately limited to the two requested decade shelves.
+function classicFixture(api, {failPageOne=false, failOtherPages=false} = {}) {
+    const calls=[];
+    api.get=(url,params,ok,fail)=>{
+        const is2000s=url.includes('primary_release_date.gte=2000-01-01');
+        const is2010s=url.includes('primary_release_date.gte=2010-01-01');
+        assert.ok(is2000s||is2010s,'only decade rows should fetch TMDB in this fixture');
+        const page=params.page;
+        calls.push({url,page});
+        if((failPageOne && page===1) || (failOtherPages && page>1)) return fail();
+        const decade=is2000s?2000:2010;
+        ok({
+            source:'tmdb',url,page,total_pages:100,
+            results:Array.from({length:20},(_,i)=>({
+                id:decade*10000+page*100+i,
+                title:'Фильм '+decade+' №'+page+'-'+i,
+                release_date:String(decade+(i%10))+'-05-01',
+                vote_count:10000-i-(page-1)*20
+            }))
+        });
+    };
+    return calls;
+}
+test('classic 2000s and 2010s shelves draw from up to 60 candidates each and do not mix decades',()=>{
+    const saved=[{id:'period_00s',enabled:true},{id:'period_10s',enabled:true}];
+    const app=boot({saved});
+    const tick=300000*23456+2000;
+    app.ctx.Date=class extends Date {static now(){return tick;}};
+    const requests=classicFixture(app.Lampa.Api.sources.SURS);
+    const rows=app.getMain();
+    assert.equal(rows.length,2);
+    const byTitle=name=>rows.find(x=>x.title===name);
+    const old=byTitle('Культовые фильмы 2000-х');
+    const newer=byTitle('Хиты кино 2010-х');
+    assert.ok(old && newer);
+    assert.equal(old.results.length,40);
+    assert.equal(newer.results.length,40);
+    assert.equal(new Set(old.results.map(x=>x.id)).size,40);
+    assert.equal(new Set(newer.results.map(x=>x.id)).size,40);
+    assert.ok(old.results.every(x=>Number(x.release_date.slice(0,4))>=2000 && Number(x.release_date.slice(0,4))<=2009));
+    assert.ok(newer.results.every(x=>Number(x.release_date.slice(0,4))>=2010 && Number(x.release_date.slice(0,4))<=2019));
+    assert.deepEqual(requests.map(x=>x.page),[1,2,3,1,2,3]);
+    assert.ok(old.results.some(x=>x.id>=20000000+200 && x.id<20100000));
+    assert.equal(app.stored.get('surs_fixed_shelves_v2'),saved);
+});
+test('classic shelves are stable within five minutes and reshuffle on the next time slot',()=>{
+    const app=boot({saved:[{id:'period_00s',enabled:true},{id:'period_10s',enabled:true}]});
+    let tick=300000*23456+1000;
+    app.ctx.Date=class extends Date {static now(){return tick;}};
+    classicFixture(app.Lampa.Api.sources.SURS);
+    function ids(){
+        return app.getMain().map(row=>Array.from(row.results,x=>x.id));
+    }
+    const first=ids();
+    tick+=298000;
+    const stable=ids();
+    assert.deepEqual(stable,first,'order must not fluctuate on ordinary refreshes in same slot');
+    tick+=1000;
+    const second=ids();
+    assert.notDeepEqual(second[0].slice(0,6),first[0].slice(0,6));
+    assert.notDeepEqual(second[1].slice(0,6),first[1].slice(0,6));
+});
+test('classic decade shelves still render when secondary TMDB pages fail',()=>{
+    const app=boot({saved:[{id:'period_00s',enabled:true},{id:'period_10s',enabled:true}]});
+    classicFixture(app.Lampa.Api.sources.SURS,{failOtherPages:true});
+    const rows=app.getMain();
+    assert.equal(rows.length,2);
+    assert.equal(rows[0].results.length,20);
+    assert.equal(rows[1].results.length,20);
+});
+test('classic decade shelves survive missing first TMDB page and preserve registered source',()=>{
+    const app=boot({saved:[{id:'period_00s',enabled:true}]});
+    classicFixture(app.Lampa.Api.sources.SURS,{failPageOne:true});
+    const rows=app.getMain();
+    assert.equal(rows.length,1);
+    assert.equal(rows[0].results.length,40);
+    assert.equal(rows[0].title,'Культовые фильмы 2000-х');
+    assert.equal(rows[0].source,'tmdb');
+    assert.equal(app.stored.get('source'),'SURS');
+});
 test('native source picker lists all SURS screens without removing existing providers', () => {
     const app = boot();
     const available = app.Lampa.Params.values.source;
