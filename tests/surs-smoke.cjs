@@ -1141,13 +1141,13 @@ test('Netflix movie premieres use the live US watch provider instead of the TV n
     }};
     app.getMain()[0].results[0].params.emit.onlyEnter();
     menu.items[0].action();
-    assert.match(networkCall.url,/watch\\/providers\\/movie/);
+    assert.match(networkCall.url,/watch\/providers\/movie/);
     assert.match(networkCall.url,/watch_region=US/);
     assert.equal(networkCall.options.cache.life,60*12);
     const activity=app.navigations.at(-1);
     assert.equal(activity.component,'category_full');
     assert.equal(activity.source,'SURS');
-    assert.match(activity.url,/^surs_stream_discover\\/discover\\/movie\\?/);
+    assert.match(activity.url,/^surs_stream_discover\/discover\/movie\?/);
     assert.match(activity.url,/with_watch_providers=8/);
     assert.match(activity.url,/watch_region=US/);
     assert.match(activity.url,/primary_release_date.gte=/);
@@ -1168,7 +1168,7 @@ test('Russian stream icons resolve RU providers by exact names and do not assume
     modal.items[1].action();
     assert.match(requested,/watch_region=RU/);
     const page=app.navigations.at(-1);
-    assert.match(page.url,/discover\\/tv/);
+    assert.match(page.url,/discover\/tv/);
     assert.match(page.url,/with_watch_providers=915/);
     assert.match(page.url,/first_air_date.gte=/);
     assert.match(page.url,/first_air_date.lte=/);
@@ -1209,7 +1209,7 @@ test('custom streaming CategoryFull applies 3h cache while unrelated catalogs ke
         page:2
     },x=>result=x,()=>{throw Error('catalog unexpectedly failed')});
     assert.equal(called.length,1);
-    assert.match(called[0].url,/^discover\\/tv\\?/);
+    assert.match(called[0].url,/^discover\/tv\?/);
     assert.equal(called[0].page,2);
     assert.equal(called[0].cache.life,180);
     assert.equal(result.page,2);
@@ -1229,7 +1229,7 @@ test('new Russian film and TV shelves use 120-day bounds and exclude future date
     for(const url of queries){
         assert.match(url,/with_origin_country=RU/);
         assert.ok(url.includes('.gte='+expected),'RU premieres should not use the former 2y window');
-        assert.match(url,/\\.lte=\\d{4}-\\d{2}-\\d{2}/);
+        assert.match(url,/\.lte=\d{4}-\d{2}-\d{2}/);
         assert.doesNotMatch(url,/sort_by=popularity.desc/);
     }
 });
