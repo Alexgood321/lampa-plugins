@@ -62,6 +62,7 @@ jobs:
       - run: node --check scripts/hot-discovery.cjs
       - run: node --check scripts/auto-release-surs-hot.cjs
       - run: node --test tests/surs-hot-release.test.cjs
+      - run: node scripts/auto-release-surs-hot.cjs --check
       - run: node --test tests/surs-store-reconcile.test.cjs
       - run: node --check scripts/kp-demand-history.cjs
       - run: node --check scripts/hot-ranking-4-7.cjs
