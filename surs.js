@@ -1,6 +1,6 @@
 /**
 * SURS Pro / Fixed & Configurable (Полный контроль над Главным экраном)
-* Версия: 4.0.19 (Hot Discovery 5.0 fresh data on upgrade)
+* Версия: 4.0.20 (Hot Discovery 5.0 fresh data on upgrade)
 * Релиз: сбалансированный рейтинг 8+ с порогами 300/150 голосов; диагностика глубины и отбора.
 *   - Нормализация карточек Trakt (извлечение show/movie/episode, замена {release_year} реальным годом, TMDB-постеры).
 *   - Прямые кнопки на строке: [ ▲ ] на 1 шаг выше, [ ▼ ] на 1 шаг ниже, [ ⤒ В топ ], [ ✓ Вкл ], [ ··· ].
@@ -1207,6 +1207,9 @@ pumpSursLogos();
 var STREAMING_CATALOG_PREFIX = 'surs_stream_discover/';
 var STREAMING_CATALOG_CACHE = { life: 60 * 3 }; // minutes; 3h, not TMDB's native 48h list cache
 var STREAMING_PREMIERE_DAYS = 120, STREAMING_EPISODE_DAYS = 45;
+
+
+var STREAMING_CATALOG_NEW_DAYS = 365;
 var streamingProviders = {}, streamingProviderWaiters = {};
 var streamingProviderNames = {
 'Netflix': ['Netflix'],
@@ -1311,11 +1314,14 @@ url += 'with_watch_providers=' + provider.provider_id +
 url += 'with_networks=' + service.id;
 }
 var votes = sort === 'vote_average.desc' ? 15 :
-sort === 'vote_count.desc' ? 30 :
-sort === 'first_air_date.desc' ? 1 : 10;
-url += '&sort_by=' + sort + '&vote_count.gte=' + votes;
+sort === 'vote_count.desc' ? 30 : 10;
+url += '&sort_by=' + sort;
+
+
+if (sort !== 'first_air_date.desc')
+url += '&vote_count.gte=' + votes;
 if (sort === 'first_air_date.desc') {
-var dates = streamingDate(STREAMING_PREMIERE_DAYS);
+var dates = streamingDate(STREAMING_CATALOG_NEW_DAYS);
 url += '&first_air_date.gte=' + dates.start +
 '&first_air_date.lte=' + dates.end;
 }
@@ -3870,7 +3876,7 @@ var baseUrl = window.__SURS_MAIN_SCRIPT_URL || '';
 var resolved = /\/surs\.js(?:[?#]|$)/.test(baseUrl);
 script.src = resolved ?
 baseUrl.replace(/\/surs\.js(?=[?#]|$)/, '/surs-editor.js') :
-'https://cdn.jsdelivr.net/gh/Alexgood321/lampa-plugins@main/surs-editor.js?v=4.0.19';
+'https://cdn.jsdelivr.net/gh/Alexgood321/lampa-plugins@main/surs-editor.js?v=4.0.20';
 script.async = true;
 function done(error) {
 if (token !== sursEditorRequestToken) return;
@@ -4531,7 +4537,7 @@ window.SURS_PERFORMANCE.ready_at = Date.now();
 window.SURS_PERFORMANCE.init_ms = Date.now() - initStartedAt;
 scheduleSursBootRecovery();
 kp8PreloadEnabledSource();
-console.log('SURS Pro v4.0.19 (Hot Discovery 5.0) успешно инициализирован.');
+console.log('SURS Pro v4.0.20 (Hot Discovery 5.0) успешно инициализирован.');
 } catch(err) {
 console.error('[SURS] Ошибка запуска, повторная попытка:', err);
 if (window.surs_retry_count++ < 10) {
@@ -4562,7 +4568,7 @@ return defaults;
 getDefaultSectionShelves: getDefaultSectionShelves,
 hotDiagnostics: function(){return window.SURS_PERFORMANCE.hot_us||{};},
 openHotDiagnostics: openHotDiagnostics,
-version: '4.0.19'
+version: '4.0.20'
 };
 
 
