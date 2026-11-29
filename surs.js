@@ -1231,7 +1231,7 @@ var streamingProviderNames = {
 'СТС': ['СТС', 'STS']
 };
 function streamingCleanName(name) {
-return String(name || '').toLowerCase().replace(/\\+/g, 'plus')
+return String(name || '').toLowerCase().replace(/\+/g, 'plus')
 .replace(/[^a-z0-9а-яё]/g, '');
 }
 function streamingDate(days) {
@@ -3882,7 +3882,7 @@ this.list = function(listParams, onComplete, onError) {
 if (listParams && typeof listParams.url === 'string' &&
 listParams.url.indexOf(STREAMING_CATALOG_PREFIX) === 0) {
 var path = listParams.url.slice(STREAMING_CATALOG_PREFIX.length);
-if (!/^discover\\/(movie|tv)\\?/.test(path) ||
+if (!/^discover\/(movie|tv)\?/.test(path) ||
 typeof this.get !== 'function')
 return typeof onError === 'function' && onError();
 
