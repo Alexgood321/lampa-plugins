@@ -1255,7 +1255,7 @@ test('failed or empty provider catalog transparently falls back to original netw
         assert.equal(app.window.SURS_PERFORMANCE.streaming.status,'network_fallback');
     }
 });
-test('each old streaming sort opens matching TMDB query, and only New restricts premieres to 120 days',()=>{
+test('each old streaming sort keeps its behavior; only Novinki uses a 365-day window',()=>{
     const app=boot({saved:[{id:'streaming_russian',enabled:true}]});
     let menu;
     app.Lampa.Select={show:x=>menu=x};
@@ -1278,10 +1278,38 @@ test('each old streaming sort opens matching TMDB query, and only New restricts 
         assert.equal(requests[i].page,2);
         assert.equal(requests[i].cache.life,180);
         if(i===1){
-            assert.ok(requests[i].url.includes('first_air_date.gte='));
-            assert.ok(requests[i].url.includes('first_air_date.lte='));
-        }else assert.ok(!requests[i].url.includes('first_air_date.gte='));
+            const min=new Date();min.setUTCDate(min.getUTCDate()-365);
+            const max=new Date().toISOString().slice(0,10);
+            assert.ok(requests[i].url.includes('first_air_date.gte='+min.toISOString().slice(0,10)));
+            assert.ok(requests[i].url.includes('first_air_date.lte='+max));
+            assert.ok(!requests[i].url.includes('vote_count.gte='),'unrated new releases must be eligible');
+        }else {
+            assert.ok(!requests[i].url.includes('first_air_date.gte='),'only Novinki is date-limited');
+            assert.ok(requests[i].url.includes('vote_count.gte='),'ratings/popularity retain quality gates');
+        }
     }
+});
+test('international streaming Novinki also uses 365 days and still preserves four original tabs',()=>{
+    const app=boot({saved:[{id:'streaming_global',enabled:true}]});
+    let menu;
+    app.Lampa.Select={show:x=>menu=x};
+    app.getMain()[0].results.find(x=>x.title==='Netflix').params.emit.onlyEnter();
+    assert.deepEqual(Array.from(menu.items,x=>x.title),
+        ['Популярное','Новинки','По рейтингу','Самые оцениваемые']);
+    menu.items[1].action();
+    const page=app.navigations.at(-1),calls=[];
+    app.Lampa.Api.sources.SURS.get=(url,params,done,fail,cache)=>{
+        calls.push({url,cache});
+        done({results:[{id:300,name:'Сериал без оценок',vote_count:0}],page:1,total_pages:1});
+    };
+    let result=null;
+    app.Lampa.Api.sources.SURS.list(page,x=>{result=x;},()=>{throw Error('new releases failed')});
+    assert.equal(result.results.length,1);
+    const min=new Date();min.setUTCDate(min.getUTCDate()-365);
+    assert.ok(calls[0].url.includes('first_air_date.gte='+min.toISOString().slice(0,10)));
+    assert.ok(calls[0].url.includes('first_air_date.lte='+new Date().toISOString().slice(0,10)));
+    assert.ok(!calls[0].url.includes('vote_count.gte='),'fresh releases with no votes are not excluded');
+    assert.equal(calls[0].cache.life,180);
 });
 test('invalid virtual streaming URL cannot invoke arbitrary TMDB endpoints',()=>{
     const app=boot();
