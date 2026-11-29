@@ -94,8 +94,21 @@ function main() {
   const oldManifest = fs.existsSync(manifestPath) ?
     JSON.parse(fs.readFileSync(manifestPath, 'utf8')) : null;
   const currentVersion = readVersion(currentSource).version;
+  // Standalone SURS feature releases may increase the plugin version without
+  // changing Hot Discovery's fingerprint. The manifest tracks that release but
+  // must not prevent a later data-only refresh.
   if (oldManifest && oldManifest.version !== currentVersion) {
-    throw new Error('SURS version drift: manifest ' + oldManifest.version + ', source ' + currentVersion);
+    const compiled = fs.readFileSync(pluginPath, 'utf8');
+    if (!compiled.includes("version: '" + currentVersion + "'")) {
+      throw new Error('SURS version drift: compiled plugin disagrees with source ' + currentVersion);
+    }
+    if (oldManifest.source_sha256 === currentFingerprint) {
+      if (!checkOnly) {
+        oldManifest.version = currentVersion;
+        fs.writeFileSync(manifestPath, JSON.stringify(oldManifest, null, 2) + '\n');
+      }
+    }
+    // A changed algorithm is released from the latest plugin version below.
   }
   if (oldManifest && oldManifest.source_sha256 === currentFingerprint) {
     if (oldManifest.algorithm !== feed.algorithm) {
