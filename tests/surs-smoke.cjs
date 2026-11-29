@@ -1237,7 +1237,7 @@ test('streaming network preview explicitly shows only recently premiered origina
     const app=boot({saved:[{id:'stream_kinopoisk',enabled:true}]});
     let requested;
     app.Lampa.Api.sources.SURS.get=(url,params,ok)=>{
-        requested=url;ok({results:[{id:5,title:'Series'}]});
+        requested=url;ok({results:[{id:5,title:'Сериал'}]});
     };
     const row=app.getMain()[0];
     assert.match(row.title,/Премьеры сериалов за 120 дней/);
