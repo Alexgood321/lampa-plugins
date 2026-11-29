@@ -69,6 +69,7 @@ jobs:
         if: steps.compute.outputs.status == 'generated'
         run: |
           node scripts/auto-release-surs-hot.cjs
+          node scripts/auto-release-surs-hot.cjs --check
           node scripts/build-surs.cjs --check
           node --check surs.js
           node tests/surs-smoke.cjs >/dev/null
