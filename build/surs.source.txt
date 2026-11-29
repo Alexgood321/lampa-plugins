@@ -1,6 +1,6 @@
 /**
  * SURS Pro / Fixed & Configurable (Полный контроль над Главным экраном)
- * Версия: 4.0.17 (Hot Discovery 5.0 fresh data on upgrade)
+ * Версия: 4.0.18 (Hot Discovery 5.0 fresh data on upgrade)
  * Релиз: сбалансированный рейтинг 8+ с порогами 300/150 голосов; диагностика глубины и отбора.
  *   - Нормализация карточек Trakt (извлечение show/movie/episode, замена {release_year} реальным годом, TMDB-постеры).
  *   - Прямые кнопки на строке: [ ▲ ] на 1 шаг выше, [ ▼ ] на 1 шаг ниже, [ ⤒ В топ ], [ ✓ Вкл ], [ ··· ].
@@ -1202,37 +1202,180 @@ surs_new: '<svg fill="#ffffff" version="1.1" id="Capa_1" xmlns="http://www.w3.or
         pumpSursLogos();
     }
 
-    // Открытие каталога стриминга по клику
-    function openStreamingService(service) {
-        var isGlobal = globalStreaming.some(function(s){ return s.id === service.id; });
-        var sorts = [
-            { title: 'Популярное', sort: 'popularity.desc', params: '&vote_count.gte=10' },
-            { title: 'Новинки', sort: 'first_air_date.desc', params: '&vote_count.gte=5' },
-            { title: 'По рейтингу', sort: 'vote_average.desc', params: '&vote_count.gte=15' },
-            { title: 'Самые оцениваемые', sort: 'vote_count.desc', params: '&vote_count.gte=30' }
-        ];
-
-        var items = sorts.map(function (s) {
-            return {
-                title: s.title,
-                action: function () {
-                    Lampa.Activity.push({
-                        url: 'discover/tv?with_networks=' + service.id + s.params,
-                        title: service.title + ' · ' + s.title,
-                        component: 'category_full',
-                        card_type: 'true',
-                        sort_by: s.sort,
-                        page: 1
-                    });
-                }
+    // Streaming providers and TV networks are two DIFFERENT TMDB entities.
+    // Network IDs cannot prove the title is watchable on the platform.
+    var STREAMING_CATALOG_PREFIX = 'surs_stream_discover/';
+    var STREAMING_CATALOG_CACHE = { life: 60 * 3 }; // minutes; 3h, not TMDB's native 48h list cache
+    var STREAMING_PREMIERE_DAYS = 120, STREAMING_EPISODE_DAYS = 45;
+    var streamingProviders = {}, streamingProviderWaiters = {};
+    var streamingProviderNames = {
+        'Netflix': ['Netflix'],
+        'Apple TV+': ['Apple TV+', 'Apple TV Plus'],
+        'Disney+': ['Disney+', 'Disney Plus'],
+        'Amazon Prime Video': ['Amazon Prime Video', 'Prime Video'],
+        'Max': ['Max', 'HBO Max'],
+        'Paramount+': ['Paramount+', 'Paramount Plus'],
+        'Peacock': ['Peacock', 'Peacock Premium'],
+        'Hulu': ['Hulu'],
+        'HBO': ['HBO'],
+        'Starz': ['Starz'],
+        'Кинопоиск HD': ['Kinopoisk', 'Кинопоиск', 'Kinopoisk HD'],
+        'Premier': ['Premier', 'TNT Premier'],
+        'Start': ['Start', 'START'],
+        'ИВИ': ['Ivi', 'Иви'],
+        'Okko': ['Okko'],
+        'KION': ['KION'],
+        'Wink': ['Wink'],
+        'More.TV': ['More TV', 'more.tv'],
+        'ТНТ': ['ТНТ', 'TNT'],
+        'СТС': ['СТС', 'STS']
+    };
+    function streamingCleanName(name) {
+        return String(name || '').toLowerCase().replace(/\\+/g, 'plus')
+            .replace(/[^a-z0-9а-яё]/g, '');
+    }
+    function streamingDate(days) {
+        var today = new Date();
+        var end = today.toISOString().slice(0, 10);
+        today.setUTCDate(today.getUTCDate() - days);
+        return {start: today.toISOString().slice(0, 10), end: end};
+    }
+    function streamingRegion(service) {
+        return russianStreaming.some(function(s) { return s.id === service.id; }) ? 'RU' : 'US';
+    }
+    // A provider match must be exact after normalizing names, not a fuzzy
+    // substring (Apple TV Store must never be treated as Apple TV+).
+    function streamingFindProvider(service, raw) {
+        var names = streamingProviderNames[service.title] || [service.title];
+        var allowed = names.map(streamingCleanName);
+        if (!raw || !Array.isArray(raw.results)) return null;
+        return raw.results.find(function(p) {
+            return p && Number(p.provider_id) > 0 &&
+                allowed.indexOf(streamingCleanName(p.provider_name)) !== -1;
+        }) || null;
+    }
+    function streamingResolveProvider(service, type, done) {
+        var region = streamingRegion(service), key = region + ':' + type;
+        var cached = streamingProviders[key];
+        if (cached && Date.now() - cached.at < 12 * 3600000) {
+            done(streamingFindProvider(service, cached.data), null);
+            return;
+        }
+        if (streamingProviderWaiters[key]) {
+            streamingProviderWaiters[key].push(function(raw,error) {
+                done(streamingFindProvider(service, raw),error);
+            });
+            return;
+        }
+        streamingProviderWaiters[key] = [function(raw,error) {
+            done(streamingFindProvider(service,raw),error);
+        }];
+        var finished = false, timer = setTimeout(function() {
+            finish(null,'timeout');
+        }, 4000);
+        function finish(raw,error) {
+            if (finished) return;
+            finished = true; clearTimeout(timer);
+            if (raw && Array.isArray(raw.results))
+                streamingProviders[key] = {at:Date.now(),data:raw};
+            var callbacks = streamingProviderWaiters[key] || [];
+            delete streamingProviderWaiters[key];
+            callbacks.forEach(function(fn) { try { fn(raw,error); } catch(e) {} });
+        }
+        try {
+            if (!Lampa.Network || typeof Lampa.Network.silent !== 'function' ||
+                !Lampa.TMDB || typeof Lampa.TMDB.api !== 'function' ||
+                typeof Lampa.TMDB.key !== 'function')
+                return finish(null,'tmdb_unavailable');
+            var url = Lampa.TMDB.api('watch/providers/' + type +
+                '?api_key=' + encodeURIComponent(Lampa.TMDB.key()) +
+                '&watch_region=' + region);
+            Lampa.Network.silent(url, function(json) {
+                finish(json && Array.isArray(json.results) ? json : null,
+                    json && Array.isArray(json.results) ? null : 'invalid_response');
+            }, function() { finish(null,'network'); }, false,
+                {cache:{life:60*12}});
+        } catch(e) { finish(null,'exception'); }
+    }
+    function streamingCatalogQuery(service, provider, type, mode) {
+        var days = streamingDate(mode === 'episodes' ?
+            STREAMING_EPISODE_DAYS : STREAMING_PREMIERE_DAYS);
+        var base = 'discover/' + type + '?';
+        if (mode === 'originals') {
+            base += 'with_networks=' + service.id;
+        } else {
+            base += 'with_watch_providers=' + provider.provider_id +
+                '&watch_region=' + streamingRegion(service) +
+                '&with_watch_monetization_types=flatrate|free|ads';
+        }
+        if (mode === 'premieres') {
+            var field = type === 'movie' ? 'primary_release_date' : 'first_air_date';
+            base += '&' + field + '.gte=' + days.start +
+                '&' + field + '.lte=' + days.end +
+                '&sort_by=' + field + '.desc';
+        } else if (mode === 'episodes') {
+            base += '&air_date.gte=' + days.start +
+                '&air_date.lte=' + days.end +
+                '&sort_by=popularity.desc';
+        } else if (mode === 'originals') {
+            base += '&first_air_date.gte=' + days.start +
+                '&first_air_date.lte=' + days.end +
+                '&sort_by=first_air_date.desc';
+        } else base += '&sort_by=popularity.desc';
+        return STREAMING_CATALOG_PREFIX + base;
+    }
+    function streamingCatalogOpen(service, option) {
+        function navigate(provider) {
+            var title = service.title + ' · ' + option.title;
+            Lampa.Activity.push({
+                url: streamingCatalogQuery(service,provider,option.type,option.mode),
+                source:'SURS', title:title,
+                component:'category_full',card_type:'true',page:1
+            });
+            window.SURS_PERFORMANCE.streaming = {
+                service:service.title, region:streamingRegion(service),
+                section:option.title, mode:option.mode,
+                provider_id:provider ? provider.provider_id : null,
+                status:provider ? 'watch_provider' : 'originals_network',
+                refreshed_after_minutes:180
             };
+        }
+        if (option.mode === 'originals') return navigate(null);
+        streamingResolveProvider(service,option.type,function(provider,error) {
+            if (!provider) {
+                window.SURS_PERFORMANCE.streaming = {
+                    service:service.title, region:streamingRegion(service),
+                    section:option.title,status:error || 'provider_not_listed',
+                    provider_id:null
+                };
+                if (Lampa.Noty && Lampa.Noty.show)
+                    Lampa.Noty.show(service.title + ': TMDB не подтвердил каталог ' +
+                        streamingRegion(service) +
+                        '. Доступны подборки оригинальных сериалов.');
+                return;
+            }
+            navigate(provider);
         });
-
+    }
+    // Clicking an icon does not query any catalog. The selected section is
+    // requested when opened; native CategoryFull pagination stays intact.
+    function openStreamingService(service) {
+        var options = [
+            {title:'Премьеры фильмов · 120 дней',type:'movie',mode:'premieres'},
+            {title:'Премьеры сериалов · 120 дней',type:'tv',mode:'premieres'},
+            {title:'Сериалы с новыми сериями · 45 дней',type:'tv',mode:'episodes'},
+            {title:'Популярные фильмы в каталоге',type:'movie',mode:'popular'},
+            {title:'Популярные сериалы в каталоге',type:'tv',mode:'popular'},
+            {title:'Оригинальные сериалы · 120 дней',type:'tv',mode:'originals'}
+        ];
         Lampa.Select.show({
-            title: service.title,
-            items: items,
-            onSelect: function (i) { i.action(); },
-            onBack: function () { Lampa.Controller.toggle('content'); }
+            title:service.title + ' · ' + streamingRegion(service),
+            items:options.map(function(option) {
+                return {title:option.title,
+                    action:function() { streamingCatalogOpen(service,option); }};
+            }),
+            onSelect:function(item) { item.action(); },
+            onBack:function() { Lampa.Controller.toggle('content'); }
         });
     }
 
@@ -3018,9 +3161,9 @@ surs_new: '<svg fill="#ffffff" version="1.1" id="Capa_1" xmlns="http://www.w3.or
             return function(callback) {
                 var d = new Date();
                 var end = d.toISOString().split('T')[0];
-                d.setMonth(d.getMonth() - 6);
+                d.setUTCDate(d.getUTCDate() - 120);
                 var start = d.toISOString().split('T')[0];
-                var url = 'discover/movie?sort_by=popularity.desc&primary_release_date.gte=' + start + '&primary_release_date.lte=' + end + '&vote_count.gte=30';
+                var url = 'discover/movie?sort_by=primary_release_date.desc&primary_release_date.gte=' + start + '&primary_release_date.lte=' + end + '&vote_count.gte=10';
                 owner.get(url, params, function(json) {
                     callback(prepareResults(json, 'Свежие новинки кино'));
                 }, function() { callback({ results: [] }); });
@@ -3031,9 +3174,9 @@ surs_new: '<svg fill="#ffffff" version="1.1" id="Capa_1" xmlns="http://www.w3.or
         if (shelfId === 'new_tv') {
             return function(callback) {
                 var d = new Date();
-                d.setFullYear(d.getFullYear() - 1);
+                d.setUTCDate(d.getUTCDate() - 120);
                 var start = d.toISOString().split('T')[0];
-                var url = 'discover/tv?sort_by=popularity.desc&first_air_date.gte=' + start + '&vote_count.gte=20';
+                var url = 'discover/tv?sort_by=first_air_date.desc&first_air_date.gte=' + start + '&first_air_date.lte=' + new Date().toISOString().slice(0,10) + '&vote_count.gte=5';
                 owner.get(url, params, function(json) {
                     callback(prepareResults(json, 'Свежие новинки сериалов'));
                 }, function() { callback({ results: [] }); });
@@ -3044,9 +3187,9 @@ surs_new: '<svg fill="#ffffff" version="1.1" id="Capa_1" xmlns="http://www.w3.or
         if (shelfId === 'rus_movies') {
             return function(callback) {
                 var d = new Date();
-                d.setFullYear(d.getFullYear() - 2);
+                d.setUTCDate(d.getUTCDate() - 120);
                 var start = d.toISOString().split('T')[0];
-                var url = 'discover/movie?with_origin_country=RU&sort_by=primary_release_date.desc&primary_release_date.gte=' + start + '&vote_count.gte=3';
+                var url = 'discover/movie?with_origin_country=RU&sort_by=primary_release_date.desc&primary_release_date.gte=' + start + '&primary_release_date.lte=' + new Date().toISOString().slice(0,10) + '&vote_count.gte=3';
                 owner.get(url, params, function(json) {
                     callback(prepareResults(json, 'Российские фильмы (Новинки)'));
                 }, function() { callback({ results: [] }); });
@@ -3057,9 +3200,9 @@ surs_new: '<svg fill="#ffffff" version="1.1" id="Capa_1" xmlns="http://www.w3.or
         if (shelfId === 'rus_tv') {
             return function(callback) {
                 var d = new Date();
-                d.setFullYear(d.getFullYear() - 2);
+                d.setUTCDate(d.getUTCDate() - 120);
                 var start = d.toISOString().split('T')[0];
-                var url = 'discover/tv?with_origin_country=RU&sort_by=first_air_date.desc&first_air_date.gte=' + start + '&vote_count.gte=3';
+                var url = 'discover/tv?with_origin_country=RU&sort_by=first_air_date.desc&first_air_date.gte=' + start + '&first_air_date.lte=' + new Date().toISOString().slice(0,10) + '&vote_count.gte=3';
                 owner.get(url, params, function(json) {
                     callback(prepareResults(json, 'Российские сериалы (Новинки)'));
                 }, function() { callback({ results: [] }); });
@@ -3085,9 +3228,15 @@ surs_new: '<svg fill="#ffffff" version="1.1" id="Capa_1" xmlns="http://www.w3.or
         if (streamMap[shelfId]) {
             var sm = streamMap[shelfId];
             return function(callback) {
-                var url = 'discover/tv?with_networks=' + sm.id + '&sort_by=popularity.desc&vote_count.gte=5';
+                // This is a NETWORK/ORIGINALS lane, not proof of streaming
+                // availability. Recent 120-day premieres only.
+                var windowDates = streamingDate(STREAMING_PREMIERE_DAYS);
+                var url = 'discover/tv?with_networks=' + sm.id +
+                    '&first_air_date.gte=' + windowDates.start +
+                    '&first_air_date.lte=' + windowDates.end +
+                    '&sort_by=first_air_date.desc&vote_count.gte=1';
                 owner.get(url, params, function(json) {
-                    callback(prepareResults(json, sm.title + ': Популярное'));
+                    callback(prepareResults(json, sm.title + ': Премьеры сериалов за 120 дней'));
                 }, function() { callback({ results: [] }); });
             };
         }
@@ -3675,7 +3824,7 @@ surs_new: '<svg fill="#ffffff" version="1.1" id="Capa_1" xmlns="http://www.w3.or
         var resolved = /\/surs\.js(?:[?#]|$)/.test(baseUrl);
         script.src = resolved ?
             baseUrl.replace(/\/surs\.js(?=[?#]|$)/, '/surs-editor.js') :
-            'https://cdn.jsdelivr.net/gh/Alexgood321/lampa-plugins@main/surs-editor.js?v=4.0.17';
+            'https://cdn.jsdelivr.net/gh/Alexgood321/lampa-plugins@main/surs-editor.js?v=4.0.18';
         script.async = true;
         function done(error) {
             if (token !== sursEditorRequestToken) return;
@@ -3730,6 +3879,17 @@ surs_new: '<svg fill="#ffffff" version="1.1" id="Capa_1" xmlns="http://www.w3.or
             // Use the standard Lampa category_full screen and its native pagination.
             // Other categories keep the original TMDB implementation unchanged.
             this.list = function(listParams, onComplete, onError) {
+                if (listParams && typeof listParams.url === 'string' &&
+                    listParams.url.indexOf(STREAMING_CATALOG_PREFIX) === 0) {
+                    var path = listParams.url.slice(STREAMING_CATALOG_PREFIX.length);
+                    if (!/^discover\\/(movie|tv)\\?/.test(path) ||
+                        typeof this.get !== 'function')
+                        return typeof onError === 'function' && onError();
+                    // TMDB parent.list hardcodes 48h cache. Our streaming
+                    // selections use 3h and only refresh while they are opened.
+                    return this.get(path, listParams, onComplete, onError,
+                        STREAMING_CATALOG_CACHE);
+                }
                 if (listParams && listParams.url === HOT_US_CATALOG_URL) {
                     hotCatalog(listParams.page || 1, this, listParams, onComplete, onError);
                     return;
@@ -4330,7 +4490,7 @@ surs_new: '<svg fill="#ffffff" version="1.1" id="Capa_1" xmlns="http://www.w3.or
             window.SURS_PERFORMANCE.init_ms = Date.now() - initStartedAt;
             scheduleSursBootRecovery();
             kp8PreloadEnabledSource();
-            console.log('SURS Pro v4.0.17 (Hot Discovery 5.0) успешно инициализирован.');
+            console.log('SURS Pro v4.0.18 (Hot Discovery 5.0) успешно инициализирован.');
         } catch(err) {
             console.error('[SURS] Ошибка запуска, повторная попытка:', err);
             if (window.surs_retry_count++ < 10) {
@@ -4361,7 +4521,7 @@ surs_new: '<svg fill="#ffffff" version="1.1" id="Capa_1" xmlns="http://www.w3.or
         getDefaultSectionShelves: getDefaultSectionShelves,
         hotDiagnostics: function(){return window.SURS_PERFORMANCE.hot_us||{};},
         openHotDiagnostics: openHotDiagnostics,
-        version: '4.0.17'
+        version: '4.0.18'
     };
 
     // Запуск плагина с поддержкой как ранней, так и поздней загрузки
