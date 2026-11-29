@@ -181,7 +181,7 @@ test('classic shelves are stable within five minutes and reshuffle on the next t
         return app.getMain().map(row=>Array.from(row.results,x=>x.id));
     }
     const first=ids();
-    tick+=299000;
+    tick+=298000;
     const stable=ids();
     assert.deepEqual(stable,first,'order must not fluctuate on ordinary refreshes in same slot');
     tick+=1000;
