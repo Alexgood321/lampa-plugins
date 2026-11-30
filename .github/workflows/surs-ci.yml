@@ -87,6 +87,7 @@ jobs:
       - run: node --check tests/num-series-smoke.cjs
       - run: node --check tests/surs-smoke.cjs
       - run: node tests/surs-smoke.cjs
+      - run: node --test tests/surs-adaptive-cache.test.cjs
       - run: node tests/num-series-smoke.cjs
       - name: Real Hot 5.0 dry-run and current top-40 comparison (no publish)
         if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (startsWith(github.head_ref, 'feat/hot-discovery-') || startsWith(github.head_ref, 'fix/hot-discovery-'))

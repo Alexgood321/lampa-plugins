@@ -2935,7 +2935,7 @@ surs_new: '<svg fill="#ffffff" version="1.1" id="Capa_1" xmlns="http://www.w3.or
         return {get:get, metrics:metrics, size:function(){return {entries:Object.keys(entries).length, bytes:bytes};}};
     }
 
-    var adaptiveShelfCache = createAdaptiveShelfCache(function(){return Date.now();}, setTimeout, Lampa.Storage);
+    var adaptiveShelfCache = null;
     function adaptiveShelfPolicy(id) {
         if (/^(new_movies|new_tv|rus_movies|rus_tv|core_now_playing)$/.test(id) || /^stream_/.test(id)) return [1,24];
         if (/^(trend_movies|trend_tv|turkish_tv|korean_tv|anime)$/.test(id)) return [3,48];
@@ -2955,6 +2955,7 @@ surs_new: '<svg fill="#ffffff" version="1.1" id="Capa_1" xmlns="http://www.w3.or
     function adaptiveShelfOwner(id, owner) {
         var policy = adaptiveShelfPolicy(id);
         if (!policy) return owner;
+        if (!adaptiveShelfCache) adaptiveShelfCache = createAdaptiveShelfCache(function(){return Date.now();}, setTimeout, Lampa.Storage);
         var proxy = Object.create(owner);
         proxy.get = function(url, params, ok, fail) {
             var key;
@@ -2964,7 +2965,8 @@ surs_new: '<svg fill="#ffffff" version="1.1" id="Capa_1" xmlns="http://www.w3.or
                     if (params && params[k] !== undefined) relevant[k] = params[k];
                 });
                 var scope = ['tmdb_lang','tmdb_only_released','cirillic','language','region','tmdb_region','adult','child','tmdb_proxy'].map(function(k){return Lampa.Storage.field(k);});
-                scope.push(!!(Lampa.Permit && Lampa.Permit.child_small));
+                var profile = (Lampa.Storage.get('account', {}) || {}).profile || {};
+            scope.push(!!(Lampa.Permit && Lampa.Permit.child_small), !!profile.child, profile.child ? Number(profile.age) || 0 : 0);
                 key = JSON.stringify(adaptiveStable(['tmdb',id,url,relevant,scope]));
             } catch(err) { return owner.get(url,params,ok,fail); }
             adaptiveShelfCache.get(key,policy[0]*3600000,policy[1]*3600000,
