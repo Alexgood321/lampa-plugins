@@ -1,6 +1,6 @@
 /**
 * SURS Pro / Fixed & Configurable (Полный контроль над Главным экраном)
-* Версия: 4.0.31 (Hot Discovery 6.0 fresh data on upgrade)
+* Версия: 4.0.32 (Hot Discovery 6.0 fresh data on upgrade)
 * Релиз: сбалансированный рейтинг 8+ с порогами 300/150 голосов; диагностика глубины и отбора.
 *   - Нормализация карточек Trakt (извлечение show/movie/episode, замена {release_year} реальным годом, TMDB-постеры).
 *   - Прямые кнопки на строке: [ ▲ ] на 1 шаг выше, [ ▼ ] на 1 шаг ниже, [ ⤒ В топ ], [ ✓ Вкл ], [ ··· ].
@@ -26,7 +26,8 @@ return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c
 });
 }
 
-if (window.plugin_surs_fixed_ready) return;
+if (window.plugin_surs_fixed_ready || window.__SURS_LIFECYCLE_432) return;
+window.__SURS_LIFECYCLE_432 = true;
 window.surs_retry_count = window.surs_retry_count || 0;
 
 
@@ -4192,7 +4193,7 @@ var baseUrl = window.__SURS_MAIN_SCRIPT_URL || '';
 var resolved = /\/surs\.js(?:[?#]|$)/.test(baseUrl);
 script.src = resolved ?
 baseUrl.replace(/\/surs\.js(?=[?#]|$)/, '/surs-editor.js') :
-'https://cdn.jsdelivr.net/gh/Alexgood321/lampa-plugins@main/surs-editor.js?v=4.0.31';
+'https://cdn.jsdelivr.net/gh/Alexgood321/lampa-plugins@main/surs-editor.js?v=4.0.32';
 script.async = true;
 var completed = false, timer;
 function done(error) {
@@ -4281,6 +4282,19 @@ if (typeof onError === 'function') onError();
 
 this.main = function(params, onComplete, onError) {
 params = params || {};
+var lifecycle = sursRecordLoad(params, mode);
+var complete = onComplete, fail = onError;
+onComplete = function(rows) {
+var result = complete(rows);
+lifecycle.state = 'DELIVERED';
+lifecycle.rows = Array.isArray(rows) ? rows.length : 0;
+if (sursActive() === params) sursRecoveryAttempts = 0;
+return result;
+};
+onError = function() {
+lifecycle.state = 'EMPTY_OR_ERROR';
+if (typeof fail === 'function') return fail();
+};
 var owner = this;
 
 
@@ -4491,13 +4505,14 @@ var storageListener = Lampa.Storage && Lampa.Storage.listener;
 if (!storageListener || typeof storageListener.follow !== 'function') return false;
 storageListener.follow('change', function(event) {
 if (!event || event.name !== 'source') return;
+sursRecoveryAttempts = 0;
 var selected = event.value;
 if (selected !== 'SURS' && selected !== 'SURS NEW' &&
 selected !== 'SURS RUS') return;
 setTimeout(function() {
 if (!window.plugin_surs_fixed_ready ||
 !Lampa.Storage || Lampa.Storage.get('source') !== selected ||
-!Lampa.Api.sources[selected]) return;
+!sursEnsureSources()) return;
 try {
 var active = Lampa.Activity && Lampa.Activity.active &&
 Lampa.Activity.active();
@@ -4532,101 +4547,168 @@ function isNativeFallbackHomeSource(value) {
 return value == null || value === '' || value === 'tmdb' || value === 'surs_mod';
 }
 
-var sursBootRecoveryDone = false, sursBootRecoveryBound = false;
-var sursBootRecoveryStarted = 0;
-function ensureSursActiveOnBoot() {
-if (sursBootRecoveryDone || !window.plugin_surs_fixed_ready ||
-Date.now() - sursBootRecoveryStarted > 8000) return;
-try {
-var active = Lampa.Activity && Lampa.Activity.active && Lampa.Activity.active();
-if (!active || typeof active !== 'object' || !active.component) return;
-if (active.component !== 'main') {
-sursBootRecoveryDone = true;
-return;
+var sursBootRecoveryBound = false, sursBootChecked = false;
+var sursRecoveryPending = false, sursRecoveryAttempts = 0, sursRecoveryTotal = 0;
+var sursOwnedSources = null, sursOwnedParent = null;
+var sursLifecycleRecords = typeof WeakMap === 'function' ? new WeakMap() : null;
+var sursLastError = '';
+function sursActive() {
+return Lampa.Activity && Lampa.Activity.active && Lampa.Activity.active();
 }
-if (active.source === 'SURS' || active.source === 'SURS NEW' || active.source === 'SURS RUS') {
-sursBootRecoveryDone = true;
-return;
+function sursModeSource(mode) {
+return mode === 'NEW' ? 'SURS NEW' : mode === 'RUS' ? 'SURS RUS' : 'SURS';
 }
-if (!isNativeFallbackHomeSource(active.source)) {
-sursBootRecoveryDone = true;
-return;
+function sursIsSource(value) {
+return value === 'SURS' || value === 'SURS NEW' || value === 'SURS RUS';
 }
-
-
-
-
-
-if (!Lampa.Storage || Lampa.Storage.get('source') !== 'SURS') return;
-sursBootRecoveryDone = true;
-window.SURS_PERFORMANCE.boot_rescue = {
-from: active.source, to: 'SURS', at: Date.now()
-};
-refreshSursHome('MAIN');
-} catch(err) { console.warn('[SURS] Cold boot recovery failed:', err); }
+function sursRecordLoad(params, mode) {
+var record = {source:sursModeSource(mode), state:'LOADING', rows:0, at:Date.now()};
+if (sursLifecycleRecords) sursLifecycleRecords.set(params, record);
+else try { Object.defineProperty(params, '__surs_load_432', {value:record,configurable:true}); } catch(e) {}
+return record;
 }
-
-
-
-function handleSursHomeMenuAction(event) {
-if (!event || event.type !== 'action' || event.action !== 'main' ||
-!window.plugin_surs_fixed_ready) return;
-var active = Lampa.Activity && Lampa.Activity.active &&
-Lampa.Activity.active();
-var selected = Lampa.Storage && Lampa.Storage.get ?
-Lampa.Storage.get('source') : '';
-var onSurs = active && active.component === 'main' &&
-(active.source === 'SURS' || active.source === 'SURS NEW' ||
-active.source === 'SURS RUS');
-if (selected !== 'SURS' && !onSurs) return;
-if (selected !== 'SURS' && onSurs && Lampa.Storage &&
-typeof Lampa.Storage.set === 'function')
-Lampa.Storage.set('source', 'SURS');
-if (typeof event.abort === 'function') event.abort();
-try {
-var destination = {
-source: 'SURS', title: 'Главная',
-component: 'main', page: 1
-};
-if (active && active.component === 'main' &&
-typeof Lampa.Activity.replace === 'function')
-Lampa.Activity.replace(destination);
-else if (Lampa.Activity && typeof Lampa.Activity.push === 'function')
-Lampa.Activity.push(destination);
-window.SURS_PERFORMANCE.native_home_redirects =
-(window.SURS_PERFORMANCE.native_home_redirects || 0) + 1;
-} catch (error) {
-console.error('[SURS] Cannot open SURS from native Home:', error);
+function sursReadLoad(activity) {
+if (!activity || typeof activity !== 'object') return null;
+return sursLifecycleRecords ? sursLifecycleRecords.get(activity) : activity.__surs_load_432;
 }
+function sursEnsureSources() {
+var api = Lampa.Api && Lampa.Api.sources;
+if (!api || !api.tmdb) return false;
+if (!sursOwnedSources || sursOwnedParent !== api.tmdb) {
+var parent = api.tmdb;
+var Main = createSourceTMDB(parent,'MAIN'), New = createSourceTMDB(parent,'NEW'), Rus = createSourceTMDB(parent,'RUS');
+sursOwnedSources = {SURS:Object.assign({},parent,new Main()),
+'SURS NEW':Object.assign({},parent,new New()), 'SURS RUS':Object.assign({},parent,new Rus())};
+sursOwnedSources.surs_mod = sursOwnedSources.SURS;
+sursOwnedParent = parent;
 }
-
-function scheduleSursBootRecovery() {
-sursBootRecoveryStarted = Date.now();
-if (!sursBootRecoveryBound) {
-sursBootRecoveryBound = true;
-if (Lampa.Listener && Lampa.Listener.follow) {
-Lampa.Listener.follow('activity', function(e) {
-if (!e || e.type !== 'start' || e.component !== 'main')
-return;
-
-setTimeout(function() {
-if (!sursBootRecoveryDone)
-ensureSursActiveOnBoot();
-else if (window.plugin_surs_fixed_ready &&
-Lampa.Storage && Lampa.Storage.get('source') === 'SURS') {
-var active = Lampa.Activity && Lampa.Activity.active &&
-Lampa.Activity.active();
-if (active && active.component === 'main' &&
-isNativeFallbackHomeSource(active.source))
-refreshSursHome('MAIN');
-}
-}, 0);
+Object.keys(sursOwnedSources).forEach(function(key) {
+if (api[key] !== sursOwnedSources[key]) api[key] = sursOwnedSources[key];
 });
-Lampa.Listener.follow('menu', handleSursHomeMenuAction);
+return true;
 }
+function sursTarget(active, selected) {
+if (!active || active.component !== 'main' || !sursIsSource(selected)) return '';
+if (sursIsSource(active.source)) return active.source;
+return isNativeFallbackHomeSource(active.source) ? selected : '';
 }
-setTimeout(ensureSursActiveOnBoot, 0);
-setTimeout(ensureSursActiveOnBoot, 650);
+function sursLifecycleCheck(reason) {
+if (!window.plugin_surs_fixed_ready) return;
+try {
+var active = sursActive(), selected = Lampa.Storage.get('source');
+var target = sursTarget(active,selected);
+if (!target) return;
+if (!sursEnsureSources()) return;
+var record = sursReadLoad(active);
+if (record && record.source === target && active.source === target) {
+sursRecoveryAttempts = 0;
+sursLastError = '';
+return;
+}
+if (sursRecoveryPending || sursRecoveryAttempts >= 2) {
+if (sursRecoveryAttempts >= 2) sursLastError = 'recovery_limit';
+return;
+}
+sursRecoveryPending = true;
+setTimeout(function() {
+sursRecoveryPending = false;
+try {
+var current = sursActive(), preference = Lampa.Storage.get('source');
+if (preference !== selected || sursTarget(current,preference) !== target ||
+(active.activity && current !== active)) return;
+var loaded = sursReadLoad(current);
+if (loaded && loaded.source === target && current.source === target) return;
+if (!sursEnsureSources()) return;
+sursRecoveryAttempts++;
+sursRecoveryTotal++;
+window.SURS_PERFORMANCE.boot_rescue = {from:current.source,to:target,at:Date.now(),reason:reason};
+var destination = {url:'',title:shelfScopeTitle(target === 'SURS NEW' ? 'NEW' : target === 'SURS RUS' ? 'RUS' : 'MAIN'),component:'main',source:target,page:1};
+if (typeof Lampa.Activity.replace === 'function') Lampa.Activity.replace(destination,true);
+else Lampa.Activity.push(destination);
+} catch(e) { sursLastError = 'recovery_navigation_failed'; console.warn('[SURS] Recovery failed',e); }
+},80);
+} catch(e) { sursLastError = 'source_registration_failed'; console.warn('[SURS] Lifecycle check failed',e); }
+}
+function ensureSursActiveOnBoot() {
+if (sursBootChecked || sursRecoveryPending) return;
+var active = sursActive();
+if (!active || typeof active !== 'object' || !active.component) return;
+sursBootChecked = true;
+sursLifecycleCheck('boot');
+}
+function handleSursHomeMenuAction(event) {
+if (!event || event.type !== 'action' || event.action !== 'main' || !window.plugin_surs_fixed_ready) return;
+var active = sursActive(), selected = Lampa.Storage.get('source');
+var onSurs = active && active.component === 'main' && sursIsSource(active.source);
+if (!sursIsSource(selected) && !onSurs) return;
+try {
+if (!sursEnsureSources()) return;
+sursRecoveryAttempts = 0;
+if (selected !== 'SURS') Lampa.Storage.set('source','SURS');
+if (typeof event.abort === 'function') event.abort();
+var destination = {url:'',source:'SURS',title:'Главная',component:'main',page:1};
+if (active && active.component === 'main' && typeof Lampa.Activity.replace === 'function')
+Lampa.Activity.replace(destination,true);
+else if (Lampa.Activity && typeof Lampa.Activity.push === 'function') Lampa.Activity.push(destination);
+window.SURS_PERFORMANCE.native_home_redirects = (window.SURS_PERFORMANCE.native_home_redirects || 0) + 1;
+} catch(e) { sursLastError = 'home_navigation_failed'; console.error('[SURS] Cannot open SURS',e); }
+}
+function scheduleSursBootRecovery() {
+if (!sursBootRecoveryBound && Lampa.Listener && Lampa.Listener.follow) {
+sursBootRecoveryBound = true;
+Lampa.Listener.follow('activity', function(e) {
+if (!e || e.type !== 'start') return;
+if (e.component !== 'main') { sursRecoveryAttempts = 0; return; }
+setTimeout(function() { sursLifecycleCheck('activity_start'); },0);
+});
+Lampa.Listener.follow('menu',handleSursHomeMenuAction);
+Lampa.Listener.follow('profile',function(e) {
+if (!e || e.type !== 'changed') return;
+sursRecoveryAttempts = 0;
+setTimeout(function() { sursLifecycleCheck('profile_changed'); },0);
+});
+}
+setTimeout(ensureSursActiveOnBoot,0);
+setTimeout(ensureSursActiveOnBoot,650);
+}
+function sursLifecycleDiagnostics() {
+var active = sursActive(), record = sursReadLoad(active), api = Lampa.Api && Lampa.Api.sources || {};
+var registered = {};
+['SURS','SURS NEW','SURS RUS'].forEach(function(key) {
+registered[key] = !!sursOwnedSources && api[key] === sursOwnedSources[key];
+});
+return {version:'4.0.32', ready:!!window.plugin_surs_fixed_ready,
+registered:registered, selected:Lampa.Storage.get('source'),
+active:active && active.source || '', loader:record && record.source || '',
+state:record && record.state || 'NOT_OBSERVED', delivered_rows:record && record.rows || 0,
+recovery_attempts:sursRecoveryTotal, recovery_pending:sursRecoveryPending, last_error:sursLastError};
+}
+function openSursLifecycleDiagnostics() {
+if (!Lampa.Select || !Lampa.Select.show) return;
+var d = sursLifecycleDiagnostics(), report = JSON.stringify(d,null,2);
+var items = [{title:'SURS Pro '+d.version+' · '+d.state},
+{title:'Регистрация: '+(Object.keys(d.registered).every(function(k){return d.registered[k];})?'OK':'ERROR')},
+{title:'Выбран: '+(d.selected||'нет')+' · экран: '+(d.active||'нет')},
+{title:'Загрузчик: '+(d.loader||'не обнаружен')+' · передано полок: '+d.delivered_rows},
+{title:'Восстановлений: '+d.recovery_attempts+' · ошибка: '+(d.last_error||'нет')},
+{title:'Восстановить SURS без сброса',action:'recover'},
+{title:'Копировать отчёт',action:'copy'}];
+Lampa.Select.show({title:'Диагностика SURS Pro',items:items,onSelect:function(item){
+if (item.action === 'recover') {
+sursRecoveryAttempts = 0;
+sursEnsureSources();
+if (Lampa.Storage.get('source') !== 'SURS') Lampa.Storage.set('source','SURS');
+else refreshSursHome('MAIN');
+} else if (item.action === 'copy') {
+console.log('[SURS] '+report);
+try {
+if (window.navigator && window.navigator.clipboard && window.navigator.clipboard.writeText) {
+window.navigator.clipboard.writeText(report).then(function(){Lampa.Noty.show('Отчёт скопирован');},
+function(){Lampa.Noty.show('Копирование недоступно; отчёт в консоли');});
+} else Lampa.Noty.show('Копирование недоступно; отчёт в консоли');
+} catch(e) { Lampa.Noty.show('Копирование недоступно; отчёт в консоли'); }
+}
+}});
 }
 
 function startPlugin() {
@@ -4644,18 +4726,7 @@ window.plugin_surs_fixed_starting = true;
 try {
 addPluginStyles();
 
-var TMDBMain = createSourceTMDB(Lampa.Api.sources.tmdb, 'MAIN');
-var TMDBNew = createSourceTMDB(Lampa.Api.sources.tmdb, 'NEW');
-var TMDBRus = createSourceTMDB(Lampa.Api.sources.tmdb, 'RUS');
-
-var surs_mod = Object.assign({}, Lampa.Api.sources.tmdb, new TMDBMain());
-var surs_mod_new = Object.assign({}, Lampa.Api.sources.tmdb, new TMDBNew());
-var surs_mod_rus = Object.assign({}, Lampa.Api.sources.tmdb, new TMDBRus());
-
-Lampa.Api.sources.SURS = surs_mod;
-Lampa.Api.sources['SURS NEW'] = surs_mod_new;
-Lampa.Api.sources['SURS RUS'] = surs_mod_rus;
-Lampa.Api.sources.surs_mod = surs_mod;
+if (!sursEnsureSources()) throw new Error('SURS sources unavailable');
 
 
 if (!registerSursSourceOptions()) {
@@ -4707,6 +4778,12 @@ description: 'Изменить порядок полок (▲/▼), скрыть
 onChange: function() {
 openShelfManagerModal('MAIN');
 }
+});
+
+Lampa.SettingsApi.addParam({
+component:'surs',param:{name:'surs_lifecycle_diagnostics',type:'button'},
+field:{name:'Диагностика SURS Pro',description:'Регистрация, загрузчик, полки и восстановление'},
+onChange:openSursLifecycleDiagnostics
 });
 
 Lampa.SettingsApi.addParam({
@@ -4859,7 +4936,7 @@ window.SURS_PERFORMANCE.ready_at = Date.now();
 window.SURS_PERFORMANCE.init_ms = Date.now() - initStartedAt;
 scheduleSursBootRecovery();
 kp8PreloadEnabledSource();
-console.log('SURS Pro v4.0.31 (Hot Discovery 6.0) успешно инициализирован.');
+console.log('SURS Pro v4.0.32 (Hot Discovery 6.0) успешно инициализирован.');
 } catch(err) {
 console.error('[SURS] Ошибка запуска, повторная попытка:', err);
 if (window.surs_retry_count++ < 10) {
@@ -4890,7 +4967,8 @@ return defaults;
 getDefaultSectionShelves: getDefaultSectionShelves,
 hotDiagnostics: function(){return window.SURS_PERFORMANCE.hot_us||{};},
 openHotDiagnostics: openHotDiagnostics,
-version: '4.0.31'
+lifecycleDiagnostics: sursLifecycleDiagnostics,
+version: '4.0.32'
 };
 
 
