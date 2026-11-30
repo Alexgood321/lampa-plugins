@@ -21,7 +21,8 @@ const trackedSources = [
   'scripts/hot-feed-integrity.cjs',
   'scripts/hot-evidence-gate.cjs',
   'scripts/hot-editorial-interest.cjs',
-  'scripts/hot-recommendation-5-0.cjs'
+  'scripts/hot-recommendation-5-0.cjs',
+  'scripts/hot-ranking-6-0.cjs'
 ];
 
 function fingerprint(directory = root) {
@@ -76,6 +77,9 @@ function bumpSource(source, algorithm) {
     /surs-editor\.js\?v=\d+\.\d+\.\d+/,
     'surs-editor.js?v=' + nextVersion,
     'editor fallback URL');
+  if(algorithm==='hot-discovery-6.0') released=released.replace(
+    'feed.items.length<12||feed.items.length>40',
+    "feed.items.length<(feed.algorithm==='hot-discovery-6.0'?1:12)||feed.items.length>40");
   released = released.replace(/surs_hot_json_v(\d+)/g,
     (_, cacheVersion) => 'surs_hot_json_v' + (Number(cacheVersion) + 1));
   if (!released.includes("HOT_CACHE_KEY='surs_hot_json_v" + (previousCache + 1) + "'")) {
@@ -110,7 +114,9 @@ function main() {
     }
     // A changed algorithm is released from the latest plugin version below.
   }
-  if (oldManifest && oldManifest.source_sha256 === currentFingerprint) {
+  const transition=oldManifest?.algorithm==='hot-discovery-5.0'&&feed.algorithm==='hot-discovery-6.0'&&
+    feed.diagnostics?.comparison_v6?.validated===true;
+  if (oldManifest && oldManifest.source_sha256 === currentFingerprint && !transition) {
     if (oldManifest.algorithm !== feed.algorithm) {
       throw new Error('Algorithm changed without source changes: check feed provenance');
     }

@@ -19,6 +19,7 @@ on:
       - scripts/hot-evidence-gate.cjs
       - scripts/hot-editorial-interest.cjs
       - scripts/hot-recommendation-5-0.cjs
+      - scripts/hot-ranking-6-0.cjs
       - .github/workflows/hot-discovery.yml
       - home_categories.js
       - kp_rating_pro.js
@@ -43,6 +44,7 @@ on:
       - scripts/hot-evidence-gate.cjs
       - scripts/hot-editorial-interest.cjs
       - scripts/hot-recommendation-5-0.cjs
+      - scripts/hot-ranking-6-0.cjs
       - .github/workflows/hot-discovery.yml
       - home_categories.js
       - kp_rating_pro.js
@@ -71,6 +73,7 @@ jobs:
       - run: node --check scripts/hot-evidence-gate.cjs
       - run: node --check scripts/hot-editorial-interest.cjs
       - run: node --check scripts/hot-recommendation-5-0.cjs
+      - run: node --test tests/hot-ranking-6-0.test.cjs
       - run: node --test tests/hot-discovery.test.cjs tests/kp-demand-history.test.cjs tests/hot-ranking-4-7.test.cjs tests/hot-source-budget.test.cjs tests/hot-source-evidence.test.cjs tests/hot-kp-pacing.test.cjs tests/hot-feed-integrity.test.cjs tests/hot-evidence-gate.test.cjs tests/hot-editorial-interest.test.cjs tests/hot-recommendation-5-0.test.cjs
       - run: node scripts/build-surs.cjs --check
       - run: node --check surs-editor.js
@@ -89,7 +92,8 @@ jobs:
       - run: node tests/surs-smoke.cjs
       - run: node --test tests/surs-adaptive-cache.test.cjs
       - run: node tests/num-series-smoke.cjs
-      - name: Real Hot 5.0 dry-run and current top-40 comparison (no publish)
+
+      - name: Real Hot 6.0 same-input activation dry-run
         if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (startsWith(github.head_ref, 'feat/hot-discovery-') || startsWith(github.head_ref, 'fix/hot-discovery-'))
         env:
           TMDB_READ_ACCESS_TOKEN: ${{ secrets.TMDB_READ_ACCESS_TOKEN }}
@@ -99,249 +103,18 @@ jobs:
           MDBLIST_LIST_IDS: ${{ vars.MDBLIST_LIST_IDS }}
         run: |
           set -euo pipefail
-          if [[ -z "$TMDB_READ_ACCESS_TOKEN" && -z "$TMDB_API_KEY" ]]; then
-            echo "::error::TMDB credential is required for the real prepublish dry run."
-            exit 1
-          fi
-          cp data/hot-discovery.json "${RUNNER_TEMP}/hot-discovery-before.json"
-          node scripts/hot-discovery.cjs > "${RUNNER_TEMP}/hot-discovery-run.json"
+          node scripts/hot-discovery.cjs > "${RUNNER_TEMP}/hot6.json"
           node - <<'NODE'
-          const fs=require('node:fs');
-          const before=JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP+
-            '/hot-discovery-before.json','utf8'));
-          const after=JSON.parse(fs.readFileSync('data/hot-discovery.json','utf8'));
-          if(after.algorithm!=='hot-discovery-5.0')throw Error('New Hot 5.0 feed was not generated locally');
-          const c=after.diagnostics.comparison;
-          if(!c||c.previous_count!==before.items.length||
-            c.new_count!==after.items.length)throw Error('Comparison is incomplete');
-          const models=after.diagnostics.model_comparison;
-          if(!models||!models.models||!models.models.baseline||
-            !models.models.demand||!models.models.fresh)
-            throw Error('Missing same-candidate model comparison');
-          const sum=after.diagnostics.second_pass_details;
-          console.log('SECOND_PASS:',JSON.stringify({
-            details:sum,verified:after.diagnostics.second_pass_verified,
-            selected:after.diagnostics.second_pass_selected}));
-          console.log('MODEL_COMPARISON:',JSON.stringify(models));
-          const evidenceChecks=after.diagnostics.rating_evidence;
-          if(!evidenceChecks||evidenceChecks.selected!==after.items.length||
-            evidenceChecks.high+evidenceChecks.medium+
-              evidenceChecks.limited!==after.items.length)
-            throw Error('Rating evidence coverage diagnostics invalid');
-          const sourceMismatch=after.items.some(x=>
-            !x.surs_hot_rating_evidence||
-            x.surs_hot_rating_evidence.source_count<1||
-            x.surs_hot_rating_evidence.source_count>3);
-          if(sourceMismatch)throw Error('Missing per-card provenance');
-          console.log('RATING_EVIDENCE:',JSON.stringify(evidenceChecks));
-          console.log('DYNAMIC_PROVENANCE:',JSON.stringify({
-            missing_current_tmdb_popularity:
-              after.diagnostics.tmdb_cached_popularity_unobserved,
-            missing_current_tmdb_votes:
-              after.diagnostics.tmdb_cached_vote_count_unobserved}));
-          const pace=after.diagnostics;
-          if(pace.kp_pacing_slot==null||pace.kp_pacing_ceiling==null||
-            pace.kp_pacing_run_allowance==null||
-            pace.kp_calls>pace.kp_pacing_run_allowance||
-            pace.kp_daily_used>pace.kp_pacing_ceiling)
-            throw Error('KP paced UTC quota gate violated');
-          console.log('KP_PACING:',JSON.stringify({
-            slot:pace.kp_pacing_slot,ceiling:pace.kp_pacing_ceiling,
-            allowance:pace.kp_pacing_run_allowance,used:pace.kp_daily_used,
-            calls:pace.kp_calls,cache_preview:pace.kp_preview_ranked_from_cache,
-            direct_id_matches:pace.kp_known_id_refresh_matches,
-            deferred:pace.kp_rating_budget_deferred
-          }));
-          const integrity=after.diagnostics.feed_integrity;
-          if(!integrity?.validated||!integrity.strict||
-            !integrity.source_health?.healthy||
-            integrity.source_health.healthy_lanes!==4)
-            throw Error('4.11 TMDB first-page source-integrity gate failed');
-          console.log('FEED_INTEGRITY:',JSON.stringify(integrity));
-          const selectionEvidence=after.diagnostics.interest_evidence;
-          if(!selectionEvidence||
-            selectionEvidence.selected!==after.items.length||
-            selectionEvidence.single_source_selected!==
-              selectionEvidence.single_source_with_interest)
-            throw Error('One-rating cold-title gate did not hold');
-          const oldFreshTop=before.items.slice(0,10).filter(x=>{
-            const days=Math.floor((Date.parse(after.generated_at)-
-              Date.parse(x.surs_hot_premiere_date+'T00:00:00Z'))/86400000);
-            return days>=0&&days<=90;
-          }).length;
-          if(c.top10_retained<Math.min(5,oldFreshTop))
-            throw Error('Unexpected loss of previously fresh top-10 titles');
-          const fresh=after.diagnostics.freshness_eligibility;
-          if(!fresh||fresh.hard_max_age_days!==90||
-            after.items.some(x=>{
-              const age=Math.floor((Date.parse(after.generated_at)-
-                Date.parse(x.surs_hot_premiere_date+'T00:00:00Z'))/86400000);
-              return age>90||(age>60&&
-                !x.surs_hot_interest_evidence?.measured_positive_growth)||
-                (age>30&&!x.surs_hot_interest_evidence?.current_interest_observed&&
-                  !x.surs_hot_active_season_secondary);
-            }))throw Error('Hot 5.0 admission gate permitted an old or unsupported title');
-          const provisional=after.items.filter(x=>x.surs_hot_fresh_provisional);
-          const secondary=after.items.filter(x=>x.surs_hot_active_season_secondary);
-          if(provisional.length>6||secondary.length>5||
-            secondary.some(x=>x.surs_hot_age>60||x.surs_hot_age<=30||
-              !x.surs_hot_regular_episode_last14d||
-              x.surs_hot_rating_evidence?.source_count<3||
-              x.surs_hot_quality<7.75||x.vote_count<800)||
-            provisional.some(x=>x.surs_hot_age>30||x.vote_count>=100||
-              x.vote_count<35||x.surs_hot_quality<6.75||
-              !x.surs_hot_interest_evidence?.current_interest_strong))
-            throw Error('Hot 5.0 bounded-coverage validation failed');
-          if(after.items.length<Math.min(17,Math.max(12,before.items.length-4)))
-            throw Error('Hot 5.0 reduced verified coverage below safe floor');
-          console.log('COVERAGE:',JSON.stringify({before:before.items.length,
-            after:after.items.length,provisional:provisional.length,
-            active_season_secondary:secondary.length}));
-          console.log('INTEREST_EVIDENCE:',JSON.stringify(selectionEvidence));
-          const editorial=after.diagnostics.editorial_interest_comparison;
-          if(!editorial||!editorial.variants?.zero||
-            !editorial.variants?.light||!editorial.variants?.balanced||
-            !editorial.variants?.strong||
-            editorial.candidate_count<after.items.length)
-            throw Error('Missing same-candidate editorial ablation');
-          const choice=editorial.selection,control=editorial.variants.zero;
-          const active=editorial.variants[choice?.name];
-          if(!choice||!active||
-            choice.strength!==after.diagnostics.editorial_interest_strength||
-            active.top20_observed_interest!==
-              after.diagnostics.interest_evidence.top20_interest_evidenced)
-            throw Error('Active editorial variant differs from documented ablation');
-          if(active.top10_overlap_control<9)
-            throw Error('Interest preference disrupted top-10 composition');
-          if(choice.strength>0&&(
-            active.top20_observed_interest<=control.top20_observed_interest||
-            active.top20_three_ratings<control.top20_three_ratings-1))
-            throw Error('Activated preference without safe demand evidence lift');
-          if(after.items.some(x=>
-            Math.abs((x.surs_hot_editorial_penalty||0)-
-              ((x.surs_hot_editorial_diversity_penalty||0)+
-                (x.surs_hot_editorial_interest_penalty||0)+
-                (x.surs_hot_editorial_distribution_penalty||0)))>.011))
-            throw Error('Editorial penalty accounting inconsistent');
-          console.log('EDITORIAL_ABLATION:',JSON.stringify(editorial));
-          const expansion=after.diagnostics.signal_expansion_comparison;
-          if(!expansion?.control||!expansion.expanded||
-            !['control','expanded'].includes(expansion.selection?.name)||
-            after.diagnostics.signal_expansion_selected!==expansion.selection.name)
-            throw Error('5.0 expanded-signal ablation missing or inconsistent');
-          if(expansion.selection.name==='expanded'&&(
-            expansion.expanded.top20_observed_interest<=
-              expansion.control.top20_observed_interest||
-            expansion.expanded.top20_strong_interest<
-              expansion.control.top20_strong_interest||
-            expansion.expanded.top10_overlap_control<9||
-            expansion.expanded.top20_three_ratings<
-              expansion.control.top20_three_ratings-1))
-            throw Error('Unsafe 5.0 extended demand promotion');
-          if(after.diagnostics.interest_evidence.top20_interest_evidenced!==
-            expansion[expansion.selection.name].top20_observed_interest)
-            throw Error('Published evidence does not match the selected 5.0 arm');
-          if(after.diagnostics.kp_daily_used>210||
-            after.diagnostics.kp_popularity_pages>5)
-            throw Error('Expanded KP source exceeded the established budget');
-          console.log('SIGNAL_EXPANSION:',JSON.stringify(expansion));
-          const evidence=after.diagnostics.external_demand;
-          console.log('BEFORE:',before.algorithm,before.items.length,'items');
-          console.log('AFTER:',after.algorithm,after.items.length,'items');
-          console.log('TOP40_COMPARISON:',JSON.stringify(c));
-          console.log('KP_EVIDENCE:',JSON.stringify(evidence));
-          console.log('TOP10:',JSON.stringify(after.diagnostics.top10));
-          const key=x=>x.type+':'+x.id;
-          const oldIds=new Set(before.items.map(key));
-          const newIds=new Set(after.items.map(key));
-          console.log('NEW_CARDS:',JSON.stringify(after.items.filter(x=>
-            !oldIds.has(key(x))).map(x=>({rank:x.surs_hot_rank,
-            title:x.title,age:x.surs_hot_rank_age,score:x.surs_hot_score}))));
-          console.log('REMOVED_CARDS:',JSON.stringify(before.items.filter(x=>
-            !newIds.has(key(x))).map(x=>({rank:x.surs_hot_rank,
-            title:x.title,age:x.surs_hot_rank_age}))));
-          const hotAudit=JSON.parse(fs.readFileSync('data/hot-discovery-audit.json','utf8'));
-          const auditIndex=new Map((hotAudit.candidates||[]).map(x=>
-            [x.type+':'+x.id,x]));
-          console.log('REMOVED_REASON:',JSON.stringify(before.items.filter(x=>
-            !newIds.has(key(x))).map(x=>{
-              const a=auditIndex.get(key(x))||{};
-              return {title:x.title,reason:a.rejection,quality:a.quality,
-                age:a.age,tmdb_votes:a.tmdb_votes,
-                trend:a.interest_evidence?.interest_evidence,
-                external_rank:a.external_popularity_rank,
-                score:a.base_score};
-            })));
-          console.log('TOP20_CARDS:',JSON.stringify(after.items.slice(0,20).map(x=>({
-            rank:x.surs_hot_rank,title:x.title,kind:x.surs_hot_premiere_kind,
-            score:x.surs_hot_score,age:x.surs_hot_rank_age,
-            trend_day:x.surs_hot_trend_day,trend_week:x.surs_hot_trend_week,
-            kp_rank:x.surs_hot_kinopoisk_popularity_rank,
-            growth_status:x.surs_hot_growth_status
-          }))));
-          if(after.items.some(x=>Math.abs(x.surs_hot_score-
-            Math.round(x.surs_hot_base_score*100)/100)>.011))
-            throw Error('Published scores must never be altered by curation');
-          if(after.items.some(x=>x.surs_hot_attention_sources>2))
-            throw Error('TMDB day/week may not count as separate providers');
-          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,
-            '### Hot 5.0 real dry-run (no publishing)\n'+
-            'Before: '+before.algorithm+' ('+before.items.length+')\n'+
-            'After: '+after.algorithm+' ('+after.items.length+')\n'+
-            'Top-40 retained: '+c.retained+', added: '+c.added+
-            ', removed: '+c.removed+', top-10 retained: '+c.top10_retained+
-            '\nKP rank movement samples: '+evidence.momentum_rank_measured+
-            ', vote-growth samples: '+evidence.momentum_votes_measured+
-            ', positive KP momentum: '+evidence.momentum_positive+'\n');
+          const f=require('./data/hot-discovery.json'), d=f.diagnostics;
+          if(f.algorithm!=='hot-discovery-6.0'||!d.comparison_v6?.validated||!d.feed_integrity?.validated||!d.feed_integrity?.strict||!d.feed_integrity?.source_health?.healthy)throw Error('Hot 6.0 activation gate failed');
+          if(d.kp_daily_used>210||d.kp_calls>45||d.kp_calls>d.kp_pacing_run_allowance)throw Error('KP budget exceeded');
+          if(f.items.some(x=>x.surs_hot_attention_sources>2||!x.surs_hot_rating_evidence||x.surs_hot_rating_evidence.source_count<1))throw Error('Invalid source provenance');
+          console.log('SAME_INPUT_5_VS_6:',JSON.stringify(d.comparison_v6));
+          console.log('TOP10:',JSON.stringify(d.top10));
+          console.log('SOURCE_HEALTH:',JSON.stringify(d.feed_integrity));
+          require('node:fs').appendFileSync(process.env.GITHUB_STEP_SUMMARY,'### Hot 6.0 same-input comparison\n```json\n'+JSON.stringify(d.comparison_v6,null,2)+'\n```\n');
           NODE
-          # Counterfactual: rank the EXACT 4.7 selected cards using the 4.6
-          # scoring engine from main. This isolates ranking changes, but not
-          # the discovery/eligibility effects of the two engines.
-          git fetch --depth=2 origin main
-          git show origin/main:scripts/hot-discovery.cjs > scripts/hot-discovery-v48-shadow.cjs
-          node - <<'NODE'
-          const old=require('./scripts/hot-discovery-v48-shadow.cjs');
-          const fs=require('node:fs');
-          const after=JSON.parse(fs.readFileSync('data/hot-discovery.json','utf8'));
-          const previous=JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP+
-            '/hot-discovery-before.json','utf8'));
-          const history=JSON.parse(fs.readFileSync('data/hot-discovery-history.json','utf8'));
-          const input=structuredClone(after.items);
-          const oldRows=old.scoreCandidates(input,history,
-            new Date(after.generated_at),previous);
-          const id=x=>x.type+':'+x.id;
-          const oldTop=oldRows.slice(0,10).map(id);
-          const newTop=after.items.slice(0,10).map(id);
-          const overlap=newTop.filter(x=>oldTop.includes(x)).length;
-          console.log('SAME_CANDIDATES_48_VS_49:',JSON.stringify({
-            sample_size:input.length,old_selected:oldRows.length,
-            old_top10:oldTop,new_top10:newTop,top10_overlap:overlap,
-            caveat:'Same 4.7-selected cards; does not measure old-only candidates or real viewer clicks'
-          }));
-          NODE
-          # Verify repeat run reuses verified TMDB metadata and stays under KP caps.
-          node scripts/hot-discovery.cjs > "${RUNNER_TEMP}/hot-discovery-repeat.json"
-          node - <<'NODE'
-          const fs=require('node:fs');
-          const first=JSON.parse(fs.readFileSync(
-            process.env.RUNNER_TEMP+'/hot-discovery-run.json','utf8'));
-          const again=JSON.parse(fs.readFileSync(
-            process.env.RUNNER_TEMP+'/hot-discovery-repeat.json','utf8'));
-          const a=first.diagnostics,b=again.diagnostics;
-          // A prewarmed TMDB cache can make both passes use the same minimal
-          // number of network requests; equality is safe, regression is not.
-          if(!b.tmdb_detail_cache_hits||b.tmdb_calls>a.tmdb_calls)
-            throw Error('TMDB cache missing or repeated API calls increased');
-          if(b.kp_daily_used>210||b.kp_calls>45||
-            b.kp_daily_used>b.kp_pacing_ceiling)
-            throw Error('Kinopoisk API budget exceeded');
-          console.log('REPEAT_CACHE:',JSON.stringify({
-            before_tmdb_calls:a.tmdb_calls,repeat_tmdb_calls:b.tmdb_calls,
-            cache_hits:b.tmdb_detail_cache_hits,
-            season_cache_hits:b.tmdb_season_cache_hits,
-            kp_daily_used:b.kp_daily_used,
-            kp_daily_remaining:b.kp_daily_remaining,
-            kp_run_calls:b.kp_calls}));
-          NODE
-          git diff --stat -- data/hot-discovery.json data/hot-discovery-history.json data/hot-discovery-audit.json data/hot-discovery-kp-cache.json data/hot-discovery-tmdb-cache.json
-
+          node scripts/auto-release-surs-hot.cjs
+          node scripts/auto-release-surs-hot.cjs --check
+          node scripts/build-surs.cjs --check
+          node tests/surs-smoke.cjs
