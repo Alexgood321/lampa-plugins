@@ -1100,14 +1100,14 @@ test('editor JavaScript and stylesheet are deferred', () => {
     assert.doesNotMatch(mainSource, /function renderModalContent\(/);
     assert.match(editorSource, /function addEditorStyles\(/);
     assert.match(editorSource, /function openShelfManagerModal\(/);
-    assert.match(mainSource, /__SURS_EDITOR_FACTORY_397/);
+    assert.match(mainSource, /__SURS_EDITOR_FACTORY_398/);
     assert.match(mainSource, /replace\(\/\\\/surs\\\.js/);
 });
 test('deferred editor exposes a constructible factory', () => {
     const context={window:{}};
     vm.runInNewContext(editorSource,context,{filename:'surs-editor.js'});
-    assert.equal(typeof context.window.__SURS_EDITOR_FACTORY_397,'function');
-    assert.equal(typeof context.window.__SURS_EDITOR_FACTORY_397({}),'function');
+    assert.equal(typeof context.window.__SURS_EDITOR_FACTORY_398,'function');
+    assert.equal(typeof context.window.__SURS_EDITOR_FACTORY_398({}),'function');
 });
 test('compact source builds with preserved UI and smaller initial script', () => {
     assert.ok(mainSource.length < readableSource.length * 0.85);
@@ -1782,19 +1782,19 @@ test('factory default enables US premieres below navigation', () => {
     const rows = app.rows();
     const expected = [
         'nav_buttons', 'hot_us_new', 'kp_new_8', 'us_new_8', 'core_continue', 'new_movies', 'new_tv',
-        'trend_movies', 'trend_tv', 'hot_docs_new', 'period_10s', 'period_00s',
+        'trend_movies', 'trend_tv', 'hot_docs_new', 'period_10s', 'period_00s', 'period_90s',
         'genres_icons', 'streaming_global', 'streaming_russian'
     ];
-    assert.equal(rows.length, 27);
-    assert.deepEqual(Array.from(rows.slice(0, 15), x => x.id), expected);
-    assert.equal(rows.filter(x => x.enabled).length, 11);
+    assert.equal(rows.length, 28);
+    assert.deepEqual(Array.from(rows.slice(0, 16), x => x.id), expected);
+    assert.equal(rows.filter(x => x.enabled).length, 12);
     assert.equal(rows.filter(x => !x.enabled).length, 16);
     assert.equal(rows.find(x=>x.id==='new_movies').enabled,false);
     assert.equal(rows.find(x=>x.id==='new_tv').enabled,false);
     assert.equal(rows.some(x=>x.id==='smart_us_new'),false);
     assert.equal(rows.find(x=>x.id==='kp_new_8').enabled,false);
     assert.equal(rows.find(x=>x.id==='us_new_8').enabled,false);
-    assert.ok(rows.slice(15).every(x => !x.enabled));
+    assert.ok(rows.slice(16).every(x => !x.enabled));
 });
 test('custom saved shelf order and visibility survive the update', () => {
     const custom = [
@@ -1816,9 +1816,9 @@ test('legacy factory 22-enabled configuration automatically migrates to 10 activ
         'genre_scifi','period_00s'
     ].map(id => ({ id, enabled: true }));
     const app = boot({ saved: legacy });
-    assert.equal(app.rows().filter(x => x.enabled).length, 11);
+    assert.equal(app.rows().filter(x => x.enabled).length, 12);
     assert.equal(app.rows()[5].id, 'new_movies');
-    assert.equal(app.stored.get('surs_fixed_shelves_v2').length, 27);
+    assert.equal(app.stored.get('surs_fixed_shelves_v2').length, 28);
     assert.equal(app.stored.get('surs_fixed_shelves_v2')[5].id, 'new_movies');
 });
 test('the previous 3.8.2 factory profile migrates, but customized visibility does not', () => {
@@ -1831,8 +1831,8 @@ test('the previous 3.8.2 factory profile migrates, but customized visibility doe
         'genre_scifi','period_00s'
     ].map((id, i) => ({id, enabled: i < 12}));
     const app = boot({saved: last});
-    assert.equal(app.rows().length, 27);
-    assert.equal(app.rows().filter(x => x.enabled).length, 11);
+    assert.equal(app.rows().length, 28);
+    assert.equal(app.rows().filter(x => x.enabled).length, 12);
     assert.equal(app.rows()[10].id, 'period_10s');
 
     last[12].enabled = true;
@@ -1863,9 +1863,9 @@ test('reset immediately persists factory defaults and schedules screen refresh',
     ]});
     assert.equal(app.window.LampaShelfManager.version, currentVersion);
     const defaults = app.window.LampaShelfManager.resetDefaults();
-    assert.equal(defaults.length, 27);
-    assert.equal(defaults.filter(x => x.enabled).length, 11);
-    assert.equal(app.stored.get('surs_fixed_shelves_v2').length, 27);
+    assert.equal(defaults.length, 28);
+    assert.equal(defaults.filter(x => x.enabled).length, 12);
+    assert.equal(app.stored.get('surs_fixed_shelves_v2').length, 28);
     assert.equal(app.rows()[5].id, 'new_movies');
     const refresh = app.timers.find(t => t.ms === 80);
     assert.ok(refresh);
@@ -2291,7 +2291,7 @@ test('navigation preferences are independent from factory shelf reset', () => {
     app.stored.set('surs_nav_visible_surs_settings',false);
     app.window.LampaShelfManager.resetDefaults();
     assert.equal(app.stored.get('surs_nav_visible_surs_settings'),false);
-    assert.equal(app.window.LampaShelfManager.getSavedShelves().length, 27);
+    assert.equal(app.window.LampaShelfManager.getSavedShelves().length, 28);
 });
 test('apply button refreshes home while individual toggles leave settings open', () => {
     const app=boot();
@@ -2418,8 +2418,8 @@ test('TV D-pad uses visible filtered rows and fixed accessible focus', () => {
 });
 test('existing factory configuration and nav buttons are still present', () => {
     const app = boot();
-    assert.equal(app.rows().length, 27);
-    assert.equal(app.rows().filter(x=>x.enabled).length, 11);
+    assert.equal(app.rows().length, 28);
+    assert.equal(app.rows().filter(x=>x.enabled).length, 12);
     assert.equal(app.settings.filter(x=>x.param.name && x.param.name.startsWith('surs_nav_visible_')).length,7);
 });
 test('three independent screen profiles have the expected factory defaults', () => {
@@ -2428,8 +2428,8 @@ test('three independent screen profiles have the expected factory defaults', () 
     const main=manager.getSavedShelves();
     const world=manager.getSavedShelves('NEW');
     const russia=manager.getSavedShelves('RUS');
-    assert.equal(main.length, 27);
-    assert.equal(main.filter(x=>x.enabled).length, 11);
+    assert.equal(main.length, 28);
+    assert.equal(main.filter(x=>x.enabled).length, 12);
     assert.equal(main.find(x=>x.id==='rus_movies').enabled,false);
     assert.equal(main.find(x=>x.id==='rus_tv').enabled,false);
     assert.equal(main.find(x=>x.id==='new_movies').enabled,false);
@@ -2491,7 +2491,7 @@ test('World profile updates do not change Russia or home', () => {
     manager.saveShelves([{id:'new_tv',enabled:true,title:'Сериалы'}],'NEW');
     assert.equal(manager.getSavedShelves('NEW').length,1);
     assert.equal(manager.getSavedShelves('RUS').filter(x=>x.enabled).length,4);
-    assert.equal(manager.getSavedShelves().filter(x=>x.enabled).length,11);
+    assert.equal(manager.getSavedShelves().filter(x=>x.enabled).length,12);
 });
 test('scope reset restores only that section, source and visible defaults', () => {
     const app=boot({saved:[{id:'rus_movies',enabled:false},{id:'nav_buttons',enabled:true}]});
@@ -2542,7 +2542,7 @@ test('main factory reset leaves customized World and Russia profiles untouched',
     manager.saveShelves([{id:'rus_tv',enabled:false}],'RUS');
     manager.saveShelves([{id:'trend_movies',enabled:false}],'NEW');
     manager.resetDefaults();
-    assert.equal(manager.getSavedShelves().filter(x=>x.enabled).length,11);
+    assert.equal(manager.getSavedShelves().filter(x=>x.enabled).length,12);
     assert.equal(manager.getSavedShelves('RUS')[0].enabled,false);
     assert.equal(manager.getSavedShelves('NEW')[0].enabled,false);
 });
@@ -2648,7 +2648,7 @@ test('editor timeout allows retry, ignores old completion and opens exactly once
     const timeout=app.timers.slice(start).find(x=>x.ms===10000);
     assert.ok(timeout);timeout.fn();assert.equal(scripts[0].parentNode,null);
     open();assert.equal(scripts.length,2);
-    app.window.__SURS_EDITOR_FACTORY_397=()=>scope=>opened.push(scope);
+    app.window.__SURS_EDITOR_FACTORY_398=()=>scope=>opened.push(scope);
     late();assert.equal(opened.length,0);
     const success=scripts[1].onload;success();success();
     assert.deepEqual(opened,['MAIN']);
@@ -2662,7 +2662,7 @@ test('editor can retry after synchronous script insertion error',()=>{
     app.ctx.document={head,createElement:()=>({})};
     const open=app.settings.find(x=>x.param.name==='surs_open_editor').onChange;
     open();open();assert.equal(attempts,2);assert.equal(scripts.length,1);
-    app.window.__SURS_EDITOR_FACTORY_397=()=>scope=>opened.push(scope);
+    app.window.__SURS_EDITOR_FACTORY_398=()=>scope=>opened.push(scope);
     scripts[0].onload();assert.deepEqual(opened,['MAIN']);
 });
 
@@ -2701,6 +2701,38 @@ test('documentary feed rejects non-documentary and reality rows',()=>{
         items:[{id:1,type:'tv',source:'tmdb',poster_path:'/p',genre_ids:[99,10764],surs_hot_score:70}]});
     app.Lampa.Api.sources.SURS.list({url:'surs_hot_docs_new',page:1},()=>{throw Error('accepted reality');},()=>failed++);
     assert.equal(failed,1);assert.equal(app.stored.has('surs_hot_docs_json_v1'),false);
+});
+
+
+test('90s default migration inserts after 2000s, retains other order, and honors later opt-out',()=>{
+    const app=boot({saved:[{id:'period_00s',enabled:true},{id:'hidden_x',enabled:false},{id:'genres_icons',enabled:true},{id:'period_90s',enabled:true},{id:'core_continue',enabled:true}]});
+    const manager=app.window.LampaShelfManager;
+    assert.deepEqual(Array.from(manager.getSavedShelves(),x=>x.id),['period_00s','period_90s','hidden_x','genres_icons','core_continue']);
+    manager.saveShelves(manager.getSavedShelves().filter(x=>x.id!=='period_90s'));
+    assert.equal(manager.getSavedShelves().some(x=>x.id==='period_90s'),false);
+    const fresh=boot({saved:[{id:'period_00s',enabled:true},{id:'genres_icons',enabled:true}]});
+    assert.deepEqual(Array.from(fresh.rows(),x=>x.id),['period_00s','period_90s','genres_icons']);
+    const disabled=boot({saved:[{id:'period_00s',enabled:true},{id:'genres_icons',enabled:true},{id:'period_90s',enabled:false}]});
+    assert.equal(disabled.rows().find(x=>x.id==='period_90s').enabled,false);
+});
+test('editor reorder uses visible slots for arrows, menu and drag; hidden rows remain fixed',()=>{
+    const start=editorSource.indexOf('    function reorderVisibleShelves(');
+    const end=editorSource.indexOf('    var isModalOpen',start);
+    const move=new Function(editorSource.slice(start,end)+'\nreturn reorderVisibleShelves;')();
+    const rows=['a','hidden1','hidden2','b','hidden3','c'].map(id=>({id}));
+    const ids=()=>rows.filter(x=>!x.id.startsWith('hidden')).map(x=>x.id);
+    assert.equal(move(rows,ids(),'b','up'),true);
+    assert.deepEqual(rows.map(x=>x.id),['b','hidden1','hidden2','a','hidden3','c']);
+    assert.equal(move(rows,ids(),'b','up'),false);
+    assert.equal(move(rows,ids(),'b','bottom'),true);
+    assert.deepEqual(ids(),['a','c','b']);
+    assert.equal(move(rows,ids(),'b','drop','a'),true);
+    assert.deepEqual(ids(),['b','a','c']);
+    assert.equal(move(rows,['b','c'],'c','up'),true);
+    assert.deepEqual(ids(),['c','a','b']);
+    assert.equal(move(rows,['c','b'],'a','up'),false);
+    assert.equal(move(rows,ids(),'b','down'),false);
+    assert.deepEqual(rows.filter(x=>x.id.startsWith('hidden')).map(x=>x.id),['hidden1','hidden2','hidden3']);
 });
 
 console.log('\nSURS smoke tests: ' + passed + ' passed.');
