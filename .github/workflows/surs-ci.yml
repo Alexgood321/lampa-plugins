@@ -108,6 +108,9 @@ jobs:
           const f=require('./data/hot-discovery.json'), d=f.diagnostics;
           if(f.algorithm!=='hot-discovery-6.0'||!d.comparison_v6?.validated||!d.feed_integrity?.validated||!d.feed_integrity?.strict||!d.feed_integrity?.source_health?.healthy)throw Error('Hot 6.0 activation gate failed');
           if(d.kp_daily_used>210||d.kp_calls>45||d.kp_calls>d.kp_pacing_run_allowance)throw Error('KP budget exceeded');
+          const weights=require('./scripts/hot-ranking-6-0.cjs').WEIGHTS;
+          if(Object.keys(weights).some(k=>d.weights_with_growth?.[k]!==weights[k])||!d.comparison_v6_tuning?.validated)throw Error('Hot 6.0 tuning gate failed');
+          console.log('SAME_INPUT_6_OLD_VS_NEW:',JSON.stringify(d.comparison_v6_tuning));
           if(f.items.some(x=>x.surs_hot_attention_sources>2||!x.surs_hot_rating_evidence||x.surs_hot_rating_evidence.source_count<1))throw Error('Invalid source provenance');
           console.log('SAME_INPUT_5_VS_6:',JSON.stringify(d.comparison_v6));
           console.log('TOP10:',JSON.stringify(d.top10));

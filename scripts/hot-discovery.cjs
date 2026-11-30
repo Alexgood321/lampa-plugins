@@ -1210,6 +1210,7 @@ async function build({now=new Date(),tmdbToken,mdblistKey='',kinopoiskKey='',kpC
   const use60=rankingVersion==='6.0';
   const items=use60?rank60.rank(eligibleForVariants,history,nowDate,previous):controlItems;
   const comparison60=use60?rank60.comparison(controlItems,items,nowDate):null;
+  const tuning60=use60?rank60.tuningComparison(rank60.rank(eligibleForVariants,history,nowDate,previous,rank60.CONTROL_WEIGHTS),items,nowDate):null;
   const comparison=kpDemand.compareTop(previous,items);
   const interestEvidence=evidenceGate.diagnostic(items,[]);
   const modelComparison=hot47.compareModels(eligibleForVariants,{
@@ -1327,7 +1328,7 @@ async function build({now=new Date(),tmdbToken,mdblistKey='',kinopoiskKey='',kpC
         requires_live_interest_after_days:FRESH_DAYS,
         requires_positive_growth_after_days:STANDARD_DAYS},
       ranking_model:use60?'release-first-quality-gated-v6.0':'source-balanced-interest-and-watchability-v5.0',
-      ...(use60?{comparison_v6:comparison60,history_intraday_count:(history.intraday||[]).length,
+      ...(use60?{comparison_v6:comparison60,comparison_v6_tuning:tuning60,history_intraday_count:(history.intraday||[]).length,
         v6_momentum_coverage:items.filter(c=>c.surs_hot_v6_momentum.source==='intraday').length}:{}),
       coverage_limits:{fresh_provisional:MAX_FRESH_PROVISIONAL,
         active_season_secondary:MAX_ACTIVE_SEASON_SECONDARY},
@@ -1429,6 +1430,9 @@ async function main(){
     strictSourceHealth:true,rankingVersion:'6.0'});
   if(old?.algorithm!=='hot-discovery-6.0'&&!result.feed.diagnostics.comparison_v6?.validated)
     throw Error('Hot 6.0 activation gate: '+JSON.stringify(result.feed.diagnostics.comparison_v6));
+  if(old?.algorithm==='hot-discovery-6.0'&&!rank60.sameWeights(old.diagnostics?.weights_with_growth,rank60.WEIGHTS)&&
+    !result.feed.diagnostics.comparison_v6_tuning?.validated)
+    throw Error('Hot 6.0 tuning gate: '+JSON.stringify(result.feed.diagnostics.comparison_v6_tuning));
   fs.mkdirSync(path.dirname(out),{recursive:true});
   // Only publish after validation; CI/workflow preserves the previous good feed on failure.
   const content=JSON.stringify(result.feed,null,2)+'\n';
