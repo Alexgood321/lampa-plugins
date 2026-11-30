@@ -1,6 +1,6 @@
 /**
  * SURS Pro / Fixed & Configurable (Полный контроль над Главным экраном)
- * Версия: 4.0.21 (Hot Discovery 5.0 fresh data on upgrade)
+ * Версия: 4.0.22 (Hot Discovery 5.0 fresh data on upgrade)
  * Релиз: сбалансированный рейтинг 8+ с порогами 300/150 голосов; диагностика глубины и отбора.
  *   - Нормализация карточек Trakt (извлечение show/movie/episode, замена {release_year} реальным годом, TMDB-постеры).
  *   - Прямые кнопки на строке: [ ▲ ] на 1 шаг выше, [ ▼ ] на 1 шаг ниже, [ ⤒ В топ ], [ ✓ Вкл ], [ ··· ].
@@ -2818,8 +2818,165 @@ surs_new: '<svg fill="#ffffff" version="1.1" id="Capa_1" xmlns="http://www.w3.or
         return 5000;
     }
 
+    // BEGIN ADAPTIVE SHELF CACHE
+    // Cache API pages, never rendered cards or the shuffled decade rows.
+    function createAdaptiveShelfCache(clock, defer, storage) {
+        var entries = Object.create(null), pending = Object.create(null);
+        var high = [], low = [], running = 0, bytes = 0, loaded = false, writing = false;
+        var MAX_ENTRIES = 80, MAX_BYTES = 750000, MAX_ACTIVE = 4;
+        var KEY = 'surs_adaptive_pages_v1';
+        var metrics = {hit:0, stale:0, miss:0, requests:0, joined:0, errors:0, evictions:0, peak:0};
+        function drop(key) {
+            if (!entries[key]) return;
+            bytes -= entries[key].data.length * 2;
+            delete entries[key];
+        }
+        function trim() {
+            var now = clock();
+            Object.keys(entries).forEach(function(key) {
+                if (now < entries[key].at || now - entries[key].at >= entries[key].reserve) drop(key);
+            });
+            var keys = Object.keys(entries).sort(function(a,b) { return entries[a].used - entries[b].used; });
+            while (keys.length > MAX_ENTRIES || bytes > MAX_BYTES) {
+                drop(keys.shift()); metrics.evictions++;
+            }
+        }
+        function load() {
+            if (loaded) return;
+            loaded = true;
+            try {
+                var saved = storage.get(KEY, {});
+                Object.keys(saved || {}).slice(0, MAX_ENTRIES).forEach(function(key) {
+                    var e = saved[key];
+                    if (!e || typeof e.data !== 'string' || typeof e.at !== 'number' ||
+                        typeof e.reserve !== 'number' || e.reserve > 604800000 ||
+                        clock() < e.at || clock() - e.at >= e.reserve ||
+                        e.data.length * 2 > MAX_BYTES) return;
+                    try { if (!Array.isArray(JSON.parse(e.data).results)) return; } catch(err) { return; }
+                    entries[key] = {data:e.data, at:e.at, reserve:e.reserve, used:e.at, retry:0, failures:0};
+                    bytes += e.data.length * 2;
+                });
+            } catch(err) {}
+            trim();
+        }
+        function save() {
+            if (writing) return;
+            writing = true;
+            defer(function() {
+                writing = false;
+                trim();
+                var snapshot = {};
+                Object.keys(entries).forEach(function(key) {
+                    var e = entries[key];
+                    snapshot[key] = {data:e.data, at:e.at, reserve:e.reserve};
+                });
+                try { storage.set(KEY, snapshot); } catch(err) {}
+            }, 250);
+        }
+        function deliver(waiter, data) {
+            try { if (data) waiter.ok(JSON.parse(data)); else if (waiter.fail) waiter.fail(); }
+            catch(err) {}
+        }
+        function pump() {
+            while (running < MAX_ACTIVE && (high.length || low.length)) {
+                (function(job) {
+                    running++; metrics.peak = Math.max(metrics.peak, running); metrics.requests++;
+                    var done = false;
+                    function finish(json) {
+                        if (done) return;
+                        done = true; running--; delete pending[job.key];
+                        var old = entries[job.key], data = null, valid = json && Array.isArray(json.results);
+                        try { if (valid) data = JSON.stringify(json); } catch(err) {}
+                        // A suspicious empty response must not erase a usable nonempty page.
+                        if (data && (!old || json.results.length || !JSON.parse(old.data).results.length)) {
+                            drop(job.key);
+                            if (data.length * 2 <= MAX_BYTES) {
+                                entries[job.key] = {data:data, at:clock(), used:clock(), reserve:job.reserve, failures:0, retry:0};
+                                bytes += data.length * 2; trim(); save();
+                            }
+                        } else {
+                            metrics.errors++;
+                            if (old && clock() - old.at < old.reserve && clock() >= old.at) {
+                                old.failures = (old.failures || 0) + 1;
+                                old.retry = clock() + Math.min(300000, 15000 * Math.pow(2, Math.min(5, old.failures-1)));
+                                data = old.data;
+                            } else if (!valid) data = null;
+                        }
+                        job.waiters.forEach(function(w) { deliver(w, data); });
+                        pump();
+                    }
+                    try { job.fetch(function(json){finish(json);}, function(){finish(null);}); }
+                    catch(err) { finish(null); }
+                })(high.length ? high.shift() : low.shift());
+            }
+        }
+        function get(key, ttl, reserve, fetch, ok, fail) {
+            load(); trim();
+            var e = entries[key], age = e ? clock() - e.at : Infinity;
+            var w = {ok:ok, fail:fail}, stale = e && age < reserve;
+            if (e && age < ttl) { metrics.hit++; e.used = clock(); return deliver(w, e.data); }
+            if (stale) { metrics.stale++; e.used = clock(); deliver(w, e.data); }
+            else metrics.miss++;
+            if (pending[key]) {
+                metrics.joined++;
+                if (!stale) {
+                    pending[key].waiters.push(w);
+                    var index = low.indexOf(pending[key]);
+                    if (index >= 0) high.push(low.splice(index,1)[0]);
+                }
+                return;
+            }
+            if (stale && e.retry > clock()) return;
+            var job = {key:key, reserve:reserve, fetch:fetch, waiters:stale ? [] : [w]};
+            pending[key] = job;
+            if (stale) { low.push(job); defer(pump,0); }
+            else { high.push(job); pump(); }
+        }
+        return {get:get, metrics:metrics, size:function(){return {entries:Object.keys(entries).length, bytes:bytes};}};
+    }
+
+    var adaptiveShelfCache = createAdaptiveShelfCache(function(){return Date.now();}, setTimeout, Lampa.Storage);
+    function adaptiveShelfPolicy(id) {
+        if (/^(new_movies|new_tv|rus_movies|rus_tv|core_now_playing)$/.test(id) || /^stream_/.test(id)) return [1,24];
+        if (/^(trend_movies|trend_tv|turkish_tv|korean_tv|anime)$/.test(id)) return [3,48];
+        if (/^genre_/.test(id) || id === 'core_cartoons') return [6,72];
+        if (/^period_/.test(id)) return [24,168];
+        return null;
+    }
+    function adaptiveStable(value) {
+        if (Array.isArray(value)) return value.map(adaptiveStable);
+        if (value && typeof value === 'object') {
+            var out = {};
+            Object.keys(value).sort().forEach(function(k){out[k]=adaptiveStable(value[k]);});
+            return out;
+        }
+        return value;
+    }
+    function adaptiveShelfOwner(id, owner) {
+        var policy = adaptiveShelfPolicy(id);
+        if (!policy) return owner;
+        var proxy = Object.create(owner);
+        proxy.get = function(url, params, ok, fail) {
+            var key;
+            try {
+                var relevant = {};
+                ['genres','langs','page','query','keywords','watch_region','watch_providers','companies','networks','sort_by','orig_lang','filter'].forEach(function(k) {
+                    if (params && params[k] !== undefined) relevant[k] = params[k];
+                });
+                var scope = ['tmdb_lang','tmdb_only_released','cirillic','language','region','tmdb_region','adult','child','tmdb_proxy'].map(function(k){return Lampa.Storage.field(k);});
+                scope.push(!!(Lampa.Permit && Lampa.Permit.child_small));
+                key = JSON.stringify(adaptiveStable(['tmdb',id,url,relevant,scope]));
+            } catch(err) { return owner.get(url,params,ok,fail); }
+            adaptiveShelfCache.get(key,policy[0]*3600000,policy[1]*3600000,
+                function(success,error){owner.get(url,params,success,error);},ok,fail);
+        };
+        return proxy;
+    }
+    // END ADAPTIVE SHELF CACHE
+
     // Генераторы конкретных рядов
     function getShelfLoader(shelfId, owner, params) {
+        owner = adaptiveShelfOwner(shelfId, owner);
         // РЯД 1: Кнопки навигации
         if (shelfId === 'nav_buttons') {
             return function(callback) {
@@ -3876,7 +4033,7 @@ surs_new: '<svg fill="#ffffff" version="1.1" id="Capa_1" xmlns="http://www.w3.or
         var resolved = /\/surs\.js(?:[?#]|$)/.test(baseUrl);
         script.src = resolved ?
             baseUrl.replace(/\/surs\.js(?=[?#]|$)/, '/surs-editor.js') :
-            'https://cdn.jsdelivr.net/gh/Alexgood321/lampa-plugins@main/surs-editor.js?v=4.0.21';
+            'https://cdn.jsdelivr.net/gh/Alexgood321/lampa-plugins@main/surs-editor.js?v=4.0.22';
         script.async = true;
         function done(error) {
             if (token !== sursEditorRequestToken) return;
@@ -4537,7 +4694,7 @@ surs_new: '<svg fill="#ffffff" version="1.1" id="Capa_1" xmlns="http://www.w3.or
             window.SURS_PERFORMANCE.init_ms = Date.now() - initStartedAt;
             scheduleSursBootRecovery();
             kp8PreloadEnabledSource();
-            console.log('SURS Pro v4.0.21 (Hot Discovery 5.0) успешно инициализирован.');
+            console.log('SURS Pro v4.0.22 (Hot Discovery 5.0) успешно инициализирован.');
         } catch(err) {
             console.error('[SURS] Ошибка запуска, повторная попытка:', err);
             if (window.surs_retry_count++ < 10) {
@@ -4568,7 +4725,7 @@ surs_new: '<svg fill="#ffffff" version="1.1" id="Capa_1" xmlns="http://www.w3.or
         getDefaultSectionShelves: getDefaultSectionShelves,
         hotDiagnostics: function(){return window.SURS_PERFORMANCE.hot_us||{};},
         openHotDiagnostics: openHotDiagnostics,
-        version: '4.0.21'
+        version: '4.0.22'
     };
 
     // Запуск плагина с поддержкой как ранней, так и поздней загрузки
