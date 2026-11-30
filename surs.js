@@ -2821,9 +2821,9 @@ return 5000;
 
 
 function createAdaptiveShelfCache(clock, defer, storage) {
-var entries = Object.create(null), pending = Object.create(null);
-var high = [], low = [], running = 0, bytes = 0, loaded = false, writing = false;
-var MAX_ENTRIES = 80, MAX_BYTES = 750000, MAX_ACTIVE = 4;
+var entries = Object.create(null), pending = Object.create(null), failures = Object.create(null);
+var high = [], low = [], running = 0, background = 0, bytes = 0, loaded = false, writing = false;
+var MAX_ENTRIES = 80, MAX_BYTES = 750000, MAX_ACTIVE = 4, MAX_PENDING = 160;
 var KEY = 'surs_adaptive_pages_v1';
 var metrics = {hit:0, stale:0, miss:0, requests:0, joined:0, errors:0, evictions:0, peak:0};
 function drop(key) {
@@ -2878,17 +2878,18 @@ try { if (data) waiter.ok(JSON.parse(data)); else if (waiter.fail) waiter.fail()
 catch(err) {}
 }
 function pump() {
-while (running < MAX_ACTIVE && (high.length || low.length)) {
+while (running < MAX_ACTIVE && (high.length || (low.length && background < 2))) {
 (function(job) {
-running++; metrics.peak = Math.max(metrics.peak, running); metrics.requests++;
+running++; if (job.background) background++; metrics.peak = Math.max(metrics.peak, running); metrics.requests++;
 var done = false;
 function finish(json) {
 if (done) return;
-done = true; running--; delete pending[job.key];
+done = true; running--; if (job.background) background--; delete pending[job.key];
 var old = entries[job.key], data = null, valid = json && Array.isArray(json.results);
 try { if (valid) data = JSON.stringify(json); } catch(err) {}
 
 if (data && (!old || json.results.length || !JSON.parse(old.data).results.length)) {
+delete failures[job.key];
 drop(job.key);
 if (data.length * 2 <= MAX_BYTES) {
 entries[job.key] = {data:data, at:clock(), used:clock(), reserve:job.reserve, failures:0, retry:0};
@@ -2896,6 +2897,10 @@ bytes += data.length * 2; trim(); save();
 }
 } else {
 metrics.errors++;
+var previous = failures[job.key], count = previous ? previous.count + 1 : 1;
+failures[job.key] = {count:count, retry:clock()+Math.min(300000,15000*Math.pow(2,Math.min(5,count-1)))};
+var failedKeys = Object.keys(failures).sort(function(a,b){return failures[a].retry-failures[b].retry;});
+while (failedKeys.length > MAX_PENDING) delete failures[failedKeys.shift()];
 if (old && clock() - old.at < old.reserve && clock() >= old.at) {
 old.failures = (old.failures || 0) + 1;
 old.retry = clock() + Math.min(300000, 15000 * Math.pow(2, Math.min(5, old.failures-1)));
@@ -2922,17 +2927,20 @@ metrics.joined++;
 if (!stale) {
 pending[key].waiters.push(w);
 var index = low.indexOf(pending[key]);
-if (index >= 0) high.push(low.splice(index,1)[0]);
+if (index >= 0) { pending[key].background = false; high.push(low.splice(index,1)[0]); }
 }
 return;
 }
-if (stale && e.retry > clock()) return;
-var job = {key:key, reserve:reserve, fetch:fetch, waiters:stale ? [] : [w]};
+if ((failures[key] && failures[key].retry > clock()) || Object.keys(pending).length >= MAX_PENDING) {
+if (!stale) deliver(w,null);
+return;
+}
+var job = {key:key, reserve:reserve, fetch:fetch, background:!!stale, waiters:stale ? [] : [w]};
 pending[key] = job;
 if (stale) { low.push(job); defer(pump,0); }
 else { high.push(job); pump(); }
 }
-return {get:get, metrics:metrics, size:function(){return {entries:Object.keys(entries).length, bytes:bytes};}};
+return {get:get, metrics:metrics, size:function(){return {entries:Object.keys(entries).length, bytes:bytes, pending:Object.keys(pending).length, running:running};}};
 }
 
 var adaptiveShelfCache = null;
@@ -2955,7 +2963,10 @@ return value;
 function adaptiveShelfOwner(id, owner) {
 var policy = adaptiveShelfPolicy(id);
 if (!policy) return owner;
-if (!adaptiveShelfCache) adaptiveShelfCache = createAdaptiveShelfCache(function(){return Date.now();}, setTimeout, Lampa.Storage);
+if (!adaptiveShelfCache) {
+adaptiveShelfCache = createAdaptiveShelfCache(function(){return Date.now();}, setTimeout, Lampa.Storage);
+window.SURS_PERFORMANCE.adaptive_cache = {metrics:adaptiveShelfCache.metrics, size:adaptiveShelfCache.size};
+}
 var proxy = Object.create(owner);
 proxy.get = function(url, params, ok, fail) {
 var key;
