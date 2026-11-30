@@ -2607,4 +2607,63 @@ test('decade rotation reuses cached API pages rather than frozen card ordering',
     assert.equal(requests.length,6);
     assert.notDeepEqual(first,next);
 });
+
+test('Hot Discovery shares one cold in-flight request across ten catalog callers',()=>{
+    const app=boot();let requests=0,resolve,results=[],failures=0;
+    app.Lampa.Reguest.prototype.silent=(url,ok)=>{requests++;resolve=ok;};
+    for(let i=0;i<10;i++) app.Lampa.Api.sources.SURS.list({url:'surs_hot_us_new',page:1},
+        value=>results.push(value),()=>failures++);
+    assert.equal(requests,1);assert.equal(results.length,0);assert.equal(failures,0);
+    resolve({schema:1,algorithm:'hot-discovery-5.0',generated_at:new Date().toISOString(),
+        items:Array.from({length:12},(_,i)=>({id:i+1,type:'movie',source:'tmdb',poster_path:'/p',surs_hot_score:50}))});
+    assert.equal(results.length,10);assert.ok(results.every(x=>x.results.length===12));
+    assert.equal(failures,0);
+});
+test('Hot Discovery serves verified legacy cache throughout failure cooldown',()=>{
+    const app=boot();let requests=0,results=[],failures=0;
+    const feed={schema:1,algorithm:'hot-discovery-5.0',generated_at:new Date().toISOString(),
+        items:Array.from({length:12},(_,i)=>({id:i+1,type:'movie',source:'tmdb',poster_path:'/p',surs_hot_score:50}))};
+    app.stored.set(previousHotCacheKey,feed);
+    app.Lampa.Reguest.prototype.silent=(url,ok,fail)=>{requests++;fail();};
+    for(let i=0;i<3;i++)app.Lampa.Api.sources.SURS.list({url:'surs_hot_us_new',page:1},x=>results.push(x),()=>failures++);
+    assert.equal(requests,1);assert.equal(failures,0);assert.equal(results.length,3);
+    assert.ok(results.every(x=>x.results.length===12));
+});
+test('Hot Discovery cooldown never serves an expired legacy feed',()=>{
+    const app=boot();let requests=0,failures=0;
+    app.stored.set(previousHotCacheKey,{schema:1,generated_at:new Date(Date.now()-8*86400000).toISOString(),
+        items:Array.from({length:12},(_,i)=>({id:i+1,type:'movie',source:'tmdb',poster_path:'/p',surs_hot_score:50}))});
+    app.Lampa.Reguest.prototype.silent=(url,ok,fail)=>{requests++;fail();};
+    for(let i=0;i<2;i++)app.Lampa.Api.sources.SURS.list({url:'surs_hot_us_new',page:1},()=>{throw Error('expired data');},()=>failures++);
+    assert.equal(requests,1);assert.equal(failures,2);
+});
+test('editor timeout allows retry, ignores old completion and opens exactly once',()=>{
+    const app=boot(),scripts=[],opened=[];
+    const head={appendChild(s){s.parentNode=this;scripts.push(s);},removeChild(s){s.parentNode=null;}};
+    app.ctx.document={head,createElement:()=>({})};
+    const open=app.settings.find(x=>x.param.name==='surs_open_editor').onChange;
+    const start=app.timers.length;
+    open();open();assert.equal(scripts.length,1);
+    const late=scripts[0].onload;
+    const timeout=app.timers.slice(start).find(x=>x.ms===10000);
+    assert.ok(timeout);timeout.fn();assert.equal(scripts[0].parentNode,null);
+    open();assert.equal(scripts.length,2);
+    app.window.__SURS_EDITOR_FACTORY_397=()=>scope=>opened.push(scope);
+    late();assert.equal(opened.length,0);
+    const success=scripts[1].onload;success();success();
+    assert.deepEqual(opened,['MAIN']);
+    app.timers.filter(x=>x.ms===10000).at(-1).fn();
+    assert.equal(opened.length,1);
+    open();assert.deepEqual(opened,['MAIN','MAIN']);
+});
+test('editor can retry after synchronous script insertion error',()=>{
+    const app=boot(),scripts=[],opened=[];let attempts=0;
+    const head={appendChild(s){attempts++;if(attempts===1)throw Error('injected');s.parentNode=this;scripts.push(s);},removeChild(s){s.parentNode=null;}};
+    app.ctx.document={head,createElement:()=>({})};
+    const open=app.settings.find(x=>x.param.name==='surs_open_editor').onChange;
+    open();open();assert.equal(attempts,2);assert.equal(scripts.length,1);
+    app.window.__SURS_EDITOR_FACTORY_397=()=>scope=>opened.push(scope);
+    scripts[0].onload();assert.deepEqual(opened,['MAIN']);
+});
+
 console.log('\nSURS smoke tests: ' + passed + ' passed.');

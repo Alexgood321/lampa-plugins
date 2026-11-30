@@ -1,6 +1,6 @@
 /**
  * SURS Pro / Fixed & Configurable (Полный контроль над Главным экраном)
- * Версия: 4.0.22 (Hot Discovery 5.0 fresh data on upgrade)
+ * Версия: 4.0.23 (Hot Discovery 5.0 fresh data on upgrade)
  * Релиз: сбалансированный рейтинг 8+ с порогами 300/150 голосов; диагностика глубины и отбора.
  *   - Нормализация карточек Trakt (извлечение show/movie/episode, замена {release_year} реальным годом, TMDB-постеры).
  *   - Прямые кнопки на строке: [ ▲ ] на 1 шаг выше, [ ▼ ] на 1 шаг ниже, [ ⤒ В топ ], [ ✓ Вкл ], [ ··· ].
@@ -1998,8 +1998,8 @@ surs_new: '<svg fill="#ffffff" version="1.1" id="Capa_1" xmlns="http://www.w3.or
     function hotLoad(owner,done){
         var old=hotReadCached();
         if(old){done(old);if(Date.now()-hotLastTry<3*3600000)return;}
-        else if(Date.now()-hotLastTry<30000)return done(null);
         if(hotRequesting){if(!old)hotCallbacks.push(done);return;}
+        if(!old&&Date.now()-hotLastTry<30000)return done(hotReadLegacyCached());
         hotRequesting=true;hotLastTry=Date.now();
         if(!old)hotCallbacks.push(done);
         var finished=false,timeout=setTimeout(function(){finish(null,'timeout');},3500);
@@ -4053,14 +4053,18 @@ surs_new: '<svg fill="#ffffff" version="1.1" id="Capa_1" xmlns="http://www.w3.or
         var resolved = /\/surs\.js(?:[?#]|$)/.test(baseUrl);
         script.src = resolved ?
             baseUrl.replace(/\/surs\.js(?=[?#]|$)/, '/surs-editor.js') :
-            'https://cdn.jsdelivr.net/gh/Alexgood321/lampa-plugins@main/surs-editor.js?v=4.0.22';
+            'https://cdn.jsdelivr.net/gh/Alexgood321/lampa-plugins@main/surs-editor.js?v=4.0.23';
         script.async = true;
+        var completed = false, timer;
         function done(error) {
-            if (token !== sursEditorRequestToken) return;
+            if (completed || token !== sursEditorRequestToken) return;
+            completed = true;
+            clearTimeout(timer);
             sursEditorLoading = false;
             script.onload = null;
             script.onerror = null;
             if (error || typeof window.__SURS_EDITOR_FACTORY_397 !== 'function') {
+                try { if (script.parentNode) script.parentNode.removeChild(script); } catch(e) {}
                 console.error('[SURS] Не удалось загрузить редактор полок:', error || 'factory missing');
                 if (Lampa.Noty && Lampa.Noty.show)
                     Lampa.Noty.show('Редактор полок не загрузился. Повторите открытие.');
@@ -4094,7 +4098,8 @@ surs_new: '<svg fill="#ffffff" version="1.1" id="Capa_1" xmlns="http://www.w3.or
         }
         script.onload = function() { done(null); };
         script.onerror = function() { done('Script download failed'); };
-        document.head.appendChild(script);
+        timer = setTimeout(function() { done('Script download timed out'); }, 10000);
+        try { document.head.appendChild(script); } catch(e) { done(e); }
     }
 
     // ==========================================
@@ -4714,7 +4719,7 @@ surs_new: '<svg fill="#ffffff" version="1.1" id="Capa_1" xmlns="http://www.w3.or
             window.SURS_PERFORMANCE.init_ms = Date.now() - initStartedAt;
             scheduleSursBootRecovery();
             kp8PreloadEnabledSource();
-            console.log('SURS Pro v4.0.22 (Hot Discovery 5.0) успешно инициализирован.');
+            console.log('SURS Pro v4.0.23 (Hot Discovery 5.0) успешно инициализирован.');
         } catch(err) {
             console.error('[SURS] Ошибка запуска, повторная попытка:', err);
             if (window.surs_retry_count++ < 10) {
@@ -4745,7 +4750,7 @@ surs_new: '<svg fill="#ffffff" version="1.1" id="Capa_1" xmlns="http://www.w3.or
         getDefaultSectionShelves: getDefaultSectionShelves,
         hotDiagnostics: function(){return window.SURS_PERFORMANCE.hot_us||{};},
         openHotDiagnostics: openHotDiagnostics,
-        version: '4.0.22'
+        version: '4.0.23'
     };
 
     // Запуск плагина с поддержкой как ранней, так и поздней загрузки
