@@ -66,7 +66,7 @@ test('successful page survives valid empty refresh until bounded reserve expires
     const f=fixture();f.ask('x',1000,10000);f.advance(1001);
     f.cache.get('x',1000,10000,ok=>ok({results:[]}),()=>{});f.flush();
     assert.equal(f.ask('x',1000,10000).results[0].id,1);
-    f.advance(10000);let result;
+    f.advance(15001);let result; // reserve and retry cooldown have both expired
     f.cache.get('x',1000,10000,ok=>ok({results:[]}),x=>result=x);
     assert.equal(result.results.length,0);
 });
