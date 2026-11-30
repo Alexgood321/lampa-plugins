@@ -1127,7 +1127,7 @@ test('streaming menu is exactly the original four options on international and R
         target.params.emit.onlyEnter();
         assert.equal(menu.title,target.title);
         assert.deepEqual(Array.from(menu.items,x=>x.title),
-            ['Популярное','Новинки','По рейтингу','Самые оцениваемые']);
+            ['Новинки','Популярное','По рейтингу','Самые оцениваемые']);
     }
 });
 test('Wink every original tab immediately opens a native category without TMDB provider registration',()=>{
@@ -1152,7 +1152,7 @@ test('Wink no provider fallback fetches fresh network TV without preventing navi
     let menu;
     app.Lampa.Select={show:x=>menu=x};
     app.getMain()[0].results.find(x=>x.title==='Wink').params.emit.onlyEnter();
-    menu.items[1].action();
+    menu.items[0].action();
     const page=app.navigations.at(-1);
     const requests=[];
     app.Lampa.Api.sources.SURS.get=(url,params,done,fail,cache)=>{
@@ -1182,7 +1182,7 @@ test('Netflix 4-tab menu uses verified watch provider for available US catalog',
     }};
     const netflix=app.getMain()[0].results.find(x=>x.title==='Netflix');
     netflix.params.emit.onlyEnter();
-    menu.items[0].action();
+    menu.items[1].action();
     const page=app.navigations.at(-1);
     assert.ok(page,'category must be opened immediately, before provider lookup');
     const requests=[];
@@ -1212,7 +1212,7 @@ test('Apple TV Store is not Apple TV+; absent provider triggers working network 
         {provider_id:9,provider_name:'Prime Video'}
     ]})};
     app.getMain()[0].results.find(x=>x.title==='Apple TV+').params.emit.onlyEnter();
-    menu.items[0].action();
+    menu.items[1].action();
     assert.equal(app.navigations.length,1);
     const fetched=[];
     app.Lampa.Api.sources.SURS.get=(url,params,done,fail,cache)=>{
@@ -1260,7 +1260,7 @@ test('each old streaming sort keeps its behavior; only Novinki uses a 365-day wi
     let menu;
     app.Lampa.Select={show:x=>menu=x};
     app.getMain()[0].results.find(x=>x.title==='Wink').params.emit.onlyEnter();
-    const sorts=['popularity.desc','first_air_date.desc','vote_average.desc','vote_count.desc'];
+    const sorts=['first_air_date.desc','popularity.desc','vote_average.desc','vote_count.desc'];
     const requests=[];
     app.Lampa.Api.sources.SURS.get=(url,params,ok,err,cache)=>{
         requests.push({url,page:params.page,cache,sort_by:params.sort_by});
@@ -1277,7 +1277,7 @@ test('each old streaming sort keeps its behavior; only Novinki uses a 365-day wi
         assert.equal(requests[i].sort_by,undefined,'CategoryFull must not override chosen sort');
         assert.equal(requests[i].page,2);
         assert.equal(requests[i].cache.life,180);
-        if(i===1){
+        if(i===0){
             const min=new Date();min.setUTCDate(min.getUTCDate()-365);
             const max=new Date().toISOString().slice(0,10);
             assert.ok(requests[i].url.includes('first_air_date.gte='+min.toISOString().slice(0,10)));
@@ -1295,8 +1295,8 @@ test('international streaming Novinki also uses 365 days and still preserves fou
     app.Lampa.Select={show:x=>menu=x};
     app.getMain()[0].results.find(x=>x.title==='Netflix').params.emit.onlyEnter();
     assert.deepEqual(Array.from(menu.items,x=>x.title),
-        ['Популярное','Новинки','По рейтингу','Самые оцениваемые']);
-    menu.items[1].action();
+        ['Новинки','Популярное','По рейтингу','Самые оцениваемые']);
+    menu.items[0].action();
     const page=app.navigations.at(-1),calls=[];
     app.Lampa.Api.sources.SURS.get=(url,params,done,fail,cache)=>{
         calls.push({url,cache});
