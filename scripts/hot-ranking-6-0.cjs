@@ -1,7 +1,9 @@
 'use strict';
 // Pure release-first ranking. Inputs have passed the 5.0 evidence gates.
 const DAY=86400000,HOUR=3600000;
-const WEIGHTS=Object.freeze({freshness:35,attention:30,growth:20,quality:15});
+const CONTROL_WEIGHTS=Object.freeze({freshness:35,attention:30,growth:20,quality:15});
+const WEIGHTS=Object.freeze({freshness:40,attention:20,growth:25,quality:15});
+function sameWeights(a,b){return !!a&&!!b&&Object.keys(WEIGHTS).every(k=>a[k]===b[k]);}
 const id=c=>c.type+':'+c.id,finite=x=>typeof x==='number'&&Number.isFinite(x);
 const clamp=x=>Math.min(1,Math.max(0,finite(x)?x:0));
 const round=(x,p=3)=>Math.round(x*10**p)/10**p;
@@ -81,14 +83,14 @@ function rejection(c,f){
   if(c.surs_hot_quality<7.2&&c.surs_hot_fresh_provisional&&f.releaseAge>14)return 'provisional_expired';
   return null;
 }
-function rank(candidates,history,now,previous){
+function rank(candidates,history,now,previous,weights=WEIGHTS){
   const previousRank=new Map((previous?.algorithm==='hot-discovery-6.0'?(previous.items||[]):[]).map((c,i)=>[id(c),i]));
   const list=[];
   for(const c of candidates){
     const f=freshness(c,now),m=momentum(c,history,now);
     if(rejection(c,f))continue;
-    const score=round(35*f.value+30*clamp(c.surs_hot_attention??c.surs_hot_heat)+
-      20*m.signal+15*clamp((c.surs_hot_quality-6.55)/2.45),3);
+    const score=round(weights.freshness*f.value+weights.attention*clamp(c.surs_hot_attention??c.surs_hot_heat)+
+      weights.growth*m.signal+weights.quality*clamp((c.surs_hot_quality-6.55)/2.45),3);
     list.push({c,f,m,score,launch:launchQualified(c,f,m)});
   }
   list.sort((a,b)=>b.score-a.score||id(a.c).localeCompare(id(b.c)));
@@ -115,7 +117,7 @@ function rank(candidates,history,now,previous){
   }
   return picked.map((x,i)=>({...x.c,surs_hot_v5_score:x.c.surs_hot_base_score,
     surs_hot_base_score:x.score,surs_hot_score:round(x.score,2),surs_hot_demand_score:round(x.score,2),
-    surs_hot_weights:{freshness:.35,attention:.30,growth:.20,quality:.15},
+    surs_hot_weights:Object.fromEntries(Object.entries(weights).map(([k,v])=>[k,v/100])),
     surs_hot_freshness:round(x.f.value,4),surs_hot_rank:i+1,
     surs_hot_v6_release_age:x.f.releaseAge,surs_hot_v6_primary_age:Number.isFinite(x.f.primaryAge)?x.f.primaryAge:null,
     surs_hot_v6_digital_age:Number.isFinite(x.f.digitalAge)?x.f.digitalAge:null,
@@ -126,7 +128,9 @@ function rank(candidates,history,now,previous){
 function metrics(rows,now){
   const top3=rows.slice(0,3),top10=rows.slice(0,10);
   return {count:rows.length,age3:round(top3.reduce((s,c)=>s+age(c.surs_hot_premiere_date,now),0)/Math.max(1,top3.length)),
+    age10:round(top10.reduce((s,c)=>s+age(c.surs_hot_premiere_date,now),0)/Math.max(1,top10.length)),
     quality10:round(top10.reduce((s,c)=>s+c.surs_hot_quality,0)/Math.max(1,top10.length)),
+    growth10:round(top10.reduce((s,c)=>s+(c.surs_hot_v6_momentum?.signal||0),0)/Math.max(1,top10.length)),
     below72:top10.filter(c=>c.surs_hot_quality<7.2).length,films3:top3.filter(c=>c.type==='movie').length,
     top3:top3.map(c=>({id:c.id,type:c.type,title:c.title,age:age(c.surs_hot_premiere_date,now)}))};
 }
@@ -138,11 +142,21 @@ function comparison(old,rows,now){
     validated:old.length>=10&&rows.length>=12&&candidate.below72<=1&&qualityLoss<=.15&&
       (ageReduction>=.30||(control.age3<=7&&candidate.age3<=7))};
 }
+function tuningComparison(old,rows,now){
+  const control=metrics(old,now),candidate=metrics(rows,now);
+  const qualityLoss=round(control.quality10-candidate.quality10);
+  return {control_weights:CONTROL_WEIGHTS,candidate_weights:WEIGHTS,control,candidate,
+    quality_loss:qualityLoss,age10_delta:round(candidate.age10-control.age10),
+    validated:old.length>=10&&rows.length>=Math.min(12,old.length)&&
+      candidate.below72<=1&&qualityLoss<=.15&&candidate.age10<=control.age10+1};
+}
 function shouldPublish(previous,next,now){
   if(!previous||previous.algorithm!==next.algorithm)return true;
   if(JSON.stringify(previous.sources)!==JSON.stringify(next.sources))return true;
+  const aWeights=previous.diagnostics?.weights_with_growth,bWeights=next.diagnostics?.weights_with_growth;
+  if((aWeights||bWeights)&&!sameWeights(aWeights,bWeights))return true;
   const a=previous.items||[],b=next.items||[];
   if(a.length!==b.length||a.some((c,i)=>id(c)!==id(b[i])))return true;
   return new Date(now).toISOString().slice(0,10)!==String(previous.generated_at).slice(0,10);
 }
-module.exports={WEIGHTS,age,freshness,observe,nextIntraday,momentum,launchQualified,rejection,rank,metrics,comparison,shouldPublish};
+module.exports={WEIGHTS,CONTROL_WEIGHTS,sameWeights,tuningComparison,age,freshness,observe,nextIntraday,momentum,launchQualified,rejection,rank,metrics,comparison,shouldPublish};

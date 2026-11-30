@@ -116,7 +116,14 @@ function main() {
   }
   const transition=oldManifest?.algorithm==='hot-discovery-5.0'&&feed.algorithm==='hot-discovery-6.0'&&
     feed.diagnostics?.comparison_v6?.validated===true;
-  if (oldManifest && oldManifest.source_sha256 === currentFingerprint && !transition) {
+  // A staged weight change may be committed before live API validation.
+  // Release exactly once, only after the new weights and tuning gate are in the feed.
+  const pending=oldManifest?.pending_weights;
+  const applied=pending&&feed.algorithm===oldManifest.algorithm&&
+    Object.keys(pending).every(k=>feed.diagnostics?.weights_with_growth?.[k]===pending[k]);
+  if(applied&&!feed.diagnostics?.comparison_v6_tuning?.validated)
+    throw Error('Pending Hot weights have no validated live comparison');
+  if (oldManifest && oldManifest.source_sha256 === currentFingerprint && !transition && !applied) {
     if (oldManifest.algorithm !== feed.algorithm) {
       throw new Error('Algorithm changed without source changes: check feed provenance');
     }

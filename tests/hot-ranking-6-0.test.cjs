@@ -69,3 +69,25 @@ test('activation gate rejects quality loss, allows already-fresh control',()=>{
   assert.equal(h.comparison(old,next.map(c=>({...c,surs_hot_quality:7.5})),now).validated,false);
   assert.equal(h.comparison(next,next,now).validated,true);
 });
+
+test('release weights give freshness 40 and growth 25 without changing quality',()=>{
+  assert.deepEqual(h.WEIGHTS,{freshness:40,attention:20,growth:25,quality:15});
+  const c=card(1,0,9,{surs_hot_attention:.5,surs_hot_growth_signal:.4});
+  const row=h.rank([c],{},now)[0];
+  assert.equal(row.surs_hot_score,75);
+  assert.deepEqual(row.surs_hot_weights,{freshness:.4,attention:.2,growth:.25,quality:.15});
+  assert.equal(h.rank([c],{},now,null,h.CONTROL_WEIGHTS)[0].surs_hot_score,73);
+});
+test('weight change forces publication even when ranks are identical',()=>{
+  const p={algorithm:'hot-discovery-6.0',generated_at:now.toISOString(),sources:{tmdb:true},items:[card(1,1)],diagnostics:{weights_with_growth:h.CONTROL_WEIGHTS}};
+  const n={...p,diagnostics:{weights_with_growth:h.WEIGHTS}};
+  assert.equal(h.shouldPublish(p,n,now),true);
+  assert.equal(h.shouldPublish(n,n,now),false);
+});
+test('tuning gate checks age and quality on the same pool',()=>{
+  const base=h.rank(Array.from({length:12},(_,i)=>card(i+1,10,8)),{},now,null,h.CONTROL_WEIGHTS);
+  const next=h.rank(base,{},now);
+  assert.equal(h.tuningComparison(base,next,now).validated,true);
+  assert.equal(h.tuningComparison(base,next.map(c=>({...c,surs_hot_quality:7.5})),now).validated,false);
+  assert.equal(h.tuningComparison(base,next.map(c=>({...c,surs_hot_premiere_date:day(20)})),now).validated,false);
+});
