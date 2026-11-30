@@ -1,10 +1,10 @@
 /**
- * SURS Pro 3.9.7: deferred shelf editor module.
+ * SURS Pro 3.9.8: deferred shelf editor module.
  * Loaded on demand by surs.js from the exact same repository revision.
  */
 (function(window) {
     'use strict';
-    window.__SURS_EDITOR_FACTORY_397 = function(deps) {
+    window.__SURS_EDITOR_FACTORY_398 = function(deps) {
         var escapeHtml = deps.escapeHtml;
         var getAllAvailableShelves = deps.getAllAvailableShelves;
         var getShelfCategory = deps.getShelfCategory;
@@ -433,6 +433,25 @@
     }
 
 
+    // Reorder only the visible slots; filtered-out rows stay at their exact indices.
+    function reorderVisibleShelves(shelves, visibleIds, id, action, targetId) {
+        var visible = visibleIds.slice();
+        var from = visible.indexOf(id);
+        if (from < 0) return false;
+        var to = action === 'up' ? from - 1 : action === 'down' ? from + 1 :
+            action === 'top' ? 0 : action === 'bottom' ? visible.length - 1 :
+            action === 'drop' ? visible.indexOf(targetId) : -1;
+        if (to < 0 || to >= visible.length || from === to) return false;
+        var slots = visible.map(function(v) {
+            return shelves.findIndex(function(row) { return row.id === v; });
+        });
+        if (slots.some(function(slot, i) { return slot < 0 || (i && slot <= slots[i - 1]); })) return false;
+        var values = slots.map(function(slot) { return shelves[slot]; });
+        values.splice(to, 0, values.splice(from, 1)[0]);
+        slots.forEach(function(slot, i) { shelves[slot] = values[i]; });
+        return true;
+    }
+
     var isModalOpen = false;
 
     function openShelfManagerModal(scope) {
@@ -563,6 +582,24 @@
             }
         }
 
+        function visibleShelfIds() {
+            var ids = [];
+            if (modalHtml) modalHtml.find('.surs-sm-item').each(function() {
+                var row = $(this);
+                if (!row.hasClass('surs-sm-row-filtered')) ids.push(row.attr('data-id'));
+            });
+            return ids;
+        }
+        function moveShelf(id, action, targetId, focus) {
+            var ids = visibleShelfIds();
+            if (!reorderVisibleShelves(shelves, ids, id, action, targetId)) return false;
+            var moved = shelves.find(function(sh) { return sh.id === id; });
+            refreshListFocus(id, focus || (action === 'bottom' ? 'down' : action));
+            Lampa.Noty.show('Полка «' + moved.title + '» перемещена на позицию ' +
+                (visibleShelfIds().indexOf(id) + 1));
+            return true;
+        }
+
         function openShelfActionMenu(item, idx) {
             Lampa.Select.show({
                 title: item.title,
@@ -578,38 +615,12 @@
                     if (a.action === 'toggle') {
                         item.enabled = !item.enabled;
                         refreshListFocus(item.id, 'toggle');
-                    } else if (a.action === 'top') {
-                        if (idx > 0) {
-                            var moved = shelves.splice(idx, 1)[0];
-                            shelves.unshift(moved);
-                            refreshListFocus(item.id, 'top');
-                            Lampa.Noty.show('Полка «' + moved.title + '» перемещена на 1-е место!');
-                        }
-                    } else if (a.action === 'up') {
-                        if (idx > 0) {
-                            var temp = shelves[idx - 1];
-                            shelves[idx - 1] = shelves[idx];
-                            shelves[idx] = temp;
-                            refreshListFocus(item.id, 'up');
-                            Lampa.Noty.show('Полка «' + item.title + '» поднята выше');
-                        }
-                    } else if (a.action === 'down') {
-                        if (idx < shelves.length - 1) {
-                            var temp = shelves[idx + 1];
-                            shelves[idx + 1] = shelves[idx];
-                            shelves[idx] = temp;
-                            refreshListFocus(item.id, 'down');
-                            Lampa.Noty.show('Полка «' + item.title + '» опущена ниже');
-                        }
-                    } else if (a.action === 'bottom') {
-                        if (idx < shelves.length - 1) {
-                            var movedBottom = shelves.splice(idx, 1)[0];
-                            shelves.push(movedBottom);
-                            refreshListFocus(item.id, 'down');
-                            Lampa.Noty.show('Полка «' + movedBottom.title + '» перемещена в самый низ');
-                        }
+                    } else if (['top','up','down','bottom'].indexOf(a.action) !== -1) {
+                        moveShelf(item.id, a.action);
                     } else if (a.action === 'remove') {
-                        var removed = shelves.splice(idx, 1)[0];
+                        var currentIdx = shelves.findIndex(function(sh) { return sh.id === item.id; });
+                        if (currentIdx < 0) return;
+                        var removed = shelves.splice(currentIdx, 1)[0];
                         refreshListFocus(null, 'remove');
                         Lampa.Noty.show('Полка «' + removed.title + '» убрана из списка');
                     }
@@ -628,7 +639,7 @@
             var header = $(`
                 <div class="surs-sm-header">
                     <div class="surs-sm-title-group">
-                        <div class="surs-sm-title">Полки: ${shelfScopeTitle(editorScope)} <span class="surs-sm-version">v3.9.6</span></div>
+                        <div class="surs-sm-title">Полки: ${shelfScopeTitle(editorScope)} <span class="surs-sm-version">v3.9.8</span></div>
                         <div class="surs-sm-counter">${enabledCount} / ${shelves.length}</div>
                     </div>
                     <div class="surs-sm-legend">Пульт: ↑/↓ порядок · OK выбор · ≡ действия</div>
@@ -848,39 +859,12 @@
                     }
                 });
 
-                // Перемещение на 1 позицию выше (▲)
-                row.find('[data-action="up"]').on('hover:enter click', function(e) {
-                    e.stopPropagation();
-                    if (idx > 0) {
-                        var temp = shelves[idx - 1];
-                        shelves[idx - 1] = shelves[idx];
-                        shelves[idx] = temp;
-                        refreshListFocus(item.id, 'up');
-                        Lampa.Noty.show('Полка «' + item.title + '» поднята выше');
-                    }
-                });
-
-                // Перемещение на 1 позицию ниже (▼)
-                row.find('[data-action="down"]').on('hover:enter click', function(e) {
-                    e.stopPropagation();
-                    if (idx < shelves.length - 1) {
-                        var temp = shelves[idx + 1];
-                        shelves[idx + 1] = shelves[idx];
-                        shelves[idx] = temp;
-                        refreshListFocus(item.id, 'down');
-                        Lampa.Noty.show('Полка «' + item.title + '» опущена ниже');
-                    }
-                });
-
-                // Перемещение в самый верх списка (на 1-е место)
-                row.find('[data-action="top"]').on('hover:enter click', function(e) {
-                    e.stopPropagation();
-                    if (idx > 0) {
-                        var moved = shelves.splice(idx, 1)[0];
-                        shelves.unshift(moved);
-                        refreshListFocus(item.id, 'top');
-                        Lampa.Noty.show('Полка «' + moved.title + '» перемещена на 1-е место!');
-                    }
+                // Mouse, touch and remote share the same visible-order operation.
+                ['up','down','top'].forEach(function(action) {
+                    row.find('[data-action="' + action + '"]').on('hover:enter click', function(e) {
+                        e.stopPropagation();
+                        moveShelf(item.id, action);
+                    });
                 });
 
                 // Меню дополнительных действий (···)
@@ -919,22 +903,7 @@
                     var sourceId = (e.originalEvent && e.originalEvent.dataTransfer) ? e.originalEvent.dataTransfer.getData('text/plain') : null;
                     if (!sourceId || sourceId === item.id) return;
 
-                    var srcIdx = -1, targetIdx = -1;
-                    for (var sI = 0; sI < shelves.length; sI++) {
-                        if (shelves[sI].id === sourceId) srcIdx = sI;
-                        if (shelves[sI].id === item.id) targetIdx = sI;
-                    }
-
-                    if (srcIdx >= 0 && targetIdx >= 0) {
-                        var moved = shelves.splice(srcIdx, 1)[0];
-                        shelves.splice(targetIdx, 0, moved);
-                        refreshListFocus(moved.id, 'toggle');
-                        if (targetIdx === 0) {
-                            Lampa.Noty.show('Полка «' + moved.title + '» перемещена в самый верх!');
-                        } else {
-                            Lampa.Noty.show('Полка «' + moved.title + '» перемещена на позицию ' + (targetIdx + 1));
-                        }
-                    }
+                    moveShelf(sourceId, 'drop', item.id, 'toggle');
                 });
 
                 row.on('dragend', function(e) {
@@ -1010,16 +979,7 @@
                         fromId && toId && fromId !== toId;
                     clearTouchReorder();
                     if (!shouldMove) return;
-                    var from = -1, to = -1;
-                    for (var index = 0; index < shelves.length; index++) {
-                        if (shelves[index].id === fromId) from = index;
-                        if (shelves[index].id === toId) to = index;
-                    }
-                    if (from < 0 || to < 0) return;
-                    var moved = shelves.splice(from, 1)[0];
-                    shelves.splice(to, 0, moved);
-                    refreshListFocus(moved.id, 'handle');
-                    Lampa.Noty.show('Полка перемещена на позицию ' + (to + 1));
+                    moveShelf(fromId, 'drop', toId, 'handle');
                 });
 
                 list.append(row);
@@ -1036,6 +996,14 @@
                     var hit = !needle || String(el.data('surs-search') || '').indexOf(needle) !== -1;
                     el.toggleClass('surs-sm-row-filtered', !hit);
                     if (hit) matched++;
+                });
+                var visible = list.children('.surs-sm-item').filter(function() {
+                    return !$(this).hasClass('surs-sm-row-filtered');
+                });
+                visible.each(function(index) {
+                    var row = $(this);
+                    row.find('[data-action="up"], [data-action="top"]').toggleClass('surs-sm-navbtn--disabled', index === 0).attr('aria-disabled', index === 0 ? 'true' : 'false');
+                    row.find('[data-action="down"]').toggleClass('surs-sm-navbtn--disabled', index === visible.length - 1).attr('aria-disabled', index === visible.length - 1 ? 'true' : 'false');
                 });
                 list.find('.surs-sm-empty-search').toggle(!!needle && matched === 0);
             }

@@ -1,6 +1,6 @@
 /**
  * SURS Pro / Fixed & Configurable (Полный контроль над Главным экраном)
- * Версия: 4.0.28 (Hot Discovery 6.0 fresh data on upgrade)
+ * Версия: 4.0.29 (Hot Discovery 6.0 fresh data on upgrade)
  * Релиз: сбалансированный рейтинг 8+ с порогами 300/150 голосов; диагностика глубины и отбора.
  *   - Нормализация карточек Trakt (извлечение show/movie/episode, замена {release_year} реальным годом, TMDB-постеры).
  *   - Прямые кнопки на строке: [ ▲ ] на 1 шаг выше, [ ▼ ] на 1 шаг ниже, [ ⤒ В топ ], [ ✓ Вкл ], [ ··· ].
@@ -1531,7 +1531,7 @@ surs_new: '<svg fill="#ffffff" version="1.1" id="Capa_1" xmlns="http://www.w3.or
         { id: 'genre_horror', title: 'Фильмы ужасов', cat: 'genre', def: false, desc: 'Хорроры и мистика' },
         { id: 'genre_drama', title: 'Драмы', cat: 'genre', def: false, desc: 'Глубокие драматические сюжеты' },
         { id: 'genre_family', title: 'Семейное кино и мультфильмы', cat: 'genre', def: false, desc: 'Для просмотра всей семьей' },
-        { id: 'period_90s', title: 'Классика 90-х годов', cat: 'period', def: false, desc: 'Золотая эпоха кино 90-х' },
+        { id: 'period_90s', title: 'Классика 90-х годов', cat: 'period', def: true, desc: 'Золотая эпоха кино 90-х' },
         { id: 'period_00s', title: 'Лучшие фильмы 2000-х', cat: 'period', def: true, desc: 'Культовые хиты 2000-2009' },
         { id: 'period_10s', title: 'Хиты 2010-х годов', cat: 'period', def: false, desc: 'Популярное кино 2010-2019' }
     ];
@@ -1696,6 +1696,7 @@ surs_new: '<svg fill="#ffffff" version="1.1" id="Capa_1" xmlns="http://www.w3.or
             { id: 'hot_docs_new', title: 'Горячие документальные новинки', enabled: true, cat: 'surs' },
             { id: 'period_10s', title: 'Хиты 2010-х годов', enabled: true, cat: 'period' },
             { id: 'period_00s', title: 'Лучшие фильмы 2000-х', enabled: true, cat: 'period' },
+            { id: 'period_90s', title: 'Классика 90-х годов', enabled: true, cat: 'period' },
             { id: 'genres_icons', title: 'Быстрый выбор жанров (Иконки)', enabled: true, cat: 'surs' },
             { id: 'streaming_global', title: 'Мировые стриминги (Иконки)', enabled: true, cat: 'surs' },
             { id: 'streaming_russian', title: 'Российские стриминги (Иконки)', enabled: true, cat: 'surs' },
@@ -1884,7 +1885,24 @@ surs_new: '<svg fill="#ffffff" version="1.1" id="Capa_1" xmlns="http://www.w3.or
                 unique.splice(trendIndex + 1, 0, {id:'hot_docs_new',title:'Горячие документальные новинки',enabled:true,cat:'surs'});
                 addedDocs = true;
             }
-            if (hadSmart || addedDocs) saveShelves(unique, 'MAIN');
+            // One-time MAIN upgrade: preserve other rows, existing explicit opt-out,
+            // and customized profiles with reversed/missing anchors.
+            var changed90 = false;
+            if (!profile && !Lampa.Storage.get('surs_90s_default_v429', false)) {
+                var idx00 = unique.findIndex(function(x) { return x.id === 'period_00s'; });
+                var idxGenres = unique.findIndex(function(x) { return x.id === 'genres_icons'; });
+                var idx90 = unique.findIndex(function(x) { return x.id === 'period_90s'; });
+                if (idx00 >= 0 && idxGenres > idx00 &&
+                    (idx90 < 0 || (unique[idx90].enabled && idx90 !== idx00 + 1))) {
+                    var classic90 = idx90 < 0 ?
+                        {id:'period_90s',title:'Классика 90-х годов',enabled:true,cat:'period'} :
+                        unique.splice(idx90, 1)[0];
+                    idx00 = unique.findIndex(function(x) { return x.id === 'period_00s'; });
+                    unique.splice(idx00 + 1, 0, classic90);
+                    changed90 = true;
+                }
+            }
+            if (hadSmart || addedDocs || changed90) saveShelves(unique, 'MAIN');
             return unique;
         }
 
@@ -1910,6 +1928,7 @@ surs_new: '<svg fill="#ffffff" version="1.1" id="Capa_1" xmlns="http://www.w3.or
             if (!profile) {
                 Lampa.Storage.set('surs_hot_default_v402', true);
                 Lampa.Storage.set('surs_docs_default_v426', true);
+                Lampa.Storage.set('surs_90s_default_v429', true);
             }
             return true;
         } catch(err) {
@@ -4133,7 +4152,7 @@ surs_new: '<svg fill="#ffffff" version="1.1" id="Capa_1" xmlns="http://www.w3.or
         var resolved = /\/surs\.js(?:[?#]|$)/.test(baseUrl);
         script.src = resolved ?
             baseUrl.replace(/\/surs\.js(?=[?#]|$)/, '/surs-editor.js') :
-            'https://cdn.jsdelivr.net/gh/Alexgood321/lampa-plugins@main/surs-editor.js?v=4.0.28';
+            'https://cdn.jsdelivr.net/gh/Alexgood321/lampa-plugins@main/surs-editor.js?v=4.0.29';
         script.async = true;
         var completed = false, timer;
         function done(error) {
@@ -4143,7 +4162,7 @@ surs_new: '<svg fill="#ffffff" version="1.1" id="Capa_1" xmlns="http://www.w3.or
             sursEditorLoading = false;
             script.onload = null;
             script.onerror = null;
-            if (error || typeof window.__SURS_EDITOR_FACTORY_397 !== 'function') {
+            if (error || typeof window.__SURS_EDITOR_FACTORY_398 !== 'function') {
                 try { if (script.parentNode) script.parentNode.removeChild(script); } catch(e) {}
                 console.error('[SURS] Не удалось загрузить редактор полок:', error || 'factory missing');
                 if (Lampa.Noty && Lampa.Noty.show)
@@ -4151,7 +4170,7 @@ surs_new: '<svg fill="#ffffff" version="1.1" id="Capa_1" xmlns="http://www.w3.or
                 return;
             }
             try {
-                sursEditorOpen = window.__SURS_EDITOR_FACTORY_397({
+                sursEditorOpen = window.__SURS_EDITOR_FACTORY_398({
                     escapeHtml: escapeHtml,
                     getAllAvailableShelves: getAllAvailableShelves,
                     getShelfCategory: getShelfCategory,
@@ -4800,7 +4819,7 @@ surs_new: '<svg fill="#ffffff" version="1.1" id="Capa_1" xmlns="http://www.w3.or
             window.SURS_PERFORMANCE.init_ms = Date.now() - initStartedAt;
             scheduleSursBootRecovery();
             kp8PreloadEnabledSource();
-            console.log('SURS Pro v4.0.28 (Hot Discovery 6.0) успешно инициализирован.');
+            console.log('SURS Pro v4.0.29 (Hot Discovery 6.0) успешно инициализирован.');
         } catch(err) {
             console.error('[SURS] Ошибка запуска, повторная попытка:', err);
             if (window.surs_retry_count++ < 10) {
@@ -4831,7 +4850,7 @@ surs_new: '<svg fill="#ffffff" version="1.1" id="Capa_1" xmlns="http://www.w3.or
         getDefaultSectionShelves: getDefaultSectionShelves,
         hotDiagnostics: function(){return window.SURS_PERFORMANCE.hot_us||{};},
         openHotDiagnostics: openHotDiagnostics,
-        version: '4.0.28'
+        version: '4.0.29'
     };
 
     // Запуск плагина с поддержкой как ранней, так и поздней загрузки
