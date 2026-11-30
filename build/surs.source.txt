@@ -1,6 +1,6 @@
 /**
  * SURS Pro / Fixed & Configurable (Полный контроль над Главным экраном)
- * Версия: 4.0.26 (Hot Discovery 6.0 fresh data on upgrade)
+ * Версия: 4.0.27 (Hot Discovery 6.0 fresh data on upgrade)
  * Релиз: сбалансированный рейтинг 8+ с порогами 300/150 голосов; диагностика глубины и отбора.
  *   - Нормализация карточек Trakt (извлечение show/movie/episode, замена {release_year} реальным годом, TMDB-постеры).
  *   - Прямые кнопки на строке: [ ▲ ] на 1 шаг выше, [ ▼ ] на 1 шаг ниже, [ ⤒ В топ ], [ ✓ Вкл ], [ ··· ].
@@ -2080,7 +2080,7 @@ surs_new: '<svg fill="#ffffff" version="1.1" id="Capa_1" xmlns="http://www.w3.or
 
     // Independent documentary feed: no changes to Hot US cache or request state.
     var DOCS_TITLE='Горячие документальные новинки', DOCS_URL='surs_hot_docs_new';
-    var DOCS_CACHE='surs_hot_docs_json_v1', DOCS_FEED='https://raw.githubusercontent.com/Alexgood321/lampa-plugins/main/data/hot-docs.json';
+    var DOCS_CACHE='surs_hot_docs_json_v2', DOCS_FEED='https://raw.githubusercontent.com/Alexgood321/lampa-plugins/main/data/hot-docs.json';
     var docsBusy=false, docsWaiters=[], docsLastTry=0;
     function docsValid(feed) {
         if (!feed || feed.algorithm!=='hot-docs-1.0' || !hotValid(Object.assign({},feed,{algorithm:'hot-discovery-6.0'}))) return false;
@@ -2107,7 +2107,10 @@ surs_new: '<svg fill="#ffffff" version="1.1" id="Capa_1" xmlns="http://www.w3.or
             finished=true;clearTimeout(timer);docsBusy=false;
             if(docsValid(feed)){
                 try{Lampa.Storage.set(DOCS_CACHE,feed);}catch(e){}
-            }else feed=old;
+            }else {
+                feed=old;
+                if(!feed)try{var previous=Lampa.Storage.get('surs_hot_docs_json_v1',null);if(docsValid(previous))feed=previous;}catch(e){}
+            }
             docsWaiters.splice(0).forEach(function(fn){try{fn(feed);}catch(e){}});
         }
         try{
@@ -4130,7 +4133,7 @@ surs_new: '<svg fill="#ffffff" version="1.1" id="Capa_1" xmlns="http://www.w3.or
         var resolved = /\/surs\.js(?:[?#]|$)/.test(baseUrl);
         script.src = resolved ?
             baseUrl.replace(/\/surs\.js(?=[?#]|$)/, '/surs-editor.js') :
-            'https://cdn.jsdelivr.net/gh/Alexgood321/lampa-plugins@main/surs-editor.js?v=4.0.26';
+            'https://cdn.jsdelivr.net/gh/Alexgood321/lampa-plugins@main/surs-editor.js?v=4.0.27';
         script.async = true;
         var completed = false, timer;
         function done(error) {
@@ -4797,7 +4800,7 @@ surs_new: '<svg fill="#ffffff" version="1.1" id="Capa_1" xmlns="http://www.w3.or
             window.SURS_PERFORMANCE.init_ms = Date.now() - initStartedAt;
             scheduleSursBootRecovery();
             kp8PreloadEnabledSource();
-            console.log('SURS Pro v4.0.26 (Hot Discovery 6.0) успешно инициализирован.');
+            console.log('SURS Pro v4.0.27 (Hot Discovery 6.0) успешно инициализирован.');
         } catch(err) {
             console.error('[SURS] Ошибка запуска, повторная попытка:', err);
             if (window.surs_retry_count++ < 10) {
@@ -4828,7 +4831,7 @@ surs_new: '<svg fill="#ffffff" version="1.1" id="Capa_1" xmlns="http://www.w3.or
         getDefaultSectionShelves: getDefaultSectionShelves,
         hotDiagnostics: function(){return window.SURS_PERFORMANCE.hot_us||{};},
         openHotDiagnostics: openHotDiagnostics,
-        version: '4.0.26'
+        version: '4.0.27'
     };
 
     // Запуск плагина с поддержкой как ранней, так и поздней загрузки

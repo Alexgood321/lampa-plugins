@@ -8,6 +8,29 @@ test('fresh qualified docs rank ahead of equal older docs; weak and future exclu
 test('no padding from stale docs without observed growth',()=>{assert.equal(d.select([card(1,100),card(2,1)],{},now).length,1);});
 test('new seasons require season reception evidence',()=>{assert.equal(d.quality(card(1,1,8,{surs_hot_premiere_kind:'season'}),{},now),null);});
 test('feed validates short nonempty selection, rejects duplicates and wrong genre',()=>{const c=d.select([card(1,1)],{},now)[0],f={schema:1,algorithm:'hot-docs-1.0',items:[c]};assert.equal(d.validate(f,now),true);assert.throws(()=>d.validate({...f,items:[c,c]},now));assert.throws(()=>d.validate({...f,items:[{...c,genre_ids:[18]}]},now));});
-test('global discovery bounded; no US country restriction',()=>{const j=d.jobs(now);assert.equal(j.length,10);assert.ok(j.every(x=>x.url.includes('with_genres=99')&&!x.url.includes('with_origin_country')));});
+test('global discovery bounded; no US country restriction',()=>{const j=d.jobs(now);assert.equal(j.length,39);assert.ok(j.every(x=>x.url.includes('with_genres=99')&&!x.url.includes('with_origin_country')));});
 test('live-shaped mock build deduplicates, excludes non-doc details and limits requests',async()=>{let calls=0;const r=await d.build({now,token:'fake',transport:async url=>{calls++;if(url.includes('/discover/'))return {results:[{id:1,genre_ids:[99],popularity:40},{id:2,genre_ids:[99],popularity:30}]};const tv=url.includes('/tv/'),id=Number(url.match(/\/(?:movie|tv)\/(\d+)/)[1]);return {id,genres:[{id:id===1?99:18}],title:'Documentary',name:'Documentary',poster_path:'/p',release_date:day(4),first_air_date:day(3),popularity:40,vote_count:60,vote_average:8,seasons:[]};}});assert.equal(r.feed.items.length,2);assert.ok(calls<=d.MAX_CALLS);assert.equal(r.history.intraday.length,1);});
 test('partial discovery fails closed',async()=>{await assert.rejects(d.build({now,token:'fake',transport:async()=>null}));});
+
+test('expanded discovery covers fresh, recent, reserve, seasons and quality sort within hard budget',()=>{
+  const j=d.jobs(now);
+  assert.ok(j.every(x=>x.url.includes('vote_count.gte=12')&&x.url.includes('vote_average.gte=7')));
+  assert.ok(j.some(x=>x.band==='fresh'&&x.type==='movie'));
+  assert.ok(j.some(x=>x.band==='recent'&&x.url.includes('sort_by=vote_average.desc')));
+  assert.ok(j.some(x=>x.band==='reserve'&&x.url.includes('air_date.gte=')));
+  assert.ok(j.length+120+20<=d.MAX_CALLS);
+});
+test('expanded search examines 120 unique detail candidates without relaxing quality',async()=>{
+  let counter=0,details=0;
+  const r=await d.build({now,token:'fake',transport:async url=>{
+    if(url.includes('/discover/'))return {results:Array.from({length:20},()=>({id:++counter,genre_ids:[99],vote_average:8,vote_count:50,popularity:40}))};
+    details++;
+    const id=Number(url.match(/\/(?:movie|tv)\/(\d+)/)[1]);
+    return {id,genres:[{id:99}],title:'Doc '+id,name:'Doc '+id,poster_path:'/p',release_date:day(4),first_air_date:day(4),popularity:40,vote_count:50,vote_average:id%3===0?6:8,seasons:[]};
+  }});
+  assert.equal(details,120);
+  assert.equal(r.feed.diagnostics.details_checked,120);
+  assert.equal(r.feed.diagnostics.discovered,780);
+  assert.equal(r.feed.items.length,40);
+  assert.ok(r.feed.items.every(x=>x.vote_average>=7&&x.surs_hot_quality>=7.1));
+});

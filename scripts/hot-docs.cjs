@@ -3,7 +3,7 @@
 // Separate global documentary feed. No changes to the US builder or its budgets.
 const fs=require('node:fs'),path=require('node:path');
 const hot=require('./hot-discovery.cjs'),rank=require('./hot-ranking-6-0.cjs');
-const DAY=86400000,ALGORITHM='hot-docs-1.0',MAX_DETAILS=36,MAX_SEASONS=8,MAX_CALLS=60;
+const DAY=86400000,ALGORITHM='hot-docs-1.0',MAX_DETAILS=120,MAX_SEASONS=20,MAX_CALLS=180;
 const excluded=[16,10763,10764,10766,10767];
 const validDate=(x,now)=>Number.isFinite(rank.age(x,now));
 const clamp=x=>Math.max(0,Math.min(1,Number(x)||0));
@@ -11,15 +11,20 @@ const id=c=>c.type+':'+c.id;
 const genres=c=>Array.isArray(c.genres)?c.genres.map(g=>g.id):c.genre_ids||[];
 function documentary(c){const g=genres(c);return g.includes(99)&&!g.some(x=>excluded.includes(x))&&c.adult!==true;}
 function jobs(now){
-  const end=new Date(now).toISOString().slice(0,10),start=new Date(+new Date(now)-180*DAY).toISOString().slice(0,10);
-  const out=[];
-  for(const type of ['movie','tv']){
-    const date=type==='movie'?'primary_release_date':'first_air_date';
-    const common='with_genres=99&without_genres='+excluded.join(',')+'&include_adult=false&'+date+'.gte='+start+'&'+date+'.lte='+end;
-    for(const sort of ['popularity.desc',date+'.desc'])for(let page=1;page<=2;page++)
-      out.push({type,url:'discover/'+type+'?'+common+'&sort_by='+sort+'&page='+page});
+  const date=n=>new Date(+new Date(now)-n*DAY).toISOString().slice(0,10);
+  const out=[],common='with_genres=99&without_genres='+excluded.join(',')+'&include_adult=false&vote_count.gte=12&vote_average.gte=7';
+  function add(type,key,lo,hi,sorts,count,band){
+    for(const sort of sorts)for(let page=1;page<=count;page++)
+      out.push({type,band,url:'discover/'+type+'?'+common+'&'+key+'.gte='+date(lo)+'&'+key+'.lte='+date(hi)+'&sort_by='+sort+'&page='+page});
   }
-  for(let page=1;page<=2;page++)out.push({type:'tv',url:'discover/tv?with_genres=99&without_genres='+excluded.join(',')+'&include_adult=false&air_date.gte='+start+'&air_date.lte='+end+'&sort_by=popularity.desc&page='+page});
+  for(const type of ['movie','tv']){
+    const key=type==='movie'?'primary_release_date':'first_air_date';
+    add(type,key,30,0,['popularity.desc',key+'.desc'],2,'fresh');
+    add(type,key,90,0,['popularity.desc','vote_count.desc','vote_average.desc'],3,'recent');
+    add(type,key,180,91,['popularity.desc','vote_count.desc'],2,'reserve');
+  }
+  add('tv','air_date',90,0,['popularity.desc'],3,'recent');
+  add('tv','air_date',180,91,['popularity.desc'],2,'reserve');
   return out;
 }
 async function pool(items,n,fn){let i=0,out=[];await Promise.all(Array.from({length:Math.min(n,items.length)},async()=>{while(i<items.length){const j=i++;out[j]=await fn(items[j]);}}));return out;}
@@ -81,12 +86,25 @@ async function build({now=new Date(),token,history={},cache={},transport=hot.req
   }
   const lanes=jobs(now),pages=await pool(lanes,3,async j=>({j,p:await tmdb(j.url)}));
   if(pages.some(x=>!Array.isArray(x.p?.results)))throw Error('Documentary discovery incomplete');
-  const queues=pages.map(({j,p})=>p.results.filter(c=>documentary(c)&&Number.isSafeInteger(c.id)&&c.id>0).map(c=>({...c,type:j.type})));
-  const seen=new Set(),raw=[];
-  while(raw.length<MAX_DETAILS&&queues.some(q=>q.length)){
-    for(const q of queues){while(q.length&&seen.has(id(q[0])))q.shift();
-      if(q.length&&raw.length<MAX_DETAILS){const c=q.shift();seen.add(id(c));raw.push(c);}}
+  // Match the existing hard quality gate before spending detail requests.
+  // Detail data is still authoritative; discovery is only a candidate filter.
+  const seen=new Set(),raw=[],all=new Set(),queues=[];
+  for(const {j,p} of pages){
+    const rows=p.results.filter(c=>documentary(c)&&Number.isSafeInteger(c.id)&&c.id>0&&
+      (!Number.isFinite(c.vote_count)||c.vote_count>=12)&&
+      (!Number.isFinite(c.vote_average)||c.vote_average>=7)).map(c=>({...c,type:j.type}));
+    rows.forEach(c=>all.add(id(c)));
+    queues.push({band:j.band,rows});
   }
+  function take(qs,limit){
+    while(raw.length<limit&&qs.some(q=>q.rows.length)){
+      for(const q of qs){while(q.rows.length&&seen.has(id(q.rows[0])))q.rows.shift();
+        if(q.rows.length&&raw.length<limit){const c=q.rows.shift();seen.add(id(c));raw.push(c);}}
+    }
+  }
+  // Reserve at least 75% of details for the latest 90 days, including new seasons.
+  take(queues.filter(q=>q.band!=='reserve'),Math.floor(MAX_DETAILS*.75));
+  take(queues,MAX_DETAILS);
   const candidates=(await pool(raw,3,async r=>{
     const d=await tmdb(r.type+'/'+r.id+'?append_to_response=external_ids');
     if(!d)return null; // confirmed 404
@@ -106,7 +124,7 @@ async function build({now=new Date(),token,history={},cache={},transport=hot.req
   })).filter(Boolean);
   const items=select(candidates,history,now);
   const feed={schema:1,algorithm:ALGORITHM,generated_at:new Date(now).toISOString(),items,
-    sources:{tmdb:true,matched_cached_ratings:true},diagnostics:{discovered:seen.size,eligible:items.length,tmdb_calls:calls,season_calls:seasonCalls,weights:{freshness:40,growth:25,attention:20,quality:15},history_count:(history.intraday||[]).length}};
+    sources:{tmdb:true,matched_cached_ratings:true},diagnostics:{discovered:all.size,details_checked:seen.size,discovery_queries:lanes.length,eligible:items.length,tmdb_calls:calls,season_calls:seasonCalls,weights:{freshness:40,growth:25,attention:20,quality:15},history_count:(history.intraday||[]).length}};
   validate(feed,now);
   return {feed,history:{schema:1,intraday:rank.nextIntraday(history,candidates,now)}};
 }
