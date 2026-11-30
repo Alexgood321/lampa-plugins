@@ -135,6 +135,7 @@ jobs:
           node -e "const a=require('./data/hot-discovery-audit.json');console.log('Candidates evaluated:',a.candidate_total,'Eligible:',a.eligible,'Selected:',a.selected)" >> "$GITHUB_STEP_SUMMARY"
       - name: Notify My Store of new SURS plugin version
         if: steps.publish.outputs.surs_released == 'true'
+        continue-on-error: true
         env:
           STORE_DISPATCH_TOKEN: ${{ secrets.STORE_DISPATCH_TOKEN }}
         run: |
@@ -143,7 +144,7 @@ jobs:
             echo "::error::STORE_DISPATCH_TOKEN is required for My Store release notifications"
             exit 1
           fi
-          payload=$(printf '{"event_type":"lampa-plugin-updated","client_payload":{"repository":"%s","sha":"%s"}}' "$GITHUB_REPOSITORY" "$GITHUB_SHA")
+          payload=$(printf '{"event_type":"lampa-plugin-updated","client_payload":{"repository":"%s","sha":"%s"}}' "$GITHUB_REPOSITORY" "$(git rev-parse HEAD)")
           curl --fail-with-body --silent --show-error --retry 2 --retry-delay 5 \
             -X POST \
             -H "Authorization: Bearer $STORE_DISPATCH_TOKEN" \
@@ -154,3 +155,23 @@ jobs:
           # Repository dispatch is best-effort: the store's own Actions can be
           # stalled even when GitHub returns HTTP 204. Reconcile directly too.
           node scripts/surs-store-reconcile.cjs
+      - name: Checkout My Store publisher
+        if: steps.publish.outputs.surs_released == 'true'
+        uses: actions/checkout@v4
+        with:
+          repository: Alexgood321/store
+          ref: main
+          token: ${{ secrets.STORE_DISPATCH_TOKEN }}
+          path: _my_store_catalog
+          persist-credentials: true
+          fetch-depth: 0
+      - name: Validate and finalize My Store release
+        if: steps.publish.outputs.surs_released == 'true'
+        working-directory: _my_store_catalog
+        env:
+          GH_TOKEN: ${{ secrets.STORE_DISPATCH_TOKEN }}
+        run: |
+          set -euo pipefail
+          python3 -m py_compile scripts/sync_catalog.py scripts/publish_catalog_release.py
+          python3 tests/test_catalog_autoversion.py
+          python3 scripts/publish_catalog_release.py

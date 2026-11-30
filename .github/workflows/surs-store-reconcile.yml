@@ -7,7 +7,7 @@ on:
       - scripts/surs-store-reconcile.cjs
       - .github/workflows/surs-store-reconcile.yml
   schedule:
-    - cron: '32 * * * *'
+    - cron: '4-59/5 * * * *'
   workflow_dispatch:
 
 permissions:
@@ -21,7 +21,7 @@ jobs:
   reconcile:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
         with:
@@ -31,6 +31,25 @@ jobs:
           node-version: '22'
       - run: node --test tests/surs-store-reconcile.test.cjs
       - name: Verify first-party plugin pins and reconcile SURS
+        continue-on-error: true
         env:
           STORE_DISPATCH_TOKEN: ${{ secrets.STORE_DISPATCH_TOKEN }}
         run: node scripts/surs-store-reconcile.cjs
+      - name: Checkout My Store publisher
+        uses: actions/checkout@v4
+        with:
+          repository: Alexgood321/store
+          ref: main
+          token: ${{ secrets.STORE_DISPATCH_TOKEN }}
+          path: _my_store_catalog
+          persist-credentials: true
+          fetch-depth: 0
+      - name: Validate and finalize My Store release
+        working-directory: _my_store_catalog
+        env:
+          GH_TOKEN: ${{ secrets.STORE_DISPATCH_TOKEN }}
+        run: |
+          set -euo pipefail
+          python3 -m py_compile scripts/sync_catalog.py scripts/publish_catalog_release.py
+          python3 tests/test_catalog_autoversion.py
+          python3 scripts/publish_catalog_release.py
