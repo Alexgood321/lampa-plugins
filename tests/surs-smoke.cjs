@@ -2584,4 +2584,27 @@ test('user-enabled world premieres on home remain enabled after upgrade', () => 
 test('native main menu handlers are preserved', () => {
     assert.doesNotMatch(source, /mainButton\.off\('hover:enter click'\)/);
 });
+test('ordinary shelf cache is reused and changes language and child profile scope',()=>{
+    const app=boot({saved:[{id:'trend_movies',enabled:true}]});
+    let requests=0;
+    app.Lampa.Api.sources.SURS.get=(url,params,ok)=>{requests++;ok({results:[{id:requests,title:'Фильм'}]});};
+    const first=app.getMain(),second=app.getMain();
+    assert.equal(first[0].results[0].id,second[0].results[0].id);
+    assert.equal(requests,1);
+    app.Lampa.Storage.set('tmdb_lang','en');
+    app.getMain();assert.equal(requests,2);
+    app.Lampa.Storage.set('account',{profile:{child:true,age:10}});
+    app.getMain();assert.equal(requests,3);
+});
+test('decade rotation reuses cached API pages rather than frozen card ordering',()=>{
+    const app=boot({saved:[{id:'period_00s',enabled:true},{id:'period_10s',enabled:true}]});
+    let tick=300000*23456+1000;
+    app.ctx.Date=class extends Date {static now(){return tick;}};
+    const requests=classicFixture(app.Lampa.Api.sources.SURS);
+    const first=app.getMain().map(row=>Array.from(row.results,x=>x.id));
+    tick+=300000;
+    const next=app.getMain().map(row=>Array.from(row.results,x=>x.id));
+    assert.equal(requests.length,6);
+    assert.notDeepEqual(first,next);
+});
 console.log('\nSURS smoke tests: ' + passed + ' passed.');
