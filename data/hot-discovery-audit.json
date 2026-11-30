@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "algorithm": "hot-discovery-6.0",
-  "generated_at": "2026-11-30T20:28:04.266Z",
+  "generated_at": "2026-11-30T20:49:49.122Z",
   "candidate_total": 190,
   "eligible": 22,
   "selected": 22,
@@ -1759,6 +1759,100 @@
       "selected_rank": 16
     },
     {
+      "id": 1286656,
+      "type": "movie",
+      "title": "Рокки — это я",
+      "kind": "theatrical",
+      "premiere": "2026-11-06",
+      "age": 24,
+      "primary_rank_age": 24,
+      "digital_date": null,
+      "original_date": "2026-11-06",
+      "first_us_release_date": "2026-11-06",
+      "tmdb": 8.348,
+      "tmdb_votes": 102,
+      "trend_day": 31,
+      "trend_week": 25,
+      "imdb": null,
+      "kp": {
+        "value": 8.1,
+        "votes": 2639,
+        "via": "kinopoisk_unofficial",
+        "kinopoisk_id": 5582129
+      },
+      "attention": 0.412,
+      "growth_status": "flat",
+      "growth_signal": 0,
+      "rank_age": 24,
+      "discovery_pass": 1,
+      "model_scores": {
+        "baseline": 40.865,
+        "demand": 40.341,
+        "fresh": 42.519
+      },
+      "interest_evidence": {
+        "rating_sources": 2,
+        "tmdb_trending": true,
+        "kinopoisk_top60": true,
+        "tmdb_trending_extended": false,
+        "kinopoisk_top100_extended": false,
+        "recent_emerging": false,
+        "measured_positive_growth": false,
+        "current_interest_observed": true,
+        "current_interest_strong": true,
+        "current_interest_confidence": "strong",
+        "one_source_eligible": true,
+        "interest_evidence": [
+          "tmdb_trending",
+          "kinopoisk_top60"
+        ]
+      },
+      "fresh_provisional": false,
+      "active_season_secondary": false,
+      "editorial_interest_penalty": 0,
+      "external_popularity_rank": 4,
+      "external_bonus": 0.0974,
+      "independent_demand_floor": 0,
+      "external_rating_exception": false,
+      "availability": "theatrical_digital_unconfirmed",
+      "rank_deltas": {
+        "1d": {
+          "delta": 0,
+          "from": 4,
+          "to": 4,
+          "days": 1
+        },
+        "7d": {
+          "delta": 0,
+          "from": 4,
+          "to": 4,
+          "days": 7
+        }
+      },
+      "vote_growth": {
+        "1d": {
+          "delta": 0,
+          "rate": 0,
+          "from": 2639,
+          "to": 2639,
+          "days": 1
+        }
+      },
+      "momentum_bonus": 0,
+      "cross_source_interest": true,
+      "quality": 7.847,
+      "agreement": {
+        "sources": 2,
+        "spread": 0.248,
+        "bonus": 0.16,
+        "level": "pair_high"
+      },
+      "base_score": 40.341,
+      "rejection": null,
+      "v6_score": 34.3,
+      "selected_rank": 14
+    },
+    {
       "id": 1281331,
       "type": "movie",
       "title": "Социальная расплата",
@@ -1911,100 +2005,6 @@
       "selected_rank": null
     },
     {
-      "id": 1286656,
-      "type": "movie",
-      "title": "Рокки — это я",
-      "kind": "theatrical",
-      "premiere": "2026-11-06",
-      "age": 24,
-      "primary_rank_age": 24,
-      "digital_date": null,
-      "original_date": "2026-11-06",
-      "first_us_release_date": "2026-11-06",
-      "tmdb": 8.348,
-      "tmdb_votes": 102,
-      "trend_day": 31,
-      "trend_week": 33,
-      "imdb": null,
-      "kp": {
-        "value": 8.1,
-        "votes": 2639,
-        "via": "kinopoisk_unofficial",
-        "kinopoisk_id": 5582129
-      },
-      "attention": 0.377,
-      "growth_status": "flat",
-      "growth_signal": 0,
-      "rank_age": 24,
-      "discovery_pass": 1,
-      "model_scores": {
-        "baseline": 39.29,
-        "demand": 38.591,
-        "fresh": 40.944
-      },
-      "interest_evidence": {
-        "rating_sources": 2,
-        "tmdb_trending": true,
-        "kinopoisk_top60": true,
-        "tmdb_trending_extended": false,
-        "kinopoisk_top100_extended": false,
-        "recent_emerging": false,
-        "measured_positive_growth": false,
-        "current_interest_observed": true,
-        "current_interest_strong": true,
-        "current_interest_confidence": "strong",
-        "one_source_eligible": true,
-        "interest_evidence": [
-          "tmdb_trending",
-          "kinopoisk_top60"
-        ]
-      },
-      "fresh_provisional": false,
-      "active_season_secondary": false,
-      "editorial_interest_penalty": 0,
-      "external_popularity_rank": 4,
-      "external_bonus": 0.0974,
-      "independent_demand_floor": 0,
-      "external_rating_exception": false,
-      "availability": "theatrical_digital_unconfirmed",
-      "rank_deltas": {
-        "1d": {
-          "delta": 0,
-          "from": 4,
-          "to": 4,
-          "days": 1
-        },
-        "7d": {
-          "delta": 0,
-          "from": 4,
-          "to": 4,
-          "days": 7
-        }
-      },
-      "vote_growth": {
-        "1d": {
-          "delta": 0,
-          "rate": 0,
-          "from": 2639,
-          "to": 2639,
-          "days": 1
-        }
-      },
-      "momentum_bonus": 0,
-      "cross_source_interest": true,
-      "quality": 7.847,
-      "agreement": {
-        "sources": 2,
-        "spread": 0.248,
-        "bonus": 0.16,
-        "level": "pair_high"
-      },
-      "base_score": 38.591,
-      "rejection": null,
-      "v6_score": 33.6,
-      "selected_rank": 14
-    },
-    {
       "id": 1255833,
       "type": "movie",
       "title": "Кит: Во тьме глубин",
@@ -2081,6 +2081,82 @@
       "selected_rank": null
     },
     {
+      "id": 891621,
+      "type": "movie",
+      "title": "Дикая лошадь номер девять",
+      "kind": "theatrical",
+      "premiere": "2026-11-06",
+      "age": 24,
+      "primary_rank_age": 24,
+      "digital_date": null,
+      "original_date": "2026-10-30",
+      "first_us_release_date": "2026-11-06",
+      "tmdb": 7.926,
+      "tmdb_votes": 352,
+      "trend_day": 25,
+      "trend_week": 35,
+      "imdb": {
+        "value": 8.1,
+        "votes": 26593,
+        "via": "kinopoisk_unofficial"
+      },
+      "kp": {
+        "value": 8,
+        "votes": 666,
+        "via": "kinopoisk_unofficial",
+        "kinopoisk_id": 7149768
+      },
+      "attention": 0.292,
+      "growth_status": "flat",
+      "growth_signal": 0,
+      "rank_age": 24,
+      "discovery_pass": 1,
+      "model_scores": {
+        "baseline": 39.603,
+        "demand": 37.888,
+        "fresh": 40.665
+      },
+      "interest_evidence": {
+        "rating_sources": 3,
+        "tmdb_trending": true,
+        "kinopoisk_top60": false,
+        "tmdb_trending_extended": false,
+        "kinopoisk_top100_extended": false,
+        "recent_emerging": false,
+        "measured_positive_growth": false,
+        "current_interest_observed": true,
+        "current_interest_strong": true,
+        "current_interest_confidence": "strong",
+        "one_source_eligible": true,
+        "interest_evidence": [
+          "tmdb_trending"
+        ]
+      },
+      "fresh_provisional": false,
+      "active_season_secondary": false,
+      "editorial_interest_penalty": 0,
+      "external_popularity_rank": null,
+      "external_bonus": 0,
+      "independent_demand_floor": 0,
+      "external_rating_exception": false,
+      "availability": "theatrical_digital_unconfirmed",
+      "rank_deltas": {},
+      "vote_growth": {},
+      "momentum_bonus": 0,
+      "cross_source_interest": false,
+      "quality": 8.178,
+      "agreement": {
+        "sources": 3,
+        "spread": 0.174,
+        "bonus": 0.38,
+        "level": "triple_high"
+      },
+      "base_score": 37.888,
+      "rejection": null,
+      "v6_score": 33.92,
+      "selected_rank": 15
+    },
+    {
       "id": 1567605,
       "type": "movie",
       "title": "Скрудж",
@@ -2094,7 +2170,7 @@
       "tmdb": 7.534,
       "tmdb_votes": 235,
       "trend_day": 30,
-      "trend_week": 32,
+      "trend_week": 28,
       "imdb": {
         "value": 7.2,
         "votes": 11842,
@@ -2106,15 +2182,15 @@
         "via": "kinopoisk_unofficial",
         "kinopoisk_id": 9834156
       },
-      "attention": 0.382,
+      "attention": 0.394,
       "growth_status": "flat",
       "growth_signal": 0,
       "rank_age": 17,
       "discovery_pass": 1,
       "model_scores": {
-        "baseline": 37.587,
-        "demand": 37.218,
-        "fresh": 39.755
+        "baseline": 38.127,
+        "demand": 37.818,
+        "fresh": 40.295
       },
       "interest_evidence": {
         "rating_sources": 3,
@@ -2186,86 +2262,10 @@
         "bonus": 0.38,
         "level": "triple_high"
       },
-      "base_score": 37.218,
+      "base_score": 37.818,
       "rejection": null,
-      "v6_score": 37.36,
+      "v6_score": 37.6,
       "selected_rank": 10
-    },
-    {
-      "id": 891621,
-      "type": "movie",
-      "title": "Дикая лошадь номер девять",
-      "kind": "theatrical",
-      "premiere": "2026-11-06",
-      "age": 24,
-      "primary_rank_age": 24,
-      "digital_date": null,
-      "original_date": "2026-10-30",
-      "first_us_release_date": "2026-11-06",
-      "tmdb": 7.926,
-      "tmdb_votes": 352,
-      "trend_day": 25,
-      "trend_week": null,
-      "imdb": {
-        "value": 8.1,
-        "votes": 26593,
-        "via": "kinopoisk_unofficial"
-      },
-      "kp": {
-        "value": 8,
-        "votes": 666,
-        "via": "kinopoisk_unofficial",
-        "kinopoisk_id": 7149768
-      },
-      "attention": 0.269,
-      "growth_status": "flat",
-      "growth_signal": 0,
-      "rank_age": 24,
-      "discovery_pass": 1,
-      "model_scores": {
-        "baseline": 38.568,
-        "demand": 36.738,
-        "fresh": 39.63
-      },
-      "interest_evidence": {
-        "rating_sources": 3,
-        "tmdb_trending": true,
-        "kinopoisk_top60": false,
-        "tmdb_trending_extended": false,
-        "kinopoisk_top100_extended": false,
-        "recent_emerging": false,
-        "measured_positive_growth": false,
-        "current_interest_observed": true,
-        "current_interest_strong": true,
-        "current_interest_confidence": "strong",
-        "one_source_eligible": true,
-        "interest_evidence": [
-          "tmdb_trending"
-        ]
-      },
-      "fresh_provisional": false,
-      "active_season_secondary": false,
-      "editorial_interest_penalty": 0,
-      "external_popularity_rank": null,
-      "external_bonus": 0,
-      "independent_demand_floor": 0,
-      "external_rating_exception": false,
-      "availability": "theatrical_digital_unconfirmed",
-      "rank_deltas": {},
-      "vote_growth": {},
-      "momentum_bonus": 0,
-      "cross_source_interest": false,
-      "quality": 8.178,
-      "agreement": {
-        "sources": 3,
-        "spread": 0.174,
-        "bonus": 0.38,
-        "level": "triple_high"
-      },
-      "base_score": 36.738,
-      "rejection": null,
-      "v6_score": 33.46,
-      "selected_rank": 15
     },
     {
       "id": 1400336,
@@ -2333,117 +2333,6 @@
       "rejection": null,
       "v6_score": 54.05,
       "selected_rank": 1
-    },
-    {
-      "id": 1263337,
-      "type": "movie",
-      "title": "Сердце зверя",
-      "kind": "digital",
-      "premiere": "2026-11-10",
-      "age": 20,
-      "primary_rank_age": 66,
-      "digital_date": "2026-11-10",
-      "original_date": "2026-09-23",
-      "first_us_release_date": "2026-09-25",
-      "tmdb": 7.936,
-      "tmdb_votes": 1336,
-      "trend_day": 26,
-      "trend_week": 22,
-      "imdb": {
-        "value": 7.1,
-        "votes": 65225,
-        "via": "kinopoisk_unofficial"
-      },
-      "kp": {
-        "value": 7.3,
-        "votes": 26226,
-        "via": "kinopoisk_unofficial",
-        "kinopoisk_id": 7077372
-      },
-      "attention": 0.442,
-      "growth_status": "flat",
-      "growth_signal": 0,
-      "rank_age": 66,
-      "discovery_pass": 1,
-      "model_scores": {
-        "baseline": 35.436,
-        "demand": 35.879,
-        "fresh": 36.84
-      },
-      "interest_evidence": {
-        "rating_sources": 3,
-        "tmdb_trending": true,
-        "kinopoisk_top60": true,
-        "tmdb_trending_extended": false,
-        "kinopoisk_top100_extended": false,
-        "recent_emerging": false,
-        "measured_positive_growth": false,
-        "current_interest_observed": true,
-        "current_interest_strong": true,
-        "current_interest_confidence": "strong",
-        "one_source_eligible": true,
-        "interest_evidence": [
-          "tmdb_trending",
-          "kinopoisk_top60"
-        ]
-      },
-      "fresh_provisional": false,
-      "active_season_secondary": false,
-      "editorial_interest_penalty": 0,
-      "external_popularity_rank": 20,
-      "external_bonus": 0.0415,
-      "independent_demand_floor": 0,
-      "external_rating_exception": true,
-      "availability": "us_digital_release_verified",
-      "rank_deltas": {
-        "1d": {
-          "delta": 0,
-          "from": 20,
-          "to": 20,
-          "days": 1
-        },
-        "7d": {
-          "delta": -7,
-          "from": 13,
-          "to": 20,
-          "days": 7
-        },
-        "14d": {
-          "delta": -15,
-          "from": 5,
-          "to": 20,
-          "days": 14
-        }
-      },
-      "vote_growth": {
-        "1d": {
-          "delta": 0,
-          "rate": 0,
-          "from": 26226,
-          "to": 26226,
-          "days": 1
-        },
-        "7d": {
-          "delta": 0,
-          "rate": 0,
-          "from": 26226,
-          "to": 26226,
-          "days": 7
-        }
-      },
-      "momentum_bonus": 0,
-      "cross_source_interest": true,
-      "quality": 7.39,
-      "agreement": {
-        "sources": 3,
-        "spread": 0.836,
-        "bonus": 0,
-        "level": "mixed"
-      },
-      "base_score": 35.879,
-      "rejection": null,
-      "v6_score": 29.49,
-      "selected_rank": 18
     },
     {
       "id": 103540,
@@ -2801,6 +2690,117 @@
       "rejection": "hot_31_60_without_current_interest",
       "v6_score": null,
       "selected_rank": null
+    },
+    {
+      "id": 1263337,
+      "type": "movie",
+      "title": "Сердце зверя",
+      "kind": "digital",
+      "premiere": "2026-11-10",
+      "age": 20,
+      "primary_rank_age": 66,
+      "digital_date": "2026-11-10",
+      "original_date": "2026-09-23",
+      "first_us_release_date": "2026-09-25",
+      "tmdb": 7.936,
+      "tmdb_votes": 1336,
+      "trend_day": 26,
+      "trend_week": 26,
+      "imdb": {
+        "value": 7.1,
+        "votes": 65225,
+        "via": "kinopoisk_unofficial"
+      },
+      "kp": {
+        "value": 7.3,
+        "votes": 26226,
+        "via": "kinopoisk_unofficial",
+        "kinopoisk_id": 7077372
+      },
+      "attention": 0.417,
+      "growth_status": "flat",
+      "growth_signal": 0,
+      "rank_age": 66,
+      "discovery_pass": 1,
+      "model_scores": {
+        "baseline": 34.311,
+        "demand": 34.629,
+        "fresh": 35.715
+      },
+      "interest_evidence": {
+        "rating_sources": 3,
+        "tmdb_trending": true,
+        "kinopoisk_top60": true,
+        "tmdb_trending_extended": false,
+        "kinopoisk_top100_extended": false,
+        "recent_emerging": false,
+        "measured_positive_growth": false,
+        "current_interest_observed": true,
+        "current_interest_strong": true,
+        "current_interest_confidence": "strong",
+        "one_source_eligible": true,
+        "interest_evidence": [
+          "tmdb_trending",
+          "kinopoisk_top60"
+        ]
+      },
+      "fresh_provisional": false,
+      "active_season_secondary": false,
+      "editorial_interest_penalty": 0,
+      "external_popularity_rank": 20,
+      "external_bonus": 0.0415,
+      "independent_demand_floor": 0,
+      "external_rating_exception": true,
+      "availability": "us_digital_release_verified",
+      "rank_deltas": {
+        "1d": {
+          "delta": 0,
+          "from": 20,
+          "to": 20,
+          "days": 1
+        },
+        "7d": {
+          "delta": -7,
+          "from": 13,
+          "to": 20,
+          "days": 7
+        },
+        "14d": {
+          "delta": -15,
+          "from": 5,
+          "to": 20,
+          "days": 14
+        }
+      },
+      "vote_growth": {
+        "1d": {
+          "delta": 0,
+          "rate": 0,
+          "from": 26226,
+          "to": 26226,
+          "days": 1
+        },
+        "7d": {
+          "delta": 0,
+          "rate": 0,
+          "from": 26226,
+          "to": 26226,
+          "days": 7
+        }
+      },
+      "momentum_bonus": 0,
+      "cross_source_interest": true,
+      "quality": 7.39,
+      "agreement": {
+        "sources": 3,
+        "spread": 0.836,
+        "bonus": 0,
+        "level": "mixed"
+      },
+      "base_score": 34.629,
+      "rejection": null,
+      "v6_score": 28.99,
+      "selected_rank": 18
     },
     {
       "id": 58841,
@@ -3565,6 +3565,73 @@
       "selected_rank": null
     },
     {
+      "id": 1496696,
+      "type": "movie",
+      "title": "Заводчица",
+      "kind": "digital",
+      "premiere": "2026-11-24",
+      "age": 6,
+      "primary_rank_age": 33,
+      "digital_date": "2026-11-24",
+      "original_date": "2026-10-28",
+      "first_us_release_date": "2026-10-28",
+      "tmdb": 7.095,
+      "tmdb_votes": 58,
+      "trend_day": null,
+      "trend_week": 22,
+      "imdb": null,
+      "kp": null,
+      "attention": 0.36,
+      "growth_status": "rising",
+      "growth_signal": 0.2244,
+      "rank_age": 33,
+      "discovery_pass": 1,
+      "model_scores": {
+        "baseline": 28.298,
+        "demand": 29.42,
+        "fresh": 31.602
+      },
+      "interest_evidence": {
+        "rating_sources": 1,
+        "tmdb_trending": true,
+        "kinopoisk_top60": false,
+        "tmdb_trending_extended": false,
+        "kinopoisk_top100_extended": false,
+        "recent_emerging": false,
+        "measured_positive_growth": false,
+        "current_interest_observed": true,
+        "current_interest_strong": true,
+        "current_interest_confidence": "strong",
+        "one_source_eligible": true,
+        "interest_evidence": [
+          "tmdb_trending"
+        ]
+      },
+      "fresh_provisional": false,
+      "active_season_secondary": false,
+      "editorial_interest_penalty": 0,
+      "external_popularity_rank": null,
+      "external_bonus": 0,
+      "independent_demand_floor": 0,
+      "external_rating_exception": false,
+      "availability": "us_digital_release_verified",
+      "rank_deltas": {},
+      "vote_growth": {},
+      "momentum_bonus": 0,
+      "cross_source_interest": false,
+      "quality": 6.78,
+      "agreement": {
+        "sources": 0,
+        "bonus": 0,
+        "spread": null,
+        "level": "unconfirmed"
+      },
+      "base_score": 29.42,
+      "rejection": "insufficient_votes",
+      "v6_score": null,
+      "selected_rank": null
+    },
+    {
       "id": 299167,
       "type": "tv",
       "title": "Ранчо Даттонов",
@@ -4030,73 +4097,6 @@
       "selected_rank": null
     },
     {
-      "id": 1457866,
-      "type": "movie",
-      "title": "Новые похождения Клиффа Бута",
-      "kind": "theatrical",
-      "premiere": "2026-11-25",
-      "age": 5,
-      "primary_rank_age": 5,
-      "digital_date": null,
-      "original_date": "2026-11-24",
-      "first_us_release_date": "2026-11-25",
-      "tmdb": 7.696,
-      "tmdb_votes": 28,
-      "trend_day": 27,
-      "trend_week": 29,
-      "imdb": null,
-      "kp": null,
-      "attention": 0.302,
-      "growth_status": "unknown",
-      "growth_signal": 0,
-      "rank_age": 5,
-      "discovery_pass": 1,
-      "model_scores": {
-        "baseline": 27.498,
-        "demand": 28.25,
-        "fresh": 32.699
-      },
-      "interest_evidence": {
-        "rating_sources": 1,
-        "tmdb_trending": true,
-        "kinopoisk_top60": false,
-        "tmdb_trending_extended": false,
-        "kinopoisk_top100_extended": false,
-        "recent_emerging": false,
-        "measured_positive_growth": false,
-        "current_interest_observed": true,
-        "current_interest_strong": true,
-        "current_interest_confidence": "strong",
-        "one_source_eligible": true,
-        "interest_evidence": [
-          "tmdb_trending"
-        ]
-      },
-      "fresh_provisional": false,
-      "active_season_secondary": false,
-      "editorial_interest_penalty": 0,
-      "external_popularity_rank": null,
-      "external_bonus": 0,
-      "independent_demand_floor": 0,
-      "external_rating_exception": false,
-      "availability": "theatrical_digital_unconfirmed",
-      "rank_deltas": {},
-      "vote_growth": {},
-      "momentum_bonus": 0,
-      "cross_source_interest": false,
-      "quality": 6.824,
-      "agreement": {
-        "sources": 0,
-        "bonus": 0,
-        "spread": null,
-        "level": "unconfirmed"
-      },
-      "base_score": 28.25,
-      "rejection": "insufficient_votes",
-      "v6_score": null,
-      "selected_rank": null
-    },
-    {
       "id": 254630,
       "type": "tv",
       "title": "12 12 12",
@@ -4239,6 +4239,73 @@
       },
       "base_score": 28.177,
       "rejection": "hot_31_60_without_current_interest",
+      "v6_score": null,
+      "selected_rank": null
+    },
+    {
+      "id": 1457866,
+      "type": "movie",
+      "title": "Новые похождения Клиффа Бута",
+      "kind": "theatrical",
+      "premiere": "2026-11-25",
+      "age": 5,
+      "primary_rank_age": 5,
+      "digital_date": null,
+      "original_date": "2026-11-24",
+      "first_us_release_date": "2026-11-25",
+      "tmdb": 7.696,
+      "tmdb_votes": 28,
+      "trend_day": 27,
+      "trend_week": 32,
+      "imdb": null,
+      "kp": null,
+      "attention": 0.299,
+      "growth_status": "unknown",
+      "growth_signal": 0,
+      "rank_age": 5,
+      "discovery_pass": 1,
+      "model_scores": {
+        "baseline": 27.333,
+        "demand": 28.07,
+        "fresh": 32.54
+      },
+      "interest_evidence": {
+        "rating_sources": 1,
+        "tmdb_trending": true,
+        "kinopoisk_top60": false,
+        "tmdb_trending_extended": false,
+        "kinopoisk_top100_extended": false,
+        "recent_emerging": false,
+        "measured_positive_growth": false,
+        "current_interest_observed": true,
+        "current_interest_strong": true,
+        "current_interest_confidence": "strong",
+        "one_source_eligible": true,
+        "interest_evidence": [
+          "tmdb_trending"
+        ]
+      },
+      "fresh_provisional": false,
+      "active_season_secondary": false,
+      "editorial_interest_penalty": 0,
+      "external_popularity_rank": null,
+      "external_bonus": 0,
+      "independent_demand_floor": 0,
+      "external_rating_exception": false,
+      "availability": "theatrical_digital_unconfirmed",
+      "rank_deltas": {},
+      "vote_growth": {},
+      "momentum_bonus": 0,
+      "cross_source_interest": false,
+      "quality": 6.824,
+      "agreement": {
+        "sources": 0,
+        "bonus": 0,
+        "spread": null,
+        "level": "unconfirmed"
+      },
+      "base_score": 28.07,
+      "rejection": "insufficient_votes",
       "v6_score": null,
       "selected_rank": null
     },
@@ -5251,147 +5318,6 @@
       "selected_rank": null
     },
     {
-      "id": 1496696,
-      "type": "movie",
-      "title": "Заводчица",
-      "kind": "digital",
-      "premiere": "2026-11-24",
-      "age": 6,
-      "primary_rank_age": 33,
-      "digital_date": "2026-11-24",
-      "original_date": "2026-10-28",
-      "first_us_release_date": "2026-10-28",
-      "tmdb": 7.095,
-      "tmdb_votes": 58,
-      "trend_day": null,
-      "trend_week": null,
-      "imdb": null,
-      "kp": null,
-      "attention": 0.223,
-      "growth_status": "rising",
-      "growth_signal": 0.2244,
-      "rank_age": 33,
-      "discovery_pass": 1,
-      "model_scores": {
-        "baseline": 22.133,
-        "demand": 22.57,
-        "fresh": 25.437
-      },
-      "interest_evidence": {
-        "rating_sources": 1,
-        "tmdb_trending": false,
-        "kinopoisk_top60": false,
-        "tmdb_trending_extended": false,
-        "kinopoisk_top100_extended": false,
-        "recent_emerging": false,
-        "measured_positive_growth": false,
-        "current_interest_observed": false,
-        "current_interest_strong": false,
-        "current_interest_confidence": "none",
-        "one_source_eligible": false,
-        "interest_evidence": []
-      },
-      "fresh_provisional": false,
-      "active_season_secondary": false,
-      "editorial_interest_penalty": 0,
-      "external_popularity_rank": null,
-      "external_bonus": 0,
-      "independent_demand_floor": 0,
-      "external_rating_exception": false,
-      "availability": "us_digital_release_verified",
-      "rank_deltas": {},
-      "vote_growth": {},
-      "momentum_bonus": 0,
-      "cross_source_interest": false,
-      "quality": 6.78,
-      "agreement": {
-        "sources": 0,
-        "bonus": 0,
-        "spread": null,
-        "level": "unconfirmed"
-      },
-      "base_score": 22.57,
-      "rejection": "insufficient_votes",
-      "v6_score": null,
-      "selected_rank": null
-    },
-    {
-      "id": 1381273,
-      "type": "movie",
-      "title": "Бумажный тигр",
-      "kind": "theatrical",
-      "premiere": "2026-11-13",
-      "age": 17,
-      "primary_rank_age": 17,
-      "digital_date": null,
-      "original_date": "2026-11-13",
-      "first_us_release_date": "2026-11-13",
-      "tmdb": 7.297,
-      "tmdb_votes": 37,
-      "trend_day": null,
-      "trend_week": 35,
-      "imdb": {
-        "value": 6.9,
-        "votes": 1993,
-        "via": "kinopoisk_unofficial"
-      },
-      "kp": {
-        "value": 6.5,
-        "votes": 390,
-        "via": "kinopoisk_unofficial",
-        "kinopoisk_id": 7420147
-      },
-      "attention": 0.21,
-      "growth_status": "rising",
-      "growth_signal": 0.1848,
-      "rank_age": 17,
-      "discovery_pass": 1,
-      "model_scores": {
-        "baseline": 20.906,
-        "demand": 21.351,
-        "fresh": 24.748
-      },
-      "interest_evidence": {
-        "rating_sources": 3,
-        "tmdb_trending": true,
-        "kinopoisk_top60": false,
-        "tmdb_trending_extended": false,
-        "kinopoisk_top100_extended": false,
-        "recent_emerging": false,
-        "measured_positive_growth": false,
-        "current_interest_observed": true,
-        "current_interest_strong": true,
-        "current_interest_confidence": "strong",
-        "one_source_eligible": true,
-        "interest_evidence": [
-          "tmdb_trending"
-        ]
-      },
-      "fresh_provisional": false,
-      "active_season_secondary": false,
-      "editorial_interest_penalty": 0,
-      "external_popularity_rank": null,
-      "external_bonus": 0,
-      "independent_demand_floor": 0,
-      "external_rating_exception": false,
-      "availability": "theatrical_digital_unconfirmed",
-      "rank_deltas": {},
-      "vote_growth": {},
-      "momentum_bonus": 0,
-      "cross_source_interest": false,
-      "quality": 6.739,
-      "agreement": {
-        "sources": 2,
-        "spread": 0.4,
-        "bonus": 0,
-        "level": "mixed"
-      },
-      "base_score": 21.351,
-      "rejection": "insufficient_votes",
-      "v6_score": null,
-      "selected_rank": null
-    },
-    {
       "id": 273207,
       "type": "tv",
       "title": "Нили",
@@ -5609,7 +5535,7 @@
       "tmdb": 6.7,
       "tmdb_votes": 524,
       "trend_day": 34,
-      "trend_week": 37,
+      "trend_week": 31,
       "imdb": {
         "value": 6.8,
         "votes": 50740,
@@ -5621,15 +5547,15 @@
         "via": "kinopoisk_unofficial",
         "kinopoisk_id": 7400696
       },
-      "attention": 0.27,
+      "attention": 0.287,
       "growth_status": "flat",
       "growth_signal": 0,
       "rank_age": 66,
       "discovery_pass": 1,
       "model_scores": {
-        "baseline": 17.896,
-        "demand": 18.879,
-        "fresh": 20.7
+        "baseline": 18.661,
+        "demand": 19.729,
+        "fresh": 21.465
       },
       "interest_evidence": {
         "rating_sources": 3,
@@ -5686,7 +5612,7 @@
         "bonus": 0,
         "level": "mixed"
       },
-      "base_score": 18.879,
+      "base_score": 19.729,
       "rejection": "buzz_not_confirmed",
       "v6_score": null,
       "selected_rank": null
@@ -6571,6 +6497,80 @@
       "selected_rank": null
     },
     {
+      "id": 1381273,
+      "type": "movie",
+      "title": "Бумажный тигр",
+      "kind": "theatrical",
+      "premiere": "2026-11-13",
+      "age": 17,
+      "primary_rank_age": 17,
+      "digital_date": null,
+      "original_date": "2026-11-13",
+      "first_us_release_date": "2026-11-13",
+      "tmdb": 7.297,
+      "tmdb_votes": 37,
+      "trend_day": null,
+      "trend_week": null,
+      "imdb": {
+        "value": 6.9,
+        "votes": 1993,
+        "via": "kinopoisk_unofficial"
+      },
+      "kp": {
+        "value": 6.5,
+        "votes": 390,
+        "via": "kinopoisk_unofficial",
+        "kinopoisk_id": 7420147
+      },
+      "attention": 0.113,
+      "growth_status": "rising",
+      "growth_signal": 0.1848,
+      "rank_age": 17,
+      "discovery_pass": 1,
+      "model_scores": {
+        "baseline": 16.541,
+        "demand": 16.501,
+        "fresh": 20.383
+      },
+      "interest_evidence": {
+        "rating_sources": 3,
+        "tmdb_trending": false,
+        "kinopoisk_top60": false,
+        "tmdb_trending_extended": false,
+        "kinopoisk_top100_extended": false,
+        "recent_emerging": false,
+        "measured_positive_growth": false,
+        "current_interest_observed": false,
+        "current_interest_strong": false,
+        "current_interest_confidence": "none",
+        "one_source_eligible": true,
+        "interest_evidence": []
+      },
+      "fresh_provisional": false,
+      "active_season_secondary": false,
+      "editorial_interest_penalty": 0,
+      "external_popularity_rank": null,
+      "external_bonus": 0,
+      "independent_demand_floor": 0,
+      "external_rating_exception": false,
+      "availability": "theatrical_digital_unconfirmed",
+      "rank_deltas": {},
+      "vote_growth": {},
+      "momentum_bonus": 0,
+      "cross_source_interest": false,
+      "quality": 6.739,
+      "agreement": {
+        "sources": 2,
+        "spread": 0.4,
+        "bonus": 0,
+        "level": "mixed"
+      },
+      "base_score": 16.501,
+      "rejection": "insufficient_votes",
+      "v6_score": null,
+      "selected_rank": null
+    },
+    {
       "id": 1690098,
       "type": "movie",
       "title": "Sidelined 3: End Game",
@@ -6649,18 +6649,18 @@
       "tmdb": 5.341,
       "tmdb_votes": 69,
       "trend_day": null,
-      "trend_week": 38,
+      "trend_week": 37,
       "imdb": null,
       "kp": null,
-      "attention": 0.241,
+      "attention": 0.245,
       "growth_status": "flat",
       "growth_signal": 0,
       "rank_age": 52,
       "discovery_pass": 1,
       "model_scores": {
-        "baseline": 14.338,
-        "demand": 15.543,
-        "fresh": 17.831
+        "baseline": 14.518,
+        "demand": 15.743,
+        "fresh": 18.011
       },
       "interest_evidence": {
         "rating_sources": 1,
@@ -6697,7 +6697,102 @@
         "spread": null,
         "level": "unconfirmed"
       },
-      "base_score": 15.543,
+      "base_score": 15.743,
+      "rejection": "quality_below_floor",
+      "v6_score": null,
+      "selected_rank": null
+    },
+    {
+      "id": 1101412,
+      "type": "movie",
+      "title": "Вышка 2",
+      "kind": "digital",
+      "premiere": "2026-10-06",
+      "age": 55,
+      "primary_rank_age": 89,
+      "digital_date": "2026-10-06",
+      "original_date": "2026-09-01",
+      "first_us_release_date": "2026-09-02",
+      "tmdb": 7.2,
+      "tmdb_votes": 924,
+      "trend_day": null,
+      "trend_week": 38,
+      "imdb": {
+        "value": 5.3,
+        "votes": 16785,
+        "via": "kinopoisk_unofficial"
+      },
+      "kp": {
+        "value": 5.8,
+        "votes": 37013,
+        "via": "kinopoisk_unofficial",
+        "kinopoisk_id": 5610132
+      },
+      "attention": 0.25,
+      "growth_status": "flat",
+      "growth_signal": 0,
+      "rank_age": 89,
+      "discovery_pass": 1,
+      "model_scores": {
+        "baseline": 13.957,
+        "demand": 15.207,
+        "fresh": 16.663
+      },
+      "interest_evidence": {
+        "rating_sources": 3,
+        "tmdb_trending": true,
+        "kinopoisk_top60": false,
+        "tmdb_trending_extended": false,
+        "kinopoisk_top100_extended": false,
+        "recent_emerging": false,
+        "measured_positive_growth": false,
+        "current_interest_observed": true,
+        "current_interest_strong": true,
+        "current_interest_confidence": "strong",
+        "one_source_eligible": true,
+        "interest_evidence": [
+          "tmdb_trending"
+        ]
+      },
+      "fresh_provisional": false,
+      "active_season_secondary": false,
+      "editorial_interest_penalty": 0,
+      "external_popularity_rank": null,
+      "external_bonus": 0,
+      "independent_demand_floor": 0,
+      "external_rating_exception": false,
+      "availability": "us_digital_release_verified",
+      "rank_deltas": {
+        "1d": {
+          "delta": 0,
+          "from": 67,
+          "to": 67,
+          "days": 1
+        },
+        "7d": {
+          "delta": 32,
+          "from": 99,
+          "to": 67,
+          "days": 7
+        },
+        "14d": {
+          "delta": 13,
+          "from": 80,
+          "to": 67,
+          "days": 14
+        }
+      },
+      "vote_growth": {},
+      "momentum_bonus": 0,
+      "cross_source_interest": false,
+      "quality": 6.055,
+      "agreement": {
+        "sources": 3,
+        "spread": 1.9,
+        "bonus": 0,
+        "level": "disputed"
+      },
+      "base_score": 15.207,
       "rejection": "quality_below_floor",
       "v6_score": null,
       "selected_rank": null
@@ -6764,101 +6859,6 @@
       },
       "base_score": 15.053,
       "rejection": "hot_61_90_without_positive_growth",
-      "v6_score": null,
-      "selected_rank": null
-    },
-    {
-      "id": 1101412,
-      "type": "movie",
-      "title": "Вышка 2",
-      "kind": "digital",
-      "premiere": "2026-10-06",
-      "age": 55,
-      "primary_rank_age": 89,
-      "digital_date": "2026-10-06",
-      "original_date": "2026-09-01",
-      "first_us_release_date": "2026-09-02",
-      "tmdb": 7.2,
-      "tmdb_votes": 924,
-      "trend_day": null,
-      "trend_week": 40,
-      "imdb": {
-        "value": 5.3,
-        "votes": 16785,
-        "via": "kinopoisk_unofficial"
-      },
-      "kp": {
-        "value": 5.8,
-        "votes": 37013,
-        "via": "kinopoisk_unofficial",
-        "kinopoisk_id": 5610132
-      },
-      "attention": 0.242,
-      "growth_status": "flat",
-      "growth_signal": 0,
-      "rank_age": 89,
-      "discovery_pass": 1,
-      "model_scores": {
-        "baseline": 13.597,
-        "demand": 14.807,
-        "fresh": 16.303
-      },
-      "interest_evidence": {
-        "rating_sources": 3,
-        "tmdb_trending": true,
-        "kinopoisk_top60": false,
-        "tmdb_trending_extended": false,
-        "kinopoisk_top100_extended": false,
-        "recent_emerging": false,
-        "measured_positive_growth": false,
-        "current_interest_observed": true,
-        "current_interest_strong": true,
-        "current_interest_confidence": "strong",
-        "one_source_eligible": true,
-        "interest_evidence": [
-          "tmdb_trending"
-        ]
-      },
-      "fresh_provisional": false,
-      "active_season_secondary": false,
-      "editorial_interest_penalty": 0,
-      "external_popularity_rank": null,
-      "external_bonus": 0,
-      "independent_demand_floor": 0,
-      "external_rating_exception": false,
-      "availability": "us_digital_release_verified",
-      "rank_deltas": {
-        "1d": {
-          "delta": 0,
-          "from": 67,
-          "to": 67,
-          "days": 1
-        },
-        "7d": {
-          "delta": 32,
-          "from": 99,
-          "to": 67,
-          "days": 7
-        },
-        "14d": {
-          "delta": 13,
-          "from": 80,
-          "to": 67,
-          "days": 14
-        }
-      },
-      "vote_growth": {},
-      "momentum_bonus": 0,
-      "cross_source_interest": false,
-      "quality": 6.055,
-      "agreement": {
-        "sources": 3,
-        "spread": 1.9,
-        "bonus": 0,
-        "level": "disputed"
-      },
-      "base_score": 14.807,
-      "rejection": "quality_below_floor",
       "v6_score": null,
       "selected_rank": null
     },
@@ -7721,71 +7721,6 @@
       "selected_rank": null
     },
     {
-      "id": 1741419,
-      "type": "movie",
-      "title": "WWE Survivor Series: WarGames 2026",
-      "kind": "digital",
-      "premiere": "2026-11-28",
-      "age": 2,
-      "primary_rank_age": 2,
-      "digital_date": "2026-11-28",
-      "original_date": "2026-11-28",
-      "first_us_release_date": "2026-11-28",
-      "tmdb": 6.056,
-      "tmdb_votes": 9,
-      "trend_day": null,
-      "trend_week": null,
-      "imdb": null,
-      "kp": null,
-      "attention": 0.08,
-      "growth_status": "unknown",
-      "growth_signal": 0,
-      "rank_age": 2,
-      "discovery_pass": 1,
-      "model_scores": {
-        "baseline": 12.389,
-        "demand": 12.406,
-        "fresh": 18.536
-      },
-      "interest_evidence": {
-        "rating_sources": 1,
-        "tmdb_trending": false,
-        "kinopoisk_top60": false,
-        "tmdb_trending_extended": false,
-        "kinopoisk_top100_extended": false,
-        "recent_emerging": false,
-        "measured_positive_growth": false,
-        "current_interest_observed": false,
-        "current_interest_strong": false,
-        "current_interest_confidence": "none",
-        "one_source_eligible": false,
-        "interest_evidence": []
-      },
-      "fresh_provisional": false,
-      "active_season_secondary": false,
-      "editorial_interest_penalty": 0,
-      "external_popularity_rank": null,
-      "external_bonus": 0,
-      "independent_demand_floor": 0,
-      "external_rating_exception": false,
-      "availability": "us_digital_release_verified",
-      "rank_deltas": {},
-      "vote_growth": {},
-      "momentum_bonus": 0,
-      "cross_source_interest": false,
-      "quality": 6.614,
-      "agreement": {
-        "sources": 0,
-        "bonus": 0,
-        "spread": null,
-        "level": "unconfirmed"
-      },
-      "base_score": 12.406,
-      "rejection": "insufficient_votes",
-      "v6_score": null,
-      "selected_rank": null
-    },
-    {
       "id": 321221,
       "type": "tv",
       "title": "Прожиточный минимум",
@@ -7950,6 +7885,71 @@
       },
       "base_score": 12.357,
       "rejection": "quality_below_floor",
+      "v6_score": null,
+      "selected_rank": null
+    },
+    {
+      "id": 1741419,
+      "type": "movie",
+      "title": "WWE Survivor Series: WarGames 2026",
+      "kind": "digital",
+      "premiere": "2026-11-28",
+      "age": 2,
+      "primary_rank_age": 2,
+      "digital_date": "2026-11-28",
+      "original_date": "2026-11-28",
+      "first_us_release_date": "2026-11-28",
+      "tmdb": 6,
+      "tmdb_votes": 10,
+      "trend_day": null,
+      "trend_week": null,
+      "imdb": null,
+      "kp": null,
+      "attention": 0.08,
+      "growth_status": "unknown",
+      "growth_signal": 0,
+      "rank_age": 2,
+      "discovery_pass": 1,
+      "model_scores": {
+        "baseline": 12.289,
+        "demand": 12.319,
+        "fresh": 18.448
+      },
+      "interest_evidence": {
+        "rating_sources": 1,
+        "tmdb_trending": false,
+        "kinopoisk_top60": false,
+        "tmdb_trending_extended": false,
+        "kinopoisk_top100_extended": false,
+        "recent_emerging": false,
+        "measured_positive_growth": false,
+        "current_interest_observed": false,
+        "current_interest_strong": false,
+        "current_interest_confidence": "none",
+        "one_source_eligible": false,
+        "interest_evidence": []
+      },
+      "fresh_provisional": false,
+      "active_season_secondary": false,
+      "editorial_interest_penalty": 0,
+      "external_popularity_rank": null,
+      "external_bonus": 0,
+      "independent_demand_floor": 0,
+      "external_rating_exception": false,
+      "availability": "us_digital_release_verified",
+      "rank_deltas": {},
+      "vote_growth": {},
+      "momentum_bonus": 0,
+      "cross_source_interest": false,
+      "quality": 6.607,
+      "agreement": {
+        "sources": 0,
+        "bonus": 0,
+        "spread": null,
+        "level": "unconfirmed"
+      },
+      "base_score": 12.319,
+      "rejection": "insufficient_votes",
       "v6_score": null,
       "selected_rank": null
     },
