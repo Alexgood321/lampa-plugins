@@ -2828,4 +2828,61 @@ test('Russian premiere timeout preserves loaded page and ignores late completion
     assert.equal(app.window.SURS_SHELF_STATUS.rus_movies.state,'ready');
 });
 
+test('SURS-labelled native fallback recovers only if actual loader was not invoked',()=>{
+    const app=boot({saved:[{id:'nav_buttons',enabled:true}]});
+    const old={component:'main',source:'SURS',activity:{}};
+    app.Lampa.Activity.active=()=>old;
+    app.timers.find(x=>x.ms===650).fn();
+    const recovery=app.timers.find(x=>x.ms===80);
+    assert.ok(recovery);
+    recovery.fn();
+    assert.equal(app.navigations.length,1);
+    const actual=app.navigations[0];
+    app.Lampa.Activity.active=()=>actual;
+    app.Lampa.Api.sources.SURS.main(actual,()=>{},()=>{});
+    app.emit('activity',{type:'start',component:'main',object:actual});
+    app.timers.at(-1).fn();
+    assert.equal(app.navigations.length,1);
+    assert.equal(app.window.LampaShelfManager.lifecycleDiagnostics().loader,'SURS');
+});
+test('late activity events restore SURS without an expired boot guard',()=>{
+    const app=boot();
+    app.Lampa.Activity.active=()=>null;
+    app.timers.find(x=>x.ms===650).fn();
+    const actual={component:'main',source:'tmdb'};
+    app.Lampa.Activity.active=()=>actual;
+    app.ctx.Date=class extends Date {static now(){return Date.now()+60000;}};
+    app.emit('activity',{type:'start',component:'main',object:actual});
+    app.timers.at(-1).fn();
+    app.timers.at(-1).fn();
+    assert.equal(app.navigations.at(-1).source,'SURS');
+});
+test('recovery is bounded, re-registers replaced sources and respects navigation away',()=>{
+    const app=boot();
+    const original=app.Lampa.Api.sources.SURS;
+    app.Lampa.Api.sources.SURS={main(){}};
+    let actual={component:'main',source:'SURS',activity:{}};
+    app.Lampa.Activity.active=()=>actual;
+    for(let i=0;i<3;i++){
+        app.emit('activity',{type:'start',component:'main',object:actual});
+        app.timers.at(-1).fn();
+        if(i<2){app.timers.at(-1).fn();actual={component:'main',source:'SURS',activity:{}};}
+    }
+    assert.equal(app.Lampa.Api.sources.SURS,original);
+    assert.equal(app.navigations.length,2);
+    assert.equal(app.window.LampaShelfManager.lifecycleDiagnostics().last_error,'recovery_limit');
+    const other=boot();
+    let active={component:'main',source:'tmdb',activity:{}};
+    other.Lampa.Activity.active=()=>active;
+    other.timers.find(x=>x.ms===650).fn();
+    active={component:'full',source:'tmdb'};
+    other.timers.at(-1).fn();
+    assert.equal(other.navigations.length,0);
+});
+test('duplicate evaluation while waiting does not register duplicate controllers',()=>{
+    const app=boot({ready:false});
+    const count=app.timers.length;
+    vm.runInNewContext(mainSource,app.ctx,{filename:'surs.js'});
+    assert.equal(app.timers.length,count);
+});
 console.log('\nSURS smoke tests: ' + passed + ' passed.');
