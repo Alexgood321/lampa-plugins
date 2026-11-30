@@ -10,6 +10,7 @@ const integrity = require('./hot-feed-integrity.cjs');
 const evidenceGate = require('./hot-evidence-gate.cjs');
 const editorialInterest = require('./hot-editorial-interest.cjs');
 const recommend50 = require('./hot-recommendation-5-0.cjs');
+const rank60 = require('./hot-ranking-6-0.cjs');
 const BASE = 'https://api.themoviedb.org/3';
 const MDB = 'https://api.mdblist.com';
 const KP_API = 'https://kinopoiskapiunofficial.tech/api/v2.2/films';
@@ -625,10 +626,11 @@ function nextHistory(history,candidates,now) {
     v:number(c.vote_count),td:c.surs_hot_trend_day||0,tw:c.surs_hot_trend_week||0};
   const old=(history?.snapshots||[]).filter(s=>s.date!==day&&daysSince(s.date,now)>=0&&
     daysSince(s.date,now)<=31);
-  return {schema:1,snapshots:[...old,{date:day,items}].sort((a,b)=>a.date.localeCompare(b.date))};
+  return {schema:1,snapshots:[...old,{date:day,items}].sort((a,b)=>a.date.localeCompare(b.date)),
+    intraday:rank60.nextIntraday(history,candidates,now)};
 }
 function validateFeed(feed,now) {
-  if(!feed||feed.schema!==1||!Array.isArray(feed.items)||feed.items.length<MIN_ITEMS||
+  if(!feed||feed.schema!==1||!Array.isArray(feed.items)||feed.items.length<(feed.algorithm==='hot-discovery-6.0'?1:MIN_ITEMS)||
     feed.items.length>MAX_ITEMS||!Number.isFinite(Date.parse(feed.generated_at)))
     throw Error('Invalid Hot Discovery feed');
   const seen=new Set();
@@ -639,7 +641,7 @@ function validateFeed(feed,now) {
       daysSince(c.surs_hot_premiere_date,now)>550||
       !Number.isFinite(c.surs_hot_score)||seen.has(identity(c)))
       throw Error('Invalid item '+identity(c));
-    if(['hot-discovery-5.0','hot-discovery-5.0'].includes(feed.algorithm)){
+    if(['hot-discovery-5.0','hot-discovery-6.0'].includes(feed.algorithm)){
       const releaseAge=daysSince(c.surs_hot_premiere_date,now);
       if(releaseAge>MAX_HOT_AGE_DAYS||
         (releaseAge>STANDARD_DAYS&&
@@ -652,6 +654,11 @@ function validateFeed(feed,now) {
     }
     seen.add(identity(c));
   }
+  if(feed.algorithm==='hot-discovery-6.0'&&(
+    feed.items.slice(0,10).filter(c=>c.surs_hot_quality<7.2).length>1||
+    feed.items.slice(0,10).some(c=>c.surs_hot_quality<6.75)||
+    feed.items.some((c,i)=>c.surs_hot_rank!==i+1||rank60.rejection(c,rank60.freshness(c,now)))))
+    throw Error('Hot 6.0 quality/order gate failed');
   return true;
 }
 function toCard(raw,details,type,premiere) {
@@ -685,7 +692,7 @@ function toCard(raw,details,type,premiere) {
 async function build({now=new Date(),tmdbToken,mdblistKey='',kinopoiskKey='',kpCache={},
   tmdbCache={},listIds=[],history={},previous=null,
   transport=requestJSON,detailLimit=MAX_DETAILS,
-  strictSourceHealth=false}={}) {
+  strictSourceHealth=false,rankingVersion='5.0'}={}) {
   if(!tmdbToken)throw Error('Missing TMDB_READ_ACCESS_TOKEN or TMDB_API_KEY');
   const nowDate=new Date(now),tmdbMemo=sourceBudget.memo(tmdbCache),
     stats={tmdb_calls:0,tmdb_failures:0,tmdb_detail_cache_hits:0,
@@ -1197,14 +1204,17 @@ async function build({now=new Date(),tmdbToken,mdblistKey='',kinopoiskKey='',kpC
   const signalComparison=editorialInterest.compareExpansion(
     control.items,expanded.items,previous?.items||[]);
   const active=signalComparison.selection.name==='expanded'?expanded:control;
-  const {items,choice:editorialChoice,comparison:editorialComparison}=active;
+  const {items:controlItems,choice:editorialChoice,comparison:editorialComparison}=active;
   const activeCandidates=active.candidates;
   const eligibleForVariants=active.eligible;
+  const use60=rankingVersion==='6.0';
+  const items=use60?rank60.rank(eligibleForVariants,history,nowDate,previous):controlItems;
+  const comparison60=use60?rank60.comparison(controlItems,items,nowDate):null;
   const comparison=kpDemand.compareTop(previous,items);
   const interestEvidence=evidenceGate.diagnostic(items,[]);
   const modelComparison=hot47.compareModels(eligibleForVariants,{
     baseline:curatedSelection(eligibleForVariants,previous,'baseline'),
-    demand:items,
+    demand:controlItems,
     fresh:curatedSelection(eligibleForVariants,previous,'fresh')
   });
   stats.second_pass_eligible=eligibleForVariants.filter(c=>
@@ -1264,14 +1274,16 @@ async function build({now=new Date(),tmdbToken,mdblistKey='',kinopoiskKey='',kpC
     byKind[kindOf(c)]++;
     byTrack[c.surs_hot_track]=(byTrack[c.surs_hot_track]||0)+1;
   }
-  const audit={schema:1,algorithm:'hot-discovery-5.0',
+  const audit={schema:1,algorithm:use60?'hot-discovery-6.0':'hot-discovery-5.0',
     generated_at:nowDate.toISOString(),candidate_total:activeCandidates.length,
     eligible:stats.eligible,selected:items.length,
     candidates:activeCandidates.slice().sort((a,b)=>
       number(b.surs_hot_base_score)-number(a.surs_hot_base_score))
-      .slice(0,200).map(c=>({
+      .map(c=>({
         id:c.id,type:c.type,title:c.title,kind:c.surs_hot_premiere_kind,
-        premiere:c.surs_hot_premiere_date,age:c.surs_hot_rank_age,
+        premiere:c.surs_hot_premiere_date,age:c.surs_hot_age,
+        primary_rank_age:c.surs_hot_rank_age,digital_date:c.surs_hot_digital_date,
+        original_date:c.surs_hot_original_date,first_us_release_date:c.surs_hot_first_us_release_date,
         tmdb:c.vote_average,tmdb_votes:c.vote_count,
         trend_day:c.surs_hot_trend_day||null,
         trend_week:c.surs_hot_trend_week||null,
@@ -1298,10 +1310,12 @@ async function build({now=new Date(),tmdbToken,mdblistKey='',kinopoiskKey='',kpC
         cross_source_interest:!!c.surs_hot_cross_source_interest,
         quality:c.surs_hot_quality,
         agreement:c.surs_hot_rating_agreement,
-        base_score:c.surs_hot_base_score,rejection:eligibilityReason(c,nowDate,true),
+        base_score:c.surs_hot_base_score,rejection:eligibilityReason(c,nowDate,true)||
+          (use60?rank60.rejection(c,rank60.freshness(c,nowDate)):null),
+        v6_score:use60?items.find(x=>identity(x)===identity(c))?.surs_hot_score??null:null,
         selected_rank:items.find(x=>identity(x)===identity(c))?.surs_hot_rank||null
       }))};
-  const feed={schema:1,algorithm:'hot-discovery-5.0',mode:'primary',
+  const feed={schema:1,algorithm:use60?'hot-discovery-6.0':'hot-discovery-5.0',mode:'primary',
     generated_at:nowDate.toISOString(),
      sources:{tmdb:true,mdblist:!!mdblistKey,kinopoisk:!!kinopoiskKey,
         kinopoisk_popularity:usePopular},
@@ -1312,7 +1326,9 @@ async function build({now=new Date(),tmdbToken,mdblistKey='',kinopoiskKey='',kpC
         hard_max_age_days:MAX_HOT_AGE_DAYS,verified_digital_and_seasons:true,
         requires_live_interest_after_days:FRESH_DAYS,
         requires_positive_growth_after_days:STANDARD_DAYS},
-      ranking_model:'source-balanced-interest-and-watchability-v5.0',
+      ranking_model:use60?'release-first-quality-gated-v6.0':'source-balanced-interest-and-watchability-v5.0',
+      ...(use60?{comparison_v6:comparison60,history_intraday_count:(history.intraday||[]).length,
+        v6_momentum_coverage:items.filter(c=>c.surs_hot_v6_momentum.source==='intraday').length}:{}),
       coverage_limits:{fresh_provisional:MAX_FRESH_PROVISIONAL,
         active_season_secondary:MAX_ACTIVE_SEASON_SECONDARY},
       selected_fresh_provisional:items.filter(c=>c.surs_hot_fresh_provisional).length,
@@ -1329,7 +1345,7 @@ async function build({now=new Date(),tmdbToken,mdblistKey='',kinopoiskKey='',kpC
       editorial_interest_comparison:editorialComparison,
       rating_evidence:ratingConfidence,
       recommendation_v5:recommend50.diagnostics(items,eligibleForVariants),
-      active_model:'demand',
+      active_model:use60?'release-first':'demand',
       comparison,model_comparison:modelComparison,
       external_demand:{
         source:'kinopoisk_unofficial_TOP_POPULAR_ALL',
@@ -1352,8 +1368,8 @@ async function build({now=new Date(),tmdbToken,mdblistKey='',kinopoiskKey='',kpC
         rating_history_dates:updatedVoteHistory.map(x=>x.date),
         not_stream_count:true
       },
-      weights_with_growth:{attention:50,quality:30,freshness:5,growth:15},
-      weights_without_growth:{attention:60,quality:35,freshness:5,growth:0},
+      weights_with_growth:use60?rank60.WEIGHTS:{attention:50,quality:30,freshness:5,growth:15},
+      weights_without_growth:use60?rank60.WEIGHTS:{attention:60,quality:35,freshness:5,growth:0},
       rating_coverage:{
         tmdb:items.filter(c=>number(c.vote_count)>0).length,
         imdb:items.filter(c=>stableRating(c.surs_hot_ratings?.imdb)).length,
@@ -1410,24 +1426,15 @@ async function main(){
     tmdbCache:readJSON(tmdbCacheFile,{schema:1,entries:{}}),
     listIds:(process.env.MDBLIST_LIST_IDS||'').split(',').map(x=>x.trim()).filter(Boolean),
     previous:old,history:readJSON(historyFile,{schema:1,snapshots:[]}),
-    strictSourceHealth:true});
+    strictSourceHealth:true,rankingVersion:'6.0'});
+  if(old?.algorithm!=='hot-discovery-6.0'&&!result.feed.diagnostics.comparison_v6?.validated)
+    throw Error('Hot 6.0 activation gate: '+JSON.stringify(result.feed.diagnostics.comparison_v6));
   fs.mkdirSync(path.dirname(out),{recursive:true});
   // Only publish after validation; CI/workflow preserves the previous good feed on failure.
   const content=JSON.stringify(result.feed,null,2)+'\n';
   const hist=JSON.stringify(result.history)+'\n';
-  // Source snapshots are collected every 3h; display ranking changes once per UTC day.
-  // This avoids the shelf jumping around multiple times during the same day.
-  // Publish a newly versioned algorithm immediately, even on the same day.
-  const sameDay=old&&old.schema===1&&
-    old.algorithm===result.feed.algorithm&&
-    dateOnly(old.generated_at)===dateOnly(now)&&
-    !!old.sources?.kinopoisk_popularity===
-      !!result.feed.sources?.kinopoisk_popularity&&
-    ['kinopoisk','mdblist'].every(k=>
-      !!old.sources?.[k]===!!result.feed.sources?.[k])&&
-    number(result.feed.diagnostics?.rating_coverage?.kinopoisk)<
-      number(old.diagnostics?.rating_coverage?.kinopoisk)+5;
-  if(!sameDay){
+  // Update on new rankings, preserve stable order, refresh metadata daily.
+  if(rank60.shouldPublish(old,result.feed,now)){
     fs.writeFileSync(out+'.tmp',content);fs.renameSync(out+'.tmp',out);
   }
   fs.writeFileSync(historyFile+'.tmp',hist);fs.renameSync(historyFile+'.tmp',historyFile);
