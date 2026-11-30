@@ -3,7 +3,7 @@
 // Separate global documentary feed. No changes to the US builder or its budgets.
 const fs=require('node:fs'),path=require('node:path');
 const hot=require('./hot-discovery.cjs'),rank=require('./hot-ranking-6-0.cjs');
-const DAY=86400000,ALGORITHM='hot-docs-1.0',MAX_DETAILS=120,MAX_SEASONS=20,MAX_CALLS=180;
+const DAY=86400000,ALGORITHM='hot-docs-1.0',MAX_DETAILS=140,MAX_SEASONS=30,MAX_CALLS=230;
 const excluded=[16,10763,10764,10766,10767];
 const validDate=(x,now)=>Number.isFinite(rank.age(x,now));
 const clamp=x=>Math.max(0,Math.min(1,Number(x)||0));
@@ -21,10 +21,10 @@ function jobs(now){
     const key=type==='movie'?'primary_release_date':'first_air_date';
     add(type,key,30,0,['popularity.desc',key+'.desc'],2,'fresh');
     add(type,key,90,0,['popularity.desc','vote_count.desc','vote_average.desc'],3,'recent');
-    add(type,key,180,91,['popularity.desc','vote_count.desc'],2,'reserve');
+    add(type,key,180,91,['popularity.desc','vote_count.desc','vote_average.desc',key+'.desc'],3,'reserve');
   }
   add('tv','air_date',90,0,['popularity.desc'],3,'recent');
-  add('tv','air_date',180,91,['popularity.desc'],2,'reserve');
+  add('tv','air_date',180,91,['popularity.desc','vote_count.desc'],3,'reserve');
   return out;
 }
 async function pool(items,n,fn){let i=0,out=[];await Promise.all(Array.from({length:Math.min(n,items.length)},async()=>{while(i<items.length){const j=i++;out[j]=await fn(items[j]);}}));return out;}
@@ -56,7 +56,9 @@ function select(candidates,history,now){
     const attention=clamp(Math.log1p(c.popularity)/Math.log(81));
     // Fresh docs need credible votes; old niche titles need stronger evidence.
     if(c.surs_hot_quality<7.2&&(c.vote_count<25||attention<.48||age>30))continue;
-    if(age>90&&(c.surs_hot_quality<7.4||attention<.50||m.status!=='rising'))continue;
+    // Reserve: strong recent demand OR high-confidence current interest, never fake growth.
+    if(age>90&&(c.surs_hot_quality<7.4||attention<.50||m.status==='falling'||
+      (m.status!=='rising'&&(c.vote_count<25||c.surs_hot_quality<7.5))))continue;
     const score=40*Math.pow(2,-age/21)+25*m.signal+20*attention+15*clamp((c.surs_hot_quality-6.55)/2.45);
     list.push({...c,surs_hot_age:age,surs_hot_score:Math.round(score*100)/100,surs_hot_docs_momentum:m,surs_hot_attention:attention});
   }
@@ -64,7 +66,7 @@ function select(candidates,history,now){
   // Never let reserve titles displace recent qualifying premieres.
   const recent=list.filter(c=>c.surs_hot_age<=90),reserve=list.filter(c=>c.surs_hot_age>90);
   const picked=recent.slice(0,40);
-  if(picked.length<12)picked.push(...reserve.slice(0,12-picked.length));
+  if(picked.length<24)picked.push(...reserve.slice(0,24-picked.length));
   return picked.map((c,i)=>({...c,surs_hot_rank:i+1}));
 }
 function validate(feed,now){
@@ -124,7 +126,7 @@ async function build({now=new Date(),token,history={},cache={},transport=hot.req
   })).filter(Boolean);
   const items=select(candidates,history,now);
   const feed={schema:1,algorithm:ALGORITHM,generated_at:new Date(now).toISOString(),items,
-    sources:{tmdb:true,matched_cached_ratings:true},diagnostics:{discovered:all.size,details_checked:seen.size,discovery_queries:lanes.length,eligible:items.length,tmdb_calls:calls,season_calls:seasonCalls,weights:{freshness:40,growth:25,attention:20,quality:15},history_count:(history.intraday||[]).length}};
+    sources:{tmdb:true,matched_cached_ratings:true},diagnostics:{discovered:all.size,details_checked:seen.size,discovery_queries:lanes.length,eligible:items.length,quality_checked:candidates.length,recent_selected:items.filter(c=>c.surs_hot_age<=90).length,reserve_selected:items.filter(c=>c.surs_hot_age>90).length,tmdb_calls:calls,season_calls:seasonCalls,weights:{freshness:40,growth:25,attention:20,quality:15},history_count:(history.intraday||[]).length}};
   validate(feed,now);
   return {feed,history:{schema:1,intraday:rank.nextIntraday(history,candidates,now)}};
 }
