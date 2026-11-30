@@ -1,6 +1,6 @@
 /**
  * SURS Pro / Fixed & Configurable (Полный контроль над Главным экраном)
- * Версия: 4.0.20 (Hot Discovery 5.0 fresh data on upgrade)
+ * Версия: 4.0.21 (Hot Discovery 5.0 fresh data on upgrade)
  * Релиз: сбалансированный рейтинг 8+ с порогами 300/150 голосов; диагностика глубины и отбора.
  *   - Нормализация карточек Trakt (извлечение show/movie/episode, замена {release_year} реальным годом, TMDB-постеры).
  *   - Прямые кнопки на строке: [ ▲ ] на 1 шаг выше, [ ▼ ] на 1 шаг ниже, [ ⤒ В топ ], [ ✓ Вкл ], [ ··· ].
@@ -1403,8 +1403,8 @@ surs_new: '<svg fill="#ffffff" version="1.1" id="Capa_1" xmlns="http://www.w3.or
 
     function openStreamingService(service) {
         var sorts = [
-            { title: 'Популярное', sort: 'popularity.desc' },
             { title: 'Новинки', sort: 'first_air_date.desc' },
+            { title: 'Популярное', sort: 'popularity.desc' },
             { title: 'По рейтингу', sort: 'vote_average.desc' },
             { title: 'Самые оцениваемые', sort: 'vote_count.desc' }
         ];
@@ -3876,7 +3876,7 @@ surs_new: '<svg fill="#ffffff" version="1.1" id="Capa_1" xmlns="http://www.w3.or
         var resolved = /\/surs\.js(?:[?#]|$)/.test(baseUrl);
         script.src = resolved ?
             baseUrl.replace(/\/surs\.js(?=[?#]|$)/, '/surs-editor.js') :
-            'https://cdn.jsdelivr.net/gh/Alexgood321/lampa-plugins@main/surs-editor.js?v=4.0.20';
+            'https://cdn.jsdelivr.net/gh/Alexgood321/lampa-plugins@main/surs-editor.js?v=4.0.21';
         script.async = true;
         function done(error) {
             if (token !== sursEditorRequestToken) return;
@@ -4537,7 +4537,7 @@ surs_new: '<svg fill="#ffffff" version="1.1" id="Capa_1" xmlns="http://www.w3.or
             window.SURS_PERFORMANCE.init_ms = Date.now() - initStartedAt;
             scheduleSursBootRecovery();
             kp8PreloadEnabledSource();
-            console.log('SURS Pro v4.0.20 (Hot Discovery 5.0) успешно инициализирован.');
+            console.log('SURS Pro v4.0.21 (Hot Discovery 5.0) успешно инициализирован.');
         } catch(err) {
             console.error('[SURS] Ошибка запуска, повторная попытка:', err);
             if (window.surs_retry_count++ < 10) {
@@ -4568,7 +4568,7 @@ surs_new: '<svg fill="#ffffff" version="1.1" id="Capa_1" xmlns="http://www.w3.or
         getDefaultSectionShelves: getDefaultSectionShelves,
         hotDiagnostics: function(){return window.SURS_PERFORMANCE.hot_us||{};},
         openHotDiagnostics: openHotDiagnostics,
-        version: '4.0.20'
+        version: '4.0.21'
     };
 
     // Запуск плагина с поддержкой как ранней, так и поздней загрузки
