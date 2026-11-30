@@ -1,6 +1,6 @@
 /**
 * SURS Pro / Fixed & Configurable (Полный контроль над Главным экраном)
-* Версия: 4.0.29 (Hot Discovery 6.0 fresh data on upgrade)
+* Версия: 4.0.30 (Hot Discovery 6.0 fresh data on upgrade)
 * Релиз: сбалансированный рейтинг 8+ с порогами 300/150 голосов; диагностика глубины и отбора.
 *   - Нормализация карточек Trakt (извлечение show/movie/episode, замена {release_year} реальным годом, TMDB-постеры).
 *   - Прямые кнопки на строке: [ ▲ ] на 1 шаг выше, [ ▼ ] на 1 шаг ниже, [ ⤒ В топ ], [ ✓ Вкл ], [ ··· ].
@@ -3623,7 +3623,7 @@ callback(prepareResults(json, gm.title + ': Лучшее'));
 function mixClassicMovies(cards, id, slot) {
 var mixed = cards.slice();
 var seed = (Math.imul(slot + 1, 0x9e3779b1) ^
-(id === 'period_00s' ? 0x85ebca77 : 0xc2b2ae3d)) >>> 0;
+(id === 'period_90s' ? 0x27d4eb2f : id === 'period_00s' ? 0x85ebca77 : 0xc2b2ae3d)) >>> 0;
 if (!seed) seed = 1;
 for (var i = mixed.length - 1; i > 0; i--) {
 seed ^= seed << 13;
@@ -3638,24 +3638,13 @@ return mixed;
 }
 
 
-if (shelfId === 'period_90s') {
+if (shelfId === 'period_90s' || shelfId === 'period_00s' || shelfId === 'period_10s') {
 return function(callback) {
-var url = 'discover/movie?primary_release_date.gte=1990-01-01&primary_release_date.lte=1999-12-31&sort_by=vote_count.desc';
-owner.get(url, params, function(json) {
-if (!json || !Array.isArray(json.results)) return callback({ results: [] });
-json.results = filterCyrillic(json.results);
-json.title = 'Золотая классика 90-х';
-callback(json);
-}, function() { callback({ results: [] }); });
-};
-}
-
-if (shelfId === 'period_00s' || shelfId === 'period_10s') {
-return function(callback) {
+var is90s = shelfId === 'period_90s';
 var is2000s = shelfId === 'period_00s';
-var from = is2000s ? '2000-01-01' : '2010-01-01';
-var to = is2000s ? '2009-12-31' : '2019-12-31';
-var title = is2000s ? 'Культовые фильмы 2000-х' : 'Хиты кино 2010-х';
+var from = is90s ? '1990-01-01' : is2000s ? '2000-01-01' : '2010-01-01';
+var to = is90s ? '1999-12-31' : is2000s ? '2009-12-31' : '2019-12-31';
+var title = is90s ? 'Золотая классика 90-х' : is2000s ? 'Культовые фильмы 2000-х' : 'Хиты кино 2010-х';
 var url = 'discover/movie?primary_release_date.gte=' + from +
 '&primary_release_date.lte=' + to + '&sort_by=vote_count.desc';
 var slot = Math.floor(Date.now() / 300000);
@@ -4152,7 +4141,7 @@ var baseUrl = window.__SURS_MAIN_SCRIPT_URL || '';
 var resolved = /\/surs\.js(?:[?#]|$)/.test(baseUrl);
 script.src = resolved ?
 baseUrl.replace(/\/surs\.js(?=[?#]|$)/, '/surs-editor.js') :
-'https://cdn.jsdelivr.net/gh/Alexgood321/lampa-plugins@main/surs-editor.js?v=4.0.29';
+'https://cdn.jsdelivr.net/gh/Alexgood321/lampa-plugins@main/surs-editor.js?v=4.0.30';
 script.async = true;
 var completed = false, timer;
 function done(error) {
@@ -4819,7 +4808,7 @@ window.SURS_PERFORMANCE.ready_at = Date.now();
 window.SURS_PERFORMANCE.init_ms = Date.now() - initStartedAt;
 scheduleSursBootRecovery();
 kp8PreloadEnabledSource();
-console.log('SURS Pro v4.0.29 (Hot Discovery 6.0) успешно инициализирован.');
+console.log('SURS Pro v4.0.30 (Hot Discovery 6.0) успешно инициализирован.');
 } catch(err) {
 console.error('[SURS] Ошибка запуска, повторная попытка:', err);
 if (window.surs_retry_count++ < 10) {
@@ -4850,7 +4839,7 @@ return defaults;
 getDefaultSectionShelves: getDefaultSectionShelves,
 hotDiagnostics: function(){return window.SURS_PERFORMANCE.hot_us||{};},
 openHotDiagnostics: openHotDiagnostics,
-version: '4.0.29'
+version: '4.0.30'
 };
 
 
