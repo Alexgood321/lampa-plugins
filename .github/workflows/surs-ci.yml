@@ -20,6 +20,8 @@ on:
       - scripts/hot-editorial-interest.cjs
       - scripts/hot-recommendation-5-0.cjs
       - scripts/hot-ranking-6-0.cjs
+      - scripts/hot-docs.cjs
+      - .github/workflows/hot-docs.yml
       - .github/workflows/hot-discovery.yml
       - home_categories.js
       - kp_rating_pro.js
@@ -45,6 +47,8 @@ on:
       - scripts/hot-editorial-interest.cjs
       - scripts/hot-recommendation-5-0.cjs
       - scripts/hot-ranking-6-0.cjs
+      - scripts/hot-docs.cjs
+      - .github/workflows/hot-docs.yml
       - .github/workflows/hot-discovery.yml
       - home_categories.js
       - kp_rating_pro.js
@@ -74,6 +78,7 @@ jobs:
       - run: node --check scripts/hot-editorial-interest.cjs
       - run: node --check scripts/hot-recommendation-5-0.cjs
       - run: node --test tests/hot-ranking-6-0.test.cjs
+      - run: node --test tests/hot-docs.test.cjs
       - run: node --test tests/hot-discovery.test.cjs tests/kp-demand-history.test.cjs tests/hot-ranking-4-7.test.cjs tests/hot-source-budget.test.cjs tests/hot-source-evidence.test.cjs tests/hot-kp-pacing.test.cjs tests/hot-feed-integrity.test.cjs tests/hot-evidence-gate.test.cjs tests/hot-editorial-interest.test.cjs tests/hot-recommendation-5-0.test.cjs
       - run: node scripts/build-surs.cjs --check
       - run: node --check surs-editor.js
@@ -121,3 +126,12 @@ jobs:
           node scripts/auto-release-surs-hot.cjs --check
           node scripts/build-surs.cjs --check
           node tests/surs-smoke.cjs
+
+      - name: Real documentary dry-run
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feat/surs-hot-docs'
+        env:
+          TMDB_READ_ACCESS_TOKEN: ${{ secrets.TMDB_READ_ACCESS_TOKEN }}
+          TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
+        run: |
+          node scripts/hot-docs.cjs
+          node -e "const f=require('./data/hot-docs.json');require('./scripts/hot-docs.cjs').validate(f,new Date());console.log('DOCS_LIVE',JSON.stringify(f.diagnostics))"

@@ -1,6 +1,6 @@
 /**
 * SURS Pro / Fixed & Configurable (Полный контроль над Главным экраном)
-* Версия: 4.0.25 (Hot Discovery 6.0 fresh data on upgrade)
+* Версия: 4.0.26 (Hot Discovery 6.0 fresh data on upgrade)
 * Релиз: сбалансированный рейтинг 8+ с порогами 300/150 голосов; диагностика глубины и отбора.
 *   - Нормализация карточек Trakt (извлечение show/movie/episode, замена {release_year} реальным годом, TMDB-постеры).
 *   - Прямые кнопки на строке: [ ▲ ] на 1 шаг выше, [ ▼ ] на 1 шаг ниже, [ ⤒ В топ ], [ ✓ Вкл ], [ ··· ].
@@ -1498,6 +1498,7 @@ var SURS_BASE_SHELVES = [
 { id: 'kp_new_8', title: 'Новинки США · КП 7,5+', cat: 'surs', def: false, desc: 'Фильмы и сериалы США по рейтингу Кинопоиска 7,5+ (текущий и предыдущий год); требуется источник KP' },
 { id: 'us_new_8', title: 'Новинки США 8+', cat: 'surs', def: false, desc: 'Игровые новинки США: рейтинг от 8,0, подтверждённый числом голосов' },
 { id: 'hot_us_new', title: 'Горячие новинки США', cat: 'surs', def: true, desc: 'Подборка свежих американских фильмов и сериалов по качеству, трендам и реальным премьерам' },
+{ id: 'hot_docs_new', title: 'Горячие документальные новинки', cat: 'surs', def: true, desc: 'Документальные фильмы и сериалы мира: свежесть, интерес и качество' },
 { id: 'streaming_russian', title: 'Российские стриминги (Иконки)', cat: 'surs', def: true, desc: 'Быстрый переход к сервисам РФ' },
 { id: 'streaming_global', title: 'Мировые стриминги (Иконки)', cat: 'surs', def: true, desc: 'Быстрый переход к мировым сервисам' },
 { id: 'genres_icons', title: 'Быстрый выбор жанров (Иконки)', cat: 'surs', def: true, desc: 'Комедии, боевики, драма и др.' },
@@ -1692,6 +1693,7 @@ return [
 { id: 'new_tv', title: 'Новинки зарубежных сериалов', enabled: false, cat: 'surs' },
 { id: 'trend_movies', title: 'В тренде: Фильмы недели', enabled: true, cat: 'surs' },
 { id: 'trend_tv', title: 'В тренде: Сериалы недели', enabled: true, cat: 'surs' },
+{ id: 'hot_docs_new', title: 'Горячие документальные новинки', enabled: true, cat: 'surs' },
 { id: 'period_10s', title: 'Хиты 2010-х годов', enabled: true, cat: 'period' },
 { id: 'period_00s', title: 'Лучшие фильмы 2000-х', enabled: true, cat: 'period' },
 { id: 'genres_icons', title: 'Быстрый выбор жанров (Иконки)', enabled: true, cat: 'surs' },
@@ -1874,7 +1876,15 @@ enabled: true, cat: 'surs'
 }
 
 
-if (hadSmart) saveShelves(unique, 'MAIN');
+
+var addedDocs = false;
+if (!profile && seen.trend_tv && !seen.hot_docs_new &&
+!Lampa.Storage.get('surs_docs_default_v426', false)) {
+var trendIndex = unique.findIndex(function(x) { return x.id === 'trend_tv'; });
+unique.splice(trendIndex + 1, 0, {id:'hot_docs_new',title:'Горячие документальные новинки',enabled:true,cat:'surs'});
+addedDocs = true;
+}
+if (hadSmart || addedDocs) saveShelves(unique, 'MAIN');
 return unique;
 }
 
@@ -1897,7 +1907,10 @@ var stored = Lampa.Storage.get(key, null);
 if (JSON.stringify(stored) !== JSON.stringify(list))
 throw new Error('Storage read-back mismatch');
 
-if (!profile) Lampa.Storage.set('surs_hot_default_v402', true);
+if (!profile) {
+Lampa.Storage.set('surs_hot_default_v402', true);
+Lampa.Storage.set('surs_docs_default_v426', true);
+}
 return true;
 } catch(err) {
 console.error('[SURS] Ошибка сохранения полок:', key, err);
@@ -2064,6 +2077,69 @@ page:page,total_pages:Math.ceil(session.length/20),results:slice});
 if(session)return publish(null);
 hotLoad(owner,publish);
 }
+
+
+var DOCS_TITLE='Горячие документальные новинки', DOCS_URL='surs_hot_docs_new';
+var DOCS_CACHE='surs_hot_docs_json_v1', DOCS_FEED='https://raw.githubusercontent.com/Alexgood321/lampa-plugins/main/data/hot-docs.json';
+var docsBusy=false, docsWaiters=[], docsLastTry=0;
+function docsValid(feed) {
+if (!feed || feed.algorithm!=='hot-docs-1.0' || !hotValid(Object.assign({},feed,{algorithm:'hot-discovery-6.0'}))) return false;
+return feed.items.every(function(c) {
+return Array.isArray(c.genre_ids) && c.genre_ids.indexOf(99)!==-1 &&
+!c.genre_ids.some(function(g){return [16,10763,10764,10766,10767].indexOf(g)!==-1;});
+});
+}
+function docsCache() {
+try {
+var f=Lampa.Storage.get(DOCS_CACHE,null);
+return docsValid(f)?f:null;
+}catch(e){return null;}
+}
+function docsLoad(owner,done) {
+var old=docsCache();
+if(old){done(old);if(Date.now()-docsLastTry<3*3600000)return;}
+if(docsBusy){if(!old)docsWaiters.push(done);return;}
+if(!old&&Date.now()-docsLastTry<30000)return done(null);
+docsBusy=true;docsLastTry=Date.now();if(!old)docsWaiters.push(done);
+var finished=false,timer=setTimeout(function(){finish(null);},3500);
+function finish(feed){
+if(finished)return;
+finished=true;clearTimeout(timer);docsBusy=false;
+if(docsValid(feed)){
+try{Lampa.Storage.set(DOCS_CACHE,feed);}catch(e){}
+}else feed=old;
+docsWaiters.splice(0).forEach(function(fn){try{fn(feed);}catch(e){}});
+}
+try{
+var network=owner&&owner.network&&typeof owner.network.silent==='function'?owner.network:new Lampa.Reguest();
+network.silent(DOCS_FEED+'?v='+Math.floor(Date.now()/3600000),function(json){
+try{if(typeof json==='string')json=JSON.parse(json);}catch(e){json=null;}
+finish(json);
+},function(){finish(null);});
+}catch(e){finish(null);}
+}
+function docsPreview(owner,callback) {
+docsLoad(owner,function(feed){
+callback(feed?{title:DOCS_TITLE,source:'SURS',url:DOCS_URL,page:1,
+total_pages:Math.ceil(feed.items.length/20),results:feed.items.slice(0,40),
+params:{items:{view:20,mapping:'line'}}}:{results:[]});
+});
+}
+function docsCatalog(owner,params,ok,fail) {
+var page=Number(params.page)||1;
+function publish(feed){
+var list=params._sursDocsSession||feed&&feed.items;
+if(!list||!list.length||page<1||Math.floor(page)!==page)return typeof fail==='function'&&fail();
+if(!params._sursDocsSession)params._sursDocsSession=list.slice(0,40);
+var results=params._sursDocsSession.slice((page-1)*20,page*20);
+if(!results.length)return typeof fail==='function'&&fail();
+ok({title:DOCS_TITLE,source:'SURS',url:DOCS_URL,page:page,
+total_pages:Math.ceil(params._sursDocsSession.length/20),results:results});
+}
+if(params._sursDocsSession)return publish(null);
+docsLoad(owner,publish);
+}
+
 function openHotDiagnostics(){
 if(!Lampa.Select||!Lampa.Select.show)return;
 var current=window.SURS_PERFORMANCE.hot_us||{},
@@ -2810,7 +2886,7 @@ finish({ results: [] });
 
 function shelfTimeout(id) {
 if (id === 'us_new_8') return 8500;
-if (id === 'hot_us_new') return 4500;
+if (id === 'hot_us_new' || id === 'hot_docs_new') return 4500;
 if (id === 'kp_new_8') return 8000;
 if (/^(hdrezka_|ext_hdrezka_)/i.test(id)) return 11000;
 if (/^(trakt_|ext_Trakt)/i.test(id)) return 5500;
@@ -3385,6 +3461,7 @@ nextBatch();
 
 if (shelfId === 'kp_new_8') return kp8Preview;
 if (shelfId === 'hot_us_new') return function(callback) { hotPreview(owner, params, callback); };
+if (shelfId === 'hot_docs_new') return function(callback) { docsPreview(owner, callback); };
 
 if (shelfId === 'new_movies') {
 return function(callback) {
@@ -4053,7 +4130,7 @@ var baseUrl = window.__SURS_MAIN_SCRIPT_URL || '';
 var resolved = /\/surs\.js(?:[?#]|$)/.test(baseUrl);
 script.src = resolved ?
 baseUrl.replace(/\/surs\.js(?=[?#]|$)/, '/surs-editor.js') :
-'https://cdn.jsdelivr.net/gh/Alexgood321/lampa-plugins@main/surs-editor.js?v=4.0.25';
+'https://cdn.jsdelivr.net/gh/Alexgood321/lampa-plugins@main/surs-editor.js?v=4.0.26';
 script.async = true;
 var completed = false, timer;
 function done(error) {
@@ -4119,6 +4196,7 @@ listParams.url.indexOf(STREAMING_CATALOG_PREFIX) === 0) {
 
 return streamingCatalogList(listParams, this, onComplete, onError);
 }
+if (listParams && listParams.url === DOCS_URL) return docsCatalog(this, listParams, onComplete, onError);
 if (listParams && listParams.url === HOT_US_CATALOG_URL) {
 hotCatalog(listParams.page || 1, this, listParams, onComplete, onError);
 return;
@@ -4719,7 +4797,7 @@ window.SURS_PERFORMANCE.ready_at = Date.now();
 window.SURS_PERFORMANCE.init_ms = Date.now() - initStartedAt;
 scheduleSursBootRecovery();
 kp8PreloadEnabledSource();
-console.log('SURS Pro v4.0.25 (Hot Discovery 6.0) успешно инициализирован.');
+console.log('SURS Pro v4.0.26 (Hot Discovery 6.0) успешно инициализирован.');
 } catch(err) {
 console.error('[SURS] Ошибка запуска, повторная попытка:', err);
 if (window.surs_retry_count++ < 10) {
@@ -4750,7 +4828,7 @@ return defaults;
 getDefaultSectionShelves: getDefaultSectionShelves,
 hotDiagnostics: function(){return window.SURS_PERFORMANCE.hot_us||{};},
 openHotDiagnostics: openHotDiagnostics,
-version: '4.0.25'
+version: '4.0.26'
 };
 
 

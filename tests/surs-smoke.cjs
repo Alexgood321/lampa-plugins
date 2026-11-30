@@ -1782,19 +1782,19 @@ test('factory default enables US premieres below navigation', () => {
     const rows = app.rows();
     const expected = [
         'nav_buttons', 'hot_us_new', 'kp_new_8', 'us_new_8', 'core_continue', 'new_movies', 'new_tv',
-        'trend_movies', 'trend_tv', 'period_10s', 'period_00s',
+        'trend_movies', 'trend_tv', 'hot_docs_new', 'period_10s', 'period_00s',
         'genres_icons', 'streaming_global', 'streaming_russian'
     ];
-    assert.equal(rows.length, 26);
-    assert.deepEqual(Array.from(rows.slice(0, 14), x => x.id), expected);
-    assert.equal(rows.filter(x => x.enabled).length, 10);
+    assert.equal(rows.length, 27);
+    assert.deepEqual(Array.from(rows.slice(0, 15), x => x.id), expected);
+    assert.equal(rows.filter(x => x.enabled).length, 11);
     assert.equal(rows.filter(x => !x.enabled).length, 16);
     assert.equal(rows.find(x=>x.id==='new_movies').enabled,false);
     assert.equal(rows.find(x=>x.id==='new_tv').enabled,false);
     assert.equal(rows.some(x=>x.id==='smart_us_new'),false);
     assert.equal(rows.find(x=>x.id==='kp_new_8').enabled,false);
     assert.equal(rows.find(x=>x.id==='us_new_8').enabled,false);
-    assert.ok(rows.slice(14).every(x => !x.enabled));
+    assert.ok(rows.slice(15).every(x => !x.enabled));
 });
 test('custom saved shelf order and visibility survive the update', () => {
     const custom = [
@@ -1816,9 +1816,9 @@ test('legacy factory 22-enabled configuration automatically migrates to 10 activ
         'genre_scifi','period_00s'
     ].map(id => ({ id, enabled: true }));
     const app = boot({ saved: legacy });
-    assert.equal(app.rows().filter(x => x.enabled).length, 10);
+    assert.equal(app.rows().filter(x => x.enabled).length, 11);
     assert.equal(app.rows()[5].id, 'new_movies');
-    assert.equal(app.stored.get('surs_fixed_shelves_v2').length, 26);
+    assert.equal(app.stored.get('surs_fixed_shelves_v2').length, 27);
     assert.equal(app.stored.get('surs_fixed_shelves_v2')[5].id, 'new_movies');
 });
 test('the previous 3.8.2 factory profile migrates, but customized visibility does not', () => {
@@ -1831,15 +1831,15 @@ test('the previous 3.8.2 factory profile migrates, but customized visibility doe
         'genre_scifi','period_00s'
     ].map((id, i) => ({id, enabled: i < 12}));
     const app = boot({saved: last});
-    assert.equal(app.rows().length, 26);
-    assert.equal(app.rows().filter(x => x.enabled).length, 10);
-    assert.equal(app.rows()[9].id, 'period_10s');
+    assert.equal(app.rows().length, 27);
+    assert.equal(app.rows().filter(x => x.enabled).length, 11);
+    assert.equal(app.rows()[10].id, 'period_10s');
 
     last[12].enabled = true;
     const customized = boot({saved: last});
-    assert.equal(customized.rows().length, 23);
-    assert.equal(customized.rows()[7].id, 'upcoming_episodes');
-    assert.equal(customized.rows().filter(x => x.enabled).length, 14);
+    assert.equal(customized.rows().length, 24);
+    assert.equal(customized.rows()[8].id, 'upcoming_episodes');
+    assert.equal(customized.rows().filter(x => x.enabled).length, 15);
 });
 test('custom rearrangement of legacy profile is not migrated', () => {
     const legacy = [
@@ -1854,7 +1854,7 @@ test('custom rearrangement of legacy profile is not migrated', () => {
     legacy.splice(2,0,swapped);
     const app = boot({ saved: legacy });
     assert.equal(app.rows()[3].id, 'streaming_global');
-    assert.equal(app.rows().filter(x => x.enabled).length, 23);
+    assert.equal(app.rows().filter(x => x.enabled).length, 24);
 });
 test('reset immediately persists factory defaults and schedules screen refresh', () => {
     const app = boot({ saved: [
@@ -1863,9 +1863,9 @@ test('reset immediately persists factory defaults and schedules screen refresh',
     ]});
     assert.equal(app.window.LampaShelfManager.version, currentVersion);
     const defaults = app.window.LampaShelfManager.resetDefaults();
-    assert.equal(defaults.length, 26);
-    assert.equal(defaults.filter(x => x.enabled).length, 10);
-    assert.equal(app.stored.get('surs_fixed_shelves_v2').length, 26);
+    assert.equal(defaults.length, 27);
+    assert.equal(defaults.filter(x => x.enabled).length, 11);
+    assert.equal(app.stored.get('surs_fixed_shelves_v2').length, 27);
     assert.equal(app.rows()[5].id, 'new_movies');
     const refresh = app.timers.find(t => t.ms === 80);
     assert.ok(refresh);
@@ -2052,7 +2052,7 @@ test('startup waits if Lampa global is not defined', () => {
 test('progressive Lampa3 displays nav before TMDB and appends rows in order', () => {
     const app=boot({saved:[
         {id:'nav_buttons',enabled:true},{id:'us_new_8',enabled:false},
-        {id:'trend_movies',enabled:true},{id:'trend_tv',enabled:true},{id:'genres_icons',enabled:true}
+        {id:'trend_movies',enabled:true},{id:'trend_tv',enabled:true},{id:'hot_docs_new',enabled:false},{id:'genres_icons',enabled:true}
     ]});
     app.Lampa.Manifest={app_digital:300};
     app.Lampa.Lang={translate:key=>key};
@@ -2291,7 +2291,7 @@ test('navigation preferences are independent from factory shelf reset', () => {
     app.stored.set('surs_nav_visible_surs_settings',false);
     app.window.LampaShelfManager.resetDefaults();
     assert.equal(app.stored.get('surs_nav_visible_surs_settings'),false);
-    assert.equal(app.window.LampaShelfManager.getSavedShelves().length,26);
+    assert.equal(app.window.LampaShelfManager.getSavedShelves().length, 27);
 });
 test('apply button refreshes home while individual toggles leave settings open', () => {
     const app=boot();
@@ -2418,8 +2418,8 @@ test('TV D-pad uses visible filtered rows and fixed accessible focus', () => {
 });
 test('existing factory configuration and nav buttons are still present', () => {
     const app = boot();
-    assert.equal(app.rows().length,26);
-    assert.equal(app.rows().filter(x=>x.enabled).length,10);
+    assert.equal(app.rows().length, 27);
+    assert.equal(app.rows().filter(x=>x.enabled).length, 11);
     assert.equal(app.settings.filter(x=>x.param.name && x.param.name.startsWith('surs_nav_visible_')).length,7);
 });
 test('three independent screen profiles have the expected factory defaults', () => {
@@ -2428,8 +2428,8 @@ test('three independent screen profiles have the expected factory defaults', () 
     const main=manager.getSavedShelves();
     const world=manager.getSavedShelves('NEW');
     const russia=manager.getSavedShelves('RUS');
-    assert.equal(main.length,26);
-    assert.equal(main.filter(x=>x.enabled).length,10);
+    assert.equal(main.length, 27);
+    assert.equal(main.filter(x=>x.enabled).length, 11);
     assert.equal(main.find(x=>x.id==='rus_movies').enabled,false);
     assert.equal(main.find(x=>x.id==='rus_tv').enabled,false);
     assert.equal(main.find(x=>x.id==='new_movies').enabled,false);
@@ -2664,6 +2664,43 @@ test('editor can retry after synchronous script insertion error',()=>{
     open();open();assert.equal(attempts,2);assert.equal(scripts.length,1);
     app.window.__SURS_EDITOR_FACTORY_397=()=>scope=>opened.push(scope);
     scripts[0].onload();assert.deepEqual(opened,['MAIN']);
+});
+
+
+test('documentary migration inserts once after trending TV and preserves opt-out',()=>{
+    const app=boot({saved:[{id:'trend_tv',enabled:true},{id:'period_00s',enabled:false},{id:'core_continue',enabled:true}]});
+    const manager=app.window.LampaShelfManager;
+    assert.deepEqual(Array.from(manager.getSavedShelves(),x=>x.id),['trend_tv','hot_docs_new','period_00s','core_continue']);
+    assert.equal(manager.getSavedShelves()[1].enabled,true);
+    assert.deepEqual(Array.from(manager.getSavedShelves(),x=>x.id),['trend_tv','hot_docs_new','period_00s','core_continue']);
+    manager.saveShelves(manager.getSavedShelves().filter(x=>x.id!=='hot_docs_new'));
+    assert.equal(manager.getSavedShelves().some(x=>x.id==='hot_docs_new'),false);
+});
+test('documentary row and catalog are isolated, paginated and coalesce cold calls',()=>{
+    const app=boot({saved:[{id:'hot_docs_new',enabled:true}]});
+    const feed={schema:1,algorithm:'hot-docs-1.0',generated_at:new Date().toISOString(),
+        items:Array.from({length:25},(_,i)=>({id:i+1,type:i%2?'tv':'movie',source:'tmdb',
+        poster_path:'/p',title:'Doc '+i,genre_ids:[99],surs_hot_score:90-i}))};
+    let calls=0,resolve,values=[];
+    app.Lampa.Reguest.prototype.silent=(url,ok)=>{assert.ok(url.includes('data/hot-docs.json'));calls++;resolve=ok;};
+    const p={url:'surs_hot_docs_new',page:1};
+    app.Lampa.Api.sources.SURS.list(p,x=>values.push(x),()=>{throw Error('catalog failed');});
+    app.Lampa.Api.sources.SURS.list({url:'surs_hot_docs_new',page:1},x=>values.push(x),()=>{throw Error('catalog failed');});
+    assert.equal(calls,1);resolve(feed);assert.equal(values.length,2);
+    assert.equal(values[0].results.length,20);
+    p.page=2;app.Lampa.Api.sources.SURS.list(p,x=>values.push(x),()=>{throw Error('page failed');});
+    assert.equal(values[2].results.length,5);assert.equal(calls,1);
+    const rows=app.getMain();assert.equal(rows[0].title,'Горячие документальные новинки');
+    assert.equal(rows[0].results.length,25);
+    assert.equal(app.stored.has(currentHotCacheKey),false);
+});
+test('documentary feed rejects non-documentary and reality rows',()=>{
+    const app=boot({saved:[{id:'hot_docs_new',enabled:true}]});
+    let failed=0;
+    app.Lampa.Reguest.prototype.silent=(url,ok)=>ok({schema:1,algorithm:'hot-docs-1.0',generated_at:new Date().toISOString(),
+        items:[{id:1,type:'tv',source:'tmdb',poster_path:'/p',genre_ids:[99,10764],surs_hot_score:70}]});
+    app.Lampa.Api.sources.SURS.list({url:'surs_hot_docs_new',page:1},()=>{throw Error('accepted reality');},()=>failed++);
+    assert.equal(failed,1);assert.equal(app.stored.has('surs_hot_docs_json_v1'),false);
 });
 
 console.log('\nSURS smoke tests: ' + passed + ' passed.');
