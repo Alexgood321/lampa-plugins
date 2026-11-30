@@ -1,6 +1,6 @@
 /**
 * SURS Pro / Fixed & Configurable (Полный контроль над Главным экраном)
-* Версия: 4.0.23 (Hot Discovery 5.0 fresh data on upgrade)
+* Версия: 4.0.24 (Hot Discovery 6.0 fresh data on upgrade)
 * Релиз: сбалансированный рейтинг 8+ с порогами 300/150 голосов; диагностика глубины и отбора.
 *   - Нормализация карточек Trakt (извлечение show/movie/episode, замена {release_year} реальным годом, TMDB-постеры).
 *   - Прямые кнопки на строке: [ ▲ ] на 1 шаг выше, [ ▼ ] на 1 шаг ниже, [ ⤒ В топ ], [ ✓ Вкл ], [ ··· ].
@@ -1945,16 +1945,16 @@ var HOT_US_CATALOG_URL='surs_hot_us_new';
 var HOT_US_URL='https://raw.githubusercontent.com/Alexgood321/lampa-plugins/main/data/hot-discovery.json';
 
 
-var HOT_CACHE_KEY='surs_hot_json_v10',HOT_OLD_CACHE_KEY='surs_hot_json_v9',
-HOT_OLDER_CACHE_KEY='surs_hot_json_v8',
-HOT_OLDER2_CACHE_KEY='surs_hot_json_v7',
-HOT_OLDER3_CACHE_KEY='surs_hot_json_v6',
-HOT_OLDER4_CACHE_KEY='surs_hot_json_v5',
-HOT_OLDEST_CACHE_KEY='surs_hot_json_v4',HOT_MAX_AGE=7*86400000;
+var HOT_CACHE_KEY='surs_hot_json_v11',HOT_OLD_CACHE_KEY='surs_hot_json_v10',
+HOT_OLDER_CACHE_KEY='surs_hot_json_v9',
+HOT_OLDER2_CACHE_KEY='surs_hot_json_v8',
+HOT_OLDER3_CACHE_KEY='surs_hot_json_v7',
+HOT_OLDER4_CACHE_KEY='surs_hot_json_v6',
+HOT_OLDEST_CACHE_KEY='surs_hot_json_v5',HOT_MAX_AGE=7*86400000;
 var hotRequesting=false,hotCallbacks=[],hotLastTry=0;
 function hotValid(feed){
 if(!feed||feed.schema!==1||!Array.isArray(feed.items)||
-feed.items.length<12||feed.items.length>40)return false;
+feed.items.length<(feed.algorithm==='hot-discovery-6.0'?1:12)||feed.items.length>40)return false;
 var age=Date.now()-Date.parse(feed.generated_at||'');
 if(!isFinite(age)||age<0||age>HOT_MAX_AGE)return false;
 var seen={};
@@ -4053,7 +4053,7 @@ var baseUrl = window.__SURS_MAIN_SCRIPT_URL || '';
 var resolved = /\/surs\.js(?:[?#]|$)/.test(baseUrl);
 script.src = resolved ?
 baseUrl.replace(/\/surs\.js(?=[?#]|$)/, '/surs-editor.js') :
-'https://cdn.jsdelivr.net/gh/Alexgood321/lampa-plugins@main/surs-editor.js?v=4.0.23';
+'https://cdn.jsdelivr.net/gh/Alexgood321/lampa-plugins@main/surs-editor.js?v=4.0.24';
 script.async = true;
 var completed = false, timer;
 function done(error) {
@@ -4719,7 +4719,7 @@ window.SURS_PERFORMANCE.ready_at = Date.now();
 window.SURS_PERFORMANCE.init_ms = Date.now() - initStartedAt;
 scheduleSursBootRecovery();
 kp8PreloadEnabledSource();
-console.log('SURS Pro v4.0.23 (Hot Discovery 5.0) успешно инициализирован.');
+console.log('SURS Pro v4.0.24 (Hot Discovery 6.0) успешно инициализирован.');
 } catch(err) {
 console.error('[SURS] Ошибка запуска, повторная попытка:', err);
 if (window.surs_retry_count++ < 10) {
@@ -4750,7 +4750,7 @@ return defaults;
 getDefaultSectionShelves: getDefaultSectionShelves,
 hotDiagnostics: function(){return window.SURS_PERFORMANCE.hot_us||{};},
 openHotDiagnostics: openHotDiagnostics,
-version: '4.0.23'
+version: '4.0.24'
 };
 
 
