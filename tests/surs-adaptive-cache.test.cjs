@@ -93,7 +93,7 @@ test('virtual latency comparison for identical repeated shelf loads',()=>{
         return {requests,cold:elapsed[0],meanWarm:elapsed.slice(1).reduce((a,b)=>a+b,0)/95};
     }
     const a=run('A'),b=run('B'),c=run('C');
-    assert.equal(a.requests,384);assert.equal(b.requests,16);assert.equal(c.requests,96);
+    assert.equal(a.requests,384);assert.equal(b.requests,16);assert.equal(c.requests,80); // TTL starts at completed response (200ms after the first request).
     assert.equal(c.cold,a.cold);assert.ok(c.meanWarm<=a.meanWarm*.5);
     console.log('VIRTUAL_LATENCY',JSON.stringify({A:a,B:b,C:c}));
 });
