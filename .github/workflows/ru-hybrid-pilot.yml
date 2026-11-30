@@ -1,0 +1,32 @@
+name: RU hybrid pilot (read-only)
+on:
+  pull_request:
+    paths:
+      - scripts/ru-hybrid-pilot.cjs
+      - tests/ru-hybrid-pilot.test.cjs
+      - .github/workflows/ru-hybrid-pilot.yml
+permissions:
+  contents: read
+concurrency:
+  group: surs-hot-discovery-main
+  cancel-in-progress: false
+jobs:
+  compare:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'experiment/ru-hybrid-pilot'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test tests/ru-hybrid-pilot.test.cjs
+      - name: Compare live TMDB and KP
+        env:
+          TMDB_READ_ACCESS_TOKEN: ${{ secrets.TMDB_READ_ACCESS_TOKEN }}
+          TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
+          KINOPOISK_API_KEY: ${{ secrets.KINOPOISK_API_KEY }}
+        run: |
+          git fetch origin main --depth=1
+          git show FETCH_HEAD:data/hot-discovery-kp-cache.json > "$RUNNER_TEMP/kp-budget.json"
+          KP_BUDGET_FILE="$RUNNER_TEMP/kp-budget.json" node scripts/ru-hybrid-pilot.cjs
