@@ -97,3 +97,26 @@ test('virtual latency comparison for identical repeated shelf loads',()=>{
     assert.equal(c.cold,a.cold);assert.ok(c.meanWarm<=a.meanWarm*.5);
     console.log('VIRTUAL_LATENCY',JSON.stringify({A:a,B:b,C:c}));
 });
+
+test('persistent snapshot survives a new cache instance without refetching',()=>{
+    let stored={},pending=[],now=1000000000;
+    const storage={get:()=>stored,set:(k,v)=>{stored=JSON.parse(JSON.stringify(v));}};
+    const make=()=>create(()=>now,(fn)=>pending.push(fn),storage);
+    let result;make().get('scope:ru',3600000,86400000,ok=>ok({results:[{id:17}]}),x=>result=x);
+    while(pending.length)pending.shift()();
+    now+=1000;
+    make().get('scope:ru',3600000,86400000,()=>{throw Error('must not fetch');},x=>result=x);
+    assert.equal(result.results[0].id,17);
+});
+test('watchdog releases hung request and ignores its late callback',()=>{
+    let now=1000000000,expire,late,errors=0,okCount=0,canceled=0;
+    const cache=create(()=>now,()=>{}, {get:()=>({}),set:()=>{}},
+        fn=>{expire=fn;return ()=>canceled++;});
+    cache.get('hung',1000,10000,ok=>late=ok,()=>okCount++,()=>errors++);
+    assert.equal(cache.size().running,1);expire();
+    assert.equal(errors,1);assert.equal(canceled,1);assert.equal(cache.size().running,0);
+    late({results:[{id:1}]});assert.equal(okCount,0);
+    now+=15001;
+    cache.get('hung',1000,10000,ok=>ok({results:[{id:2}]}),()=>okCount++);
+    assert.equal(okCount,1);
+});

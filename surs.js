@@ -2820,7 +2820,7 @@ return 5000;
 
 
 
-function createAdaptiveShelfCache(clock, defer, storage) {
+function createAdaptiveShelfCache(clock, defer, storage, watchdog) {
 var entries = Object.create(null), pending = Object.create(null), failures = Object.create(null);
 var high = [], low = [], running = 0, background = 0, bytes = 0, loaded = false, writing = false;
 var MAX_ENTRIES = 80, MAX_BYTES = 750000, MAX_ACTIVE = 4, MAX_PENDING = 160;
@@ -2881,10 +2881,10 @@ function pump() {
 while (running < MAX_ACTIVE && (high.length || (low.length && background < 2))) {
 (function(job) {
 running++; if (job.background) background++; metrics.peak = Math.max(metrics.peak, running); metrics.requests++;
-var done = false;
+var done = false, stopWatch = null;
 function finish(json) {
 if (done) return;
-done = true; running--; if (job.background) background--; delete pending[job.key];
+done = true; if (stopWatch) stopWatch(); running--; if (job.background) background--; delete pending[job.key];
 var old = entries[job.key], data = null, valid = json && Array.isArray(json.results);
 try { if (valid) data = JSON.stringify(json); } catch(err) {}
 
@@ -2910,7 +2910,10 @@ data = old.data;
 job.waiters.forEach(function(w) { deliver(w, data); });
 pump();
 }
-try { job.fetch(function(json){finish(json);}, function(){finish(null);}); }
+try {
+if (watchdog) stopWatch = watchdog(function(){finish(null);});
+job.fetch(function(json){finish(json);}, function(){finish(null);});
+}
 catch(err) { finish(null); }
 })(high.length ? high.shift() : low.shift());
 }
@@ -2925,6 +2928,7 @@ else metrics.miss++;
 if (pending[key]) {
 metrics.joined++;
 if (!stale) {
+if (pending[key].waiters.length >= 64) return deliver(w,null);
 pending[key].waiters.push(w);
 var index = low.indexOf(pending[key]);
 if (index >= 0) { pending[key].background = false; high.push(low.splice(index,1)[0]); }
@@ -2964,7 +2968,10 @@ function adaptiveShelfOwner(id, owner) {
 var policy = adaptiveShelfPolicy(id);
 if (!policy) return owner;
 if (!adaptiveShelfCache) {
-adaptiveShelfCache = createAdaptiveShelfCache(function(){return Date.now();}, setTimeout, Lampa.Storage);
+adaptiveShelfCache = createAdaptiveShelfCache(function(){return Date.now();}, setTimeout, Lampa.Storage, function(expire){
+var timer = setTimeout(expire,12000);
+return function(){clearTimeout(timer);};
+});
 window.SURS_PERFORMANCE.adaptive_cache = {metrics:adaptiveShelfCache.metrics, size:adaptiveShelfCache.size};
 }
 var proxy = Object.create(owner);
