@@ -127,17 +127,18 @@ function boot({ ready = true, saved = null, tv = false, coarse = false, touchPoi
 
 
 
-// Rotation is deliberately limited to the two requested decade shelves.
+// All three classic decade shelves use the shared rotation loader.
 function classicFixture(api, {failPageOne=false, failOtherPages=false} = {}) {
     const calls=[];
     api.get=(url,params,ok,fail)=>{
+        const is90s=url.includes('primary_release_date.gte=1990-01-01');
         const is2000s=url.includes('primary_release_date.gte=2000-01-01');
         const is2010s=url.includes('primary_release_date.gte=2010-01-01');
-        assert.ok(is2000s||is2010s,'only decade rows should fetch TMDB in this fixture');
+        assert.ok(is90s||is2000s||is2010s,'only decade rows should fetch TMDB in this fixture');
         const page=params.page;
         calls.push({url,page});
         if((failPageOne && page===1) || (failOtherPages && page>1)) return fail();
-        const decade=is2000s?2000:2010;
+        const decade=is90s?1990:is2000s?2000:2010;
         ok({
             source:'tmdb',url,page,total_pages:100,
             results:Array.from({length:20},(_,i)=>({
@@ -2733,6 +2734,38 @@ test('editor reorder uses visible slots for arrows, menu and drag; hidden rows r
     assert.equal(move(rows,['c','b'],'a','up'),false);
     assert.equal(move(rows,ids(),'b','down'),false);
     assert.deepEqual(rows.filter(x=>x.id.startsWith('hidden')).map(x=>x.id),['hidden1','hidden2','hidden3']);
+});
+
+
+test('90s use three cached pages, unique 40-card selection and five-minute rotation',()=>{
+    const app=boot({saved:[{id:'period_90s',enabled:true}]});
+    let tick=300000*23456+1000;
+    app.ctx.Date=class extends Date {static now(){return tick;}};
+    const requests=classicFixture(app.Lampa.Api.sources.SURS);
+    const load=()=>{const rows=app.getMain();assert.equal(rows.length,1);const row=rows[0];assert.equal(row.title,'Золотая классика 90-х');assert.equal(row.results.length,40);assert.equal(new Set(row.results.map(x=>x.id)).size,40);assert.ok(row.results.every(x=>Number(x.release_date.slice(0,4))>=1990&&Number(x.release_date.slice(0,4))<=1999));return Array.from(row.results,x=>x.id);};
+    const first=load();tick+=298000;assert.deepEqual(load(),first);tick+=1000;
+    const second=load();assert.notDeepEqual(second,first);assert.deepEqual(requests.map(x=>x.page),[1,2,3]);
+});
+test('90s retain usable fallback if second and third TMDB pages fail',()=>{
+    const app=boot({saved:[{id:'period_90s',enabled:true}]});
+    classicFixture(app.Lampa.Api.sources.SURS,{failOtherPages:true});
+    const rows=app.getMain();assert.equal(rows.length,1);assert.equal(rows[0].results.length,20);
+});
+test('all three decades rotate independently across a day without full-order repeats',()=>{
+    const a=readableSource.indexOf('function mixClassicMovies('),b=readableSource.indexOf('// РЯДЫ ПО ЭПОХАМ',a);
+    const mix=new Function(readableSource.slice(a,b)+'\nreturn mixClassicMovies;')();
+    const pool=Array.from({length:60},(_,i)=>i);
+    const ids=['period_90s','period_00s','period_10s'],previous={};
+    for(let i=0;i<288;i++){
+        const orders=ids.map(id=>{
+            const result=mix(pool,id,5987520+i).slice(0,40);
+            assert.equal(new Set(result).size,40);
+            assert.deepEqual(result,mix(pool,id,5987520+i).slice(0,40));
+            if(previous[id])assert.notDeepEqual(result,previous[id]);
+            previous[id]=result;return result.join(',');
+        });
+        assert.equal(new Set(orders).size,3);
+    }
 });
 
 console.log('\nSURS smoke tests: ' + passed + ' passed.');
