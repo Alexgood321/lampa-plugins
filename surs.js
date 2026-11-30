@@ -1,6 +1,6 @@
 /**
 * SURS Pro / Fixed & Configurable (Полный контроль над Главным экраном)
-* Версия: 4.0.30 (Hot Discovery 6.0 fresh data on upgrade)
+* Версия: 4.0.31 (Hot Discovery 6.0 fresh data on upgrade)
 * Релиз: сбалансированный рейтинг 8+ с порогами 300/150 голосов; диагностика глубины и отбора.
 *   - Нормализация карточек Trakt (извлечение show/movie/episode, замена {release_year} реальным годом, TMDB-постеры).
 *   - Прямые кнопки на строке: [ ▲ ] на 1 шаг выше, [ ▼ ] на 1 шаг ниже, [ ⤒ В топ ], [ ✓ Вкл ], [ ··· ].
@@ -3512,28 +3512,79 @@ callback(prepareResults(json, 'Свежие новинки сериалов'));
 }
 
 
-if (shelfId === 'rus_movies') {
+
+if (shelfId === 'rus_movies' || shelfId === 'rus_tv') {
 return function(callback) {
-var d = new Date();
+var movie = shelfId === 'rus_movies';
+var field = movie ? 'primary_release_date' : 'first_air_date';
+var title = movie ? 'Российские фильмы (Новинки)' : 'Российские сериалы (Новинки)';
+var d = new Date(), end = d.toISOString().slice(0,10);
 d.setUTCDate(d.getUTCDate() - 120);
-var start = d.toISOString().split('T')[0];
-var url = 'discover/movie?with_origin_country=RU&sort_by=primary_release_date.desc&primary_release_date.gte=' + start + '&primary_release_date.lte=' + new Date().toISOString().slice(0,10) + '&vote_count.gte=3';
-owner.get(url, params, function(json) {
-callback(prepareResults(json, 'Российские фильмы (Новинки)'));
-}, function() { callback({ results: [] }); });
-};
+var start = d.toISOString().slice(0,10);
+var url = 'discover/' + (movie ? 'movie' : 'tv') +
+'?with_origin_country=RU&sort_by=' + field + '.desc&' +
+field + '.gte=' + start + '&' + field + '.lte=' + end +
+'&vote_count.gte=' + (movie ? 1 : 0);
+var pages = {}, waiting = 0, finished = false, expanded = false;
+var deadline = setTimeout(finish, 4500);
+
+function collect() {
+var items = [], seen = {};
+[1,2,3].forEach(function(page) {
+if (!pages[page]) return;
+pages[page].results.forEach(function(item) {
+if (!item || item.id == null || seen[item.id]) return;
+var date = movie ? item.release_date : item.first_air_date;
+if (date && (date < start || date > end)) return;
+seen[item.id] = true;
+items.push(item);
+});
+});
+return filterCyrillic(items).sort(function(a,b) {
+var dateA = (movie ? a.release_date : a.first_air_date) || '';
+var dateB = (movie ? b.release_date : b.first_air_date) || '';
+return dateB.localeCompare(dateA);
+});
 }
 
+function finish() {
+if (finished) return;
+finished = true;
+clearTimeout(deadline);
+var base = pages[1] || pages[2] || pages[3];
+if (!base) return callback({results:[]});
+var data = Object.assign({}, base, {page:1, results:collect().slice(0,40)});
+if (Lampa.Utils && Lampa.Utils.addSource) data = Lampa.Utils.addSource(data,'tmdb');
+data.title = title;
+callback(data);
+}
 
-if (shelfId === 'rus_tv') {
-return function(callback) {
-var d = new Date();
-d.setUTCDate(d.getUTCDate() - 120);
-var start = d.toISOString().split('T')[0];
-var url = 'discover/tv?with_origin_country=RU&sort_by=first_air_date.desc&first_air_date.gte=' + start + '&first_air_date.lte=' + new Date().toISOString().slice(0,10) + '&vote_count.gte=3';
-owner.get(url, params, function(json) {
-callback(prepareResults(json, 'Российские сериалы (Новинки)'));
-}, function() { callback({ results: [] }); });
+function request(page) {
+var answered = false;
+function received(json) {
+if (answered || finished) return;
+answered = true;
+if (json && Array.isArray(json.results)) pages[page] = json;
+waiting--;
+if (page === 1 && !expanded) {
+expanded = true;
+
+
+
+var max = pages[1] ? Math.min(3, Math.max(1, Number(pages[1].total_pages) || 1)) : 3;
+if (max > 1) {
+waiting += max - 1;
+for (var p=2;p<=max;p++) request(p);
+}
+}
+if (!waiting) finish();
+}
+try {
+owner.get(url,Object.assign({},params,{page:page}),received,function(){received(null);});
+} catch(err) { received(null); }
+}
+waiting = 1;
+request(1);
 };
 }
 
@@ -4141,7 +4192,7 @@ var baseUrl = window.__SURS_MAIN_SCRIPT_URL || '';
 var resolved = /\/surs\.js(?:[?#]|$)/.test(baseUrl);
 script.src = resolved ?
 baseUrl.replace(/\/surs\.js(?=[?#]|$)/, '/surs-editor.js') :
-'https://cdn.jsdelivr.net/gh/Alexgood321/lampa-plugins@main/surs-editor.js?v=4.0.30';
+'https://cdn.jsdelivr.net/gh/Alexgood321/lampa-plugins@main/surs-editor.js?v=4.0.31';
 script.async = true;
 var completed = false, timer;
 function done(error) {
@@ -4808,7 +4859,7 @@ window.SURS_PERFORMANCE.ready_at = Date.now();
 window.SURS_PERFORMANCE.init_ms = Date.now() - initStartedAt;
 scheduleSursBootRecovery();
 kp8PreloadEnabledSource();
-console.log('SURS Pro v4.0.30 (Hot Discovery 6.0) успешно инициализирован.');
+console.log('SURS Pro v4.0.31 (Hot Discovery 6.0) успешно инициализирован.');
 } catch(err) {
 console.error('[SURS] Ошибка запуска, повторная попытка:', err);
 if (window.surs_retry_count++ < 10) {
@@ -4839,7 +4890,7 @@ return defaults;
 getDefaultSectionShelves: getDefaultSectionShelves,
 hotDiagnostics: function(){return window.SURS_PERFORMANCE.hot_us||{};},
 openHotDiagnostics: openHotDiagnostics,
-version: '4.0.30'
+version: '4.0.31'
 };
 
 
