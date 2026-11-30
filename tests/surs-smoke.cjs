@@ -1339,6 +1339,8 @@ test('new Russian film and TV shelves use 120-day bounds and exclude future date
         assert.match(url,/\.lte=\d{4}-\d{2}-\d{2}/);
         assert.doesNotMatch(url,/sort_by=popularity.desc/);
     }
+    assert.match(queries[0],/vote_count.gte=1$/);
+    assert.match(queries[1],/vote_count.gte=0$/);
 });
 test('streaming network preview explicitly shows only recently premiered originals',()=>{
     const app=boot({saved:[{id:'stream_kinopoisk',enabled:true}]});
@@ -2766,6 +2768,64 @@ test('all three decades rotate independently across a day without full-order rep
         });
         assert.equal(new Set(orders).size,3);
     }
+});
+
+
+test('Russian premieres combine three pages, deduplicate, keep date order, cap and reuse cache',()=>{
+    const app=boot({saved:[{id:'rus_movies',enabled:true},{id:'rus_tv',enabled:true}]});
+    const requests=[];
+    const day=i=>new Date(Date.now()-i*86400000).toISOString().slice(0,10);
+    app.Lampa.Api.sources.SURS.get=(url,params,ok)=>{
+        const movie=url.includes('discover/movie?'),page=params.page;
+        requests.push({movie,page,url});
+        const list=Array.from({length:20},(_,i)=>{
+            const n=(page-1)*19+i;
+            return {id:n+1,title:'Премьера '+n,[movie?'release_date':'first_air_date']:day(n)};
+        });
+        if(page===2)list.push({id:900,title:'Будущая премьера',[movie?'release_date':'first_air_date']:day(-1)});
+        ok({page,total_pages:4,total_results:80,source:'tmdb',url,results:list});
+    };
+    const first=app.getMain();
+    assert.equal(first.length,2);
+    for(const row of first){
+        assert.equal(row.results.length,40);
+        assert.equal(new Set(row.results.map(x=>x.id)).size,40);
+        assert.deepEqual(Array.from(row.results,x=>x.id),Array.from({length:40},(_,i)=>i+1));
+        assert.equal(row.source,'tmdb');
+    }
+    assert.deepEqual(requests.map(x=>x.page),[1,2,3,1,2,3]);
+    const second=app.getMain();
+    assert.equal(requests.length,6);
+    assert.deepEqual(second,first);
+});
+test('Russian premieres preserve partial results and continue after an empty filtered first page',()=>{
+    const app=boot({saved:[{id:'rus_movies',enabled:true}]});
+    const requests=[];
+    app.Lampa.Api.sources.SURS.get=(url,params,ok,fail)=>{
+        requests.push(params.page);
+        if(params.page===2)return fail();
+        ok({page:params.page,total_pages:3,source:'tmdb',results:params.page===1?[]:[{id:7,title:'Фильм'}]});
+    };
+    const result=app.getMain();
+    assert.deepEqual(requests,[1,2,3]);
+    assert.deepEqual(Array.from(result[0].results,x=>x.id),[7]);
+});
+test('Russian premiere timeout preserves loaded page and ignores late completion',()=>{
+    const app=boot({saved:[{id:'rus_movies',enabled:true}]});
+    let late,delivered=[];
+    app.Lampa.Api.sources.SURS.get=(url,params,ok)=>{
+        if(params.page===1)ok({page:1,total_pages:3,source:'tmdb',results:[{id:1,title:'Фильм'}]});
+        else late=ok;
+    };
+    app.Lampa.Api.sources.SURS.main({source:'SURS'},x=>delivered.push(x),()=>{});
+    const deadline=app.timers.find(x=>x.ms===4500);
+    assert.ok(deadline);
+    deadline.fn();
+    // Native partNext test stub is synchronous, so use the captured shelf status
+    // to confirm the loader settled before the outer 5s watchdog.
+    assert.equal(app.window.SURS_SHELF_STATUS.rus_movies.state,'ready');
+    late({results:[{id:2,title:'Другой фильм'}]});
+    assert.equal(app.window.SURS_SHELF_STATUS.rus_movies.state,'ready');
 });
 
 console.log('\nSURS smoke tests: ' + passed + ' passed.');
