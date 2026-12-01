@@ -1117,43 +1117,72 @@ test('compact source builds with preserved UI and smaller initial script', () =>
     assert.match(mainSource, /surs-fixed-styles/);
     assert.doesNotMatch(mainSource, /function addEditorStyles\(/);
 });
-test('international streaming menu retains the original four options',()=>{
-    for(const id of ['streaming_global']){
+test('all twenty streaming icons directly open native showcase screens without menus',()=>{
+    for(const id of ['streaming_global','streaming_russian']){
         const app=boot({saved:[{id,enabled:true}]});
-        let menu;
-        app.Lampa.Select={show:x=>menu=x};
+        app.Lampa.Select={show:()=>{throw Error('obsolete popup');}};
         const row=app.getMain()[0];
-        const target=row.results.find(x=>x.title==='Netflix'||x.title==='Wink');
-        assert.ok(target);
-        target.params.emit.onlyEnter();
-        assert.equal(menu.title,target.title);
-        assert.deepEqual(Array.from(menu.items,x=>x.title),
-            ['Новинки','Популярное','По рейтингу','Самые оцениваемые']);
+        assert.equal(row.results.length,10);
+        row.results.forEach(target=>{
+            target.params.emit.onlyEnter();
+            const p=app.navigations.at(-1);
+            assert.equal(p.component,'main');assert.equal(p.source,'SURS');assert.equal(p.page,1);
+            assert.ok(/^surs_stream_home\/\d+$/.test(p.url));
+        });
+        assert.equal(app.navigations.length,10);
     }
 });
-test('all ten Russian platforms open native Streaming Discovery catalogs',()=>{
+test('Russian showcase uses one feed and ordered native shelves, independent of home settings',()=>{
     const app=boot({saved:[{id:'streaming_russian',enabled:true}]});
-    let menu;
-    app.Lampa.Select={show:x=>menu=x};
-    const row=app.getMain()[0];
-    assert.equal(row.results.length,10);
-    for(const target of row.results){
-        target.params.emit.onlyEnter();
-        const isArchive=target.title==='More.TV';
-        const networkOnly=isArchive||target.title==='ТНТ';
-        assert.deepEqual(Array.from(menu.items,x=>x.title),networkOnly?['Сериалы']:['Всё','Фильмы','Сериалы']);
-        menu.items[0].action();
-        const sections=Array.from(menu.items,x=>x.title);
-        assert.deepEqual(sections,isArchive?['Популярное','По рейтингу','Самые оцениваемые']:['Новинки','Популярное','По рейтингу','Самые оцениваемые','Новые сезоны']);
-        for(const entry of menu.items){
-            entry.action();
-            const page=app.navigations.at(-1);
-            assert.equal(page.component,'category_full');
-            assert.equal(page.source,'SURS');
-            assert.equal(page.page,1);
-            assert.ok(page.url.startsWith('surs_stream_feed/'));
-        }
-    }
+    app.getMain()[0].results.find(x=>x.title==='Wink').params.emit.onlyEnter();
+    let calls=0;
+    app.Lampa.Reguest=function(){this.silent=(url,ok)=>{calls++;ok(streamFixture());};};
+    let rows,next;
+    next=app.Lampa.Api.sources.SURS.main(app.navigations.at(-1),x=>rows=x,()=>{throw Error('empty showcase');});
+    assert.deepEqual(Array.from(rows,x=>x.title),['Новинки','Популярное','По рейтингу','Самые оцениваемые','Новые сезоны','Фильмы']);
+    let later;next(x=>later=x,()=>{throw Error('empty second batch');});
+    assert.equal(later[0].title,'Сериалы');assert.equal(calls,1);
+    assert.ok(rows.every(x=>x.results.length<=20&&x.url.startsWith('surs_stream_feed/wink/')));
+    let full;app.Lampa.Api.sources.SURS.list({url:rows[0].url,page:2},x=>full=x,()=>{throw Error('more failed');});
+    assert.equal(full.results[0].id,21);
+});
+test('international showcase combines real movie and TV provider cards in native sections',()=>{
+    const app=boot({saved:[{id:'streaming_global',enabled:true}]});
+    app.getMain()[0].results.find(x=>x.title==='Netflix').params.emit.onlyEnter();
+    app.Lampa.TMDB={api:s=>s,key:()=> 'key'};
+    app.Lampa.Network={silent:(url,ok)=>ok({results:[{provider_id:8,provider_name:'Netflix'}]})};
+    let calls=[];
+    app.Lampa.Api.sources.SURS.get=(url,p,ok)=>{
+        calls.push(url);
+        if(url.startsWith('tv/'))return ok({id:82,seasons:[{season_number:2,air_date:new Date().toISOString().slice(0,10)}]});
+        let movie=url.includes('discover/movie');
+        ok({page:p.page,total_pages:3,results:[movie?{id:81,title:'Фильм',poster_path:'/p.jpg'}:{id:82,name:'Сериал',poster_path:'/p.jpg'}]});
+    };
+    let rows;const next=app.Lampa.Api.sources.SURS.main(app.navigations.at(-1),x=>rows=x,()=>{throw Error('empty');});
+    assert.deepEqual(Array.from(rows,x=>x.title),['Новинки','Популярное','По рейтингу','Самые оцениваемые','Новые сезоны','Фильмы']);
+    assert.ok(rows[0].results.some(x=>x.media_type==='movie'));
+    assert.ok(rows[0].results.some(x=>x.media_type==='tv'&&x.original_name));
+    assert.ok(calls.some(x=>x.includes('discover/movie?with_watch_providers=8')));
+    assert.ok(calls.some(x=>x.includes('discover/tv?with_watch_providers=8')));
+    assert.equal(rows[4].results[0].stream_season,2);
+    let more;app.Lampa.Api.sources.SURS.list({url:rows[0].url,page:2},x=>more=x,()=>{throw Error('more failed');});
+    assert.equal(more.page,2);assert.equal(more.total_pages,3);
+    let later;next(x=>later=x,()=>{});assert.equal(later[0].title,'Сериалы');
+});
+test('modern showcase ignores late results after navigation back to main',()=>{
+    const app=boot({saved:[{id:'streaming_russian',enabled:true}]});
+    app.getMain()[0].results.find(x=>x.title==='Wink').params.emit.onlyEnter();
+    const page=app.navigations.at(-1);
+    let active=page,respond,builds=0;
+    app.Lampa.Manifest={app_digital:300};app.Lampa.Activity.active=()=>active;
+    app.Lampa.Reguest=function(){this.silent=(url,ok)=>{respond=ok;};};
+    app.Lampa.Api.sources.SURS.main(page,()=>builds++,()=>{});
+    app.timers.at(-1).fn();
+    assert.equal(typeof respond,'function');
+    active={component:'main',source:'SURS',url:''};
+    respond(streamFixture());
+    app.timers.filter(x=>x.ms===0).slice(-3).forEach(x=>x.fn());
+    assert.equal(builds,0);
 });
 test('Wink no provider fallback fetches fresh network TV without preventing navigation',()=>{
     const app=boot({saved:[{id:'streaming_russian',enabled:true}]});
@@ -1186,11 +1215,7 @@ test('Netflix 4-tab menu uses verified watch provider for available US catalog',
         lookup={url,options};
         ok({results:[{provider_id:8,provider_name:'Netflix'}]});
     }};
-    const netflix=app.getMain()[0].results.find(x=>x.title==='Netflix');
-    netflix.params.emit.onlyEnter();
-    menu.items[1].action();
-    const page=app.navigations.at(-1);
-    assert.ok(page,'category must be opened immediately, before provider lookup');
+    const page={url:'surs_stream_discover/tv?network=213&sort=popularity.desc',page:1};
     const requests=[];
     app.Lampa.Api.sources.SURS.get=(url,params,done,err,cache)=>{
         requests.push({url,params,cache});
@@ -1217,15 +1242,13 @@ test('Apple TV Store is not Apple TV+; absent provider triggers working network 
         {provider_id:2,provider_name:'Apple TV Store'},
         {provider_id:9,provider_name:'Prime Video'}
     ]})};
-    app.getMain()[0].results.find(x=>x.title==='Apple TV+').params.emit.onlyEnter();
-    menu.items[1].action();
-    assert.equal(app.navigations.length,1);
+    const page={url:'surs_stream_discover/tv?network=2552&sort=popularity.desc',page:1};
     const fetched=[];
     app.Lampa.Api.sources.SURS.get=(url,params,done,fail,cache)=>{
         fetched.push({url,cache});done({results:[{id:7,name:'Сериал'}]});
     };
     let result;
-    app.Lampa.Api.sources.SURS.list(app.navigations[0],x=>result=x,()=>{throw Error('fallback failed')});
+    app.Lampa.Api.sources.SURS.list(page,x=>result=x,()=>{throw Error('fallback failed')});
     assert.equal(result.results[0].id,7);
     assert.equal(fetched.length,1);
     assert.ok(fetched[0].url.includes('with_networks=2552'));
@@ -1239,8 +1262,7 @@ test('failed or empty provider catalog transparently falls back to original netw
         app.Lampa.Select={show:x=>menu=x};
         app.Lampa.TMDB={api:s=>s,key:()=> 'key'};
         app.Lampa.Network={silent:(url,ok)=>ok({results:[{provider_id:8,provider_name:'Netflix'}]})};
-        app.getMain()[0].results.find(x=>x.title==='Netflix').params.emit.onlyEnter();
-        menu.items[2].action();
+        const page={url:'surs_stream_discover/tv?network=213&sort=vote_average.desc',page:1};
         const calls=[];
         app.Lampa.Api.sources.SURS.get=(url,params,done,fail)=>{
             calls.push(url);
@@ -1251,7 +1273,7 @@ test('failed or empty provider catalog transparently falls back to original netw
             done({results:[{id:123,name:'Новая серия'}],page:1});
         };
         let success=0;
-        app.Lampa.Api.sources.SURS.list(app.navigations.at(-1),
+        app.Lampa.Api.sources.SURS.list(page,
             x=>{success++;assert.equal(x.results[0].id,123);},
             ()=>{throw Error('should fallback instead of reporting failure')});
         assert.equal(calls.length,2);
@@ -1293,15 +1315,11 @@ test('legacy streaming routes remain backward compatible',()=>{
         }
     }
 });
-test('international streaming Novinki also uses 365 days and still preserves four original tabs',()=>{
+test('legacy international streaming Novinki retains 365 days',()=>{
     const app=boot({saved:[{id:'streaming_global',enabled:true}]});
     let menu;
     app.Lampa.Select={show:x=>menu=x};
-    app.getMain()[0].results.find(x=>x.title==='Netflix').params.emit.onlyEnter();
-    assert.deepEqual(Array.from(menu.items,x=>x.title),
-        ['Новинки','Популярное','По рейтингу','Самые оцениваемые']);
-    menu.items[0].action();
-    const page=app.navigations.at(-1),calls=[];
+    const page={url:'surs_stream_discover/tv?network=213&sort=first_air_date.desc',page:1},calls=[];
     app.Lampa.Api.sources.SURS.get=(url,params,done,fail,cache)=>{
         calls.push({url,cache});
         done({results:[{id:300,name:'Сериал без оценок',vote_count:0}],page:1,total_pages:1});
