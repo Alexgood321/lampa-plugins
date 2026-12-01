@@ -38,7 +38,7 @@ FIELDS = ("id","name","alternativeName","enName","year","type","isSeries",
 CAP = 60
 KP_RESERVE_PERCENT = 5
 KP_PROBE_CAP = 60
-QUALITY_VERSION = 4
+QUALITY_VERSION = 5
 TM_RUN = 1600
 UTC = dt.timezone.utc
 
@@ -82,6 +82,13 @@ def names(row):
 def is_animation(row):
     """Recognize TMDB Animation and PoiskKino cartoon/anime types and genres."""
     if row.get("stream_is_animation") is True:
+        return True
+    # Explicit, narrowly scoped corrections for verified hybrid films whose
+    # TMDB genre list omits Animation. Never reject the Family genre itself.
+    titles={norm(row.get(k)) for k in ("title","name","original_title","original_name","alternativeName","enName")}
+    if titles & {"смешарикисквозьвселенные","smesharikiskvozvselennye","kikorikithroughuniverses"}:
+        return True
+    if row.get("source")=="tmdb" and row.get("media_type",row.get("type"))=="movie" and str(row.get("id"))=="1427128":
         return True
     if norm(row.get("type")) in {"cartoon","animatedseries","anime","animation","мультфильм","мультсериал","аниме"}:
         return True
@@ -538,11 +545,11 @@ def validate_payload(payload):
             raise ValueError("Invalid or duplicate card")
         if payload["kind"]=="vod" and not set(c["stream_sources"]) & {"poiskkino","tmdb_provider"}:
             raise ValueError("Network-only content in VOD catalog")
-        if payload.get("quality_version")==QUALITY_VERSION and slug in SERVICES:
-            if not origin_verified(c):
+        if payload.get("quality_version")==QUALITY_VERSION:
+            if slug in SERVICES and not origin_verified(c):
                 raise ValueError("Unverified Russian production country")
             if not streaming_live_action(c):
-                raise ValueError("Animation or unverified animation metadata in Russian streaming catalog")
+                raise ValueError("Animation or unverified animation metadata in Russian catalog")
         if payload.get("quality_version")==QUALITY_VERSION and payload["kind"]=="vod":
             if c.get("stream_platform")!=slug or not c.get("stream_platform_evidence"):
                 raise ValueError("Missing platform provenance")
@@ -576,13 +583,13 @@ def recent_premiere(row,today):
     return None,None
 
 def national_kp_card(api,row,cache):
-    if not russian_country(row) or short(row):
+    if not russian_country(row) or short(row) or is_animation(row):
         return None
     date,field=recent_premiere(row,api.now.date())
     if not date:
         return None
     card=resolve(api,row,cache)
-    if not card or (card["media_type"]=="movie" and number(card.get("stream_runtime"))<40):
+    if not card or not streaming_live_action(card) or (card["media_type"]=="movie" and number(card.get("stream_runtime"))<40):
         return None
     if card["media_type"]=="tv" and day(card.get("first_air_date")) and day(card["first_air_date"])>api.now.date():
         return None
@@ -593,6 +600,8 @@ def national_kp_card(api,row,cache):
 
 def national_tm_card(row,media,today,details=None):
     details=details or {}
+    if is_animation(row) or is_animation(details):
+        return None
     countries=[x.get("iso_3166_1") for x in (details.get("production_countries") or row.get("production_countries") or []) if isinstance(x,dict)]
     countries+=details.get("origin_country") or row.get("origin_country") or []
     if countries and "RU" not in countries:
@@ -627,7 +636,7 @@ def national_merge(rows,today):
     groups={}
     for card in rows:
         date=day(card.get("stream_date"))
-        if not card.get("stream_country_ru") or not date or not today-dt.timedelta(days=120)<=date<=today:
+        if not streaming_live_action(card) or not card.get("stream_country_ru") or not date or not today-dt.timedelta(days=120)<=date<=today:
             continue
         if card.get("stream_new_evidence") not in ("poiskkino_digital","tmdb_ru_digital","verified_tv_first_air"):
             continue
@@ -671,7 +680,7 @@ def build_russian_premieres(api,state,slot,audit=False):
         if not raw or not isinstance(raw.get("docs"),list):
             diagnostics[lane]={"status":"unavailable"}
             continue
-        rows=[r for r in raw["docs"] if r.get("id") and russian_country(r) and kind(r)==media and not short(r)
+        rows=[r for r in raw["docs"] if r.get("id") and russian_country(r) and kind(r)==media and not short(r) and not is_animation(r)
               and recent_premiere(r,today)[0]]
         candidates[lane]=rows
         diagnostics[lane]={"status":"ok","returned":len(raw["docs"]),"eligible":len(rows),"has_next":bool(raw.get("hasNext"))}
@@ -708,7 +717,7 @@ def build_russian_premieres(api,state,slot,audit=False):
         cards=[]
         complete=True
         for page in (1,2,3):
-            params=[("with_origin_country","RU"),(field+".gte",str(start)),(field+".lte",str(today)),
+            params=[("with_origin_country","RU"),("without_genres","16"),(field+".gte",str(start)),(field+".lte",str(today)),
                     ("sort_by",field+".desc"),("include_adult","false"),("page",str(page))]
             if media=="movie":
                 params += [("with_runtime.gte","40"),("region","RU"),("with_release_type","4")]
@@ -717,6 +726,7 @@ def build_russian_premieres(api,state,slot,audit=False):
                 complete=False
                 break
             def check(r):
+                if is_animation(r):return None
                 details=api.tm("/"+media+"/"+str(r.get("id")),[("append_to_response","release_dates,watch/providers" if media=="movie" else "watch/providers")])
                 if not details and media=="tv":return None
                 return national_tm_card(r,media,today,details)
@@ -744,7 +754,7 @@ def build_russian_premieres(api,state,slot,audit=False):
                 continue
             for raw in lane.get("cards",[]):
                 c=verify_vod(raw,service,today)
-                if not c or not evidence_for_new(c,"vod",today):
+                if not c or not streaming_live_action(c) or not evidence_for_new(c,"vod",today):
                     continue
                 key=c["media_type"]+":"+str(c["id"])
                 c["stream_observed_at"]=lane["at"]
@@ -755,7 +765,7 @@ def build_russian_premieres(api,state,slot,audit=False):
     selected_platform=[c for media in ("movie","tv") for c in [x for x in ordered if x["media_type"]==media][:60]]
     def verify_origin(c):
         details=api.tm("/"+c["media_type"]+"/"+str(c["id"]))
-        if not details:return None
+        if not details or is_animation(details):return None
         countries={x.get("iso_3166_1") for x in (details.get("production_countries") or []) if isinstance(x,dict)}
         countries.update(details.get("origin_country") or [])
         if "RU" not in countries:return None
