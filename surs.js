@@ -1,6 +1,6 @@
 /**
 * SURS Pro / Fixed & Configurable (Полный контроль над Главным экраном)
-* Версия: 4.0.37 (Hot Discovery 6.0 fresh data on upgrade)
+* Версия: 4.0.38 (Hot Discovery 6.0 fresh data on upgrade)
 * Релиз: сбалансированный рейтинг 8+ с порогами 300/150 голосов; диагностика глубины и отбора.
 *   - Нормализация карточек Trakt (извлечение show/movie/episode, замена {release_year} реальным годом, TMDB-постеры).
 *   - Прямые кнопки на строке: [ ▲ ] на 1 шаг выше, [ ▼ ] на 1 шаг ниже, [ ⤒ В топ ], [ ✓ Вкл ], [ ··· ].
@@ -4722,7 +4722,7 @@ var baseUrl = window.__SURS_MAIN_SCRIPT_URL || '';
 var resolved = /\/surs\.js(?:[?#]|$)/.test(baseUrl);
 script.src = resolved ?
 baseUrl.replace(/\/surs\.js(?=[?#]|$)/, '/surs-editor.js') :
-'https://cdn.jsdelivr.net/gh/Alexgood321/lampa-plugins@main/surs-editor.js?v=4.0.37';
+'https://cdn.jsdelivr.net/gh/Alexgood321/lampa-plugins@main/surs-editor.js?v=4.0.38';
 script.async = true;
 var completed = false, timer;
 function done(error) {
@@ -4925,18 +4925,34 @@ window.SURS_PERFORMANCE.screens[generationKey] = metrics;
 var rows = protectedData.map(function() { return { done: false, data: null }; });
 var queued = 0, emitted = 0, running = 0;
 var pumping = false, flushPending = false, initialBuilt = false;
-var deferred = [];
-
-function currentScreen() {
-if (window.SURS_LOAD_GENERATION[generationKey] !== generation) return false;
-var active = Lampa.Activity && Lampa.Activity.active && Lampa.Activity.active();
-if(!active||typeof active!=='object'||!active.component)return true;
-if(active.component!=='main'||active.source!==targetSource)return false;
+var deferred = [], terminal = false;
 
 
-if(showcase)return active===params;
-return !streamHomeService(active.url);
+
+var slide = params.activity;
+function ownsLoad() {
+return sursReadLoad(params) === lifecycle &&
+!lifecycle.destroyed &&
+(!slide || (params.activity === slide &&
+!(slide.component && slide.component.destroyed)));
 }
+function currentScreen() {
+if (!ownsLoad()) return false;
+var active = sursActive();
+
+if(!active||typeof active!=='object'||!active.component)return true;
+return active===params &&
+active.component==='main' && active.source===targetSource;
+}
+function resume() {
+if(terminal||!currentScreen())return;
+
+
+scheduleFlush();
+pump();
+}
+lifecycle.resume=resume;
+lifecycle.slide=slide;
 function publish(batch) {
 if (!batch.length || !currentScreen()) return;
 metrics.render_batches++;
@@ -4948,9 +4964,8 @@ initialBuilt = true;
 onComplete(batch);
 return;
 }
-var active = Lampa.Activity && Lampa.Activity.active && Lampa.Activity.active();
-var component = active && active.activity && active.activity.component;
-if (component && typeof component.emit === 'function') {
+var component = slide && slide.component;
+if (component && !component.destroyed && typeof component.emit === 'function') {
 component.emit('build', batch);
 } else {
 deferred = deferred.concat(batch);
@@ -4958,7 +4973,7 @@ deferred = deferred.concat(batch);
 }
 function flushReady() {
 flushPending = false;
-if (!currentScreen()) return;
+if (terminal || !currentScreen()) return;
 var batch = [];
 while (emitted < rows.length && rows[emitted].done) {
 var data = rows[emitted].data;
@@ -4966,7 +4981,9 @@ if (data && Array.isArray(data.results) && data.results.length) batch.push(data)
 emitted++;
 }
 if (batch.length) publish(batch);
-if (emitted === rows.length) {
+if (emitted === rows.length && !terminal) {
+terminal = true;
+lifecycle.resume = null;
 metrics.completed_ms = Date.now() - metrics.started_at;
 if (!initialBuilt) onError();
 }
@@ -4977,7 +4994,7 @@ flushPending = true;
 setTimeout(flushReady, 0);
 }
 function pump() {
-if (pumping || !currentScreen()) return;
+if (terminal || pumping || !currentScreen()) return;
 pumping = true;
 while (running < 4 && queued < protectedData.length) {
 (function(index) {
@@ -4988,6 +5005,7 @@ function finish(data) {
 if (done) return;
 done = true;
 running--;
+if(!ownsLoad())return;
 rows[index].done = true;
 rows[index].data = data;
 metrics.completed++;
@@ -5003,6 +5021,7 @@ pumping = false;
 
 setTimeout(pump, 0);
 return function(resolve, reject) {
+if (!ownsLoad()) { if(typeof reject==='function')reject();return; }
 if (deferred.length) resolve(deferred.splice(0, deferred.length));
 else if (typeof reject === 'function') reject();
 };
@@ -5210,9 +5229,25 @@ function scheduleSursBootRecovery() {
 if (!sursBootRecoveryBound && Lampa.Listener && Lampa.Listener.follow) {
 sursBootRecoveryBound = true;
 Lampa.Listener.follow('activity', function(e) {
-if (!e || e.type !== 'start') return;
+if (!e) return;
+var record=sursReadLoad(e.object);
+if(e.type==='destroy'){
+
+
+if(record&&(!record.slide||record.slide===e.object.activity)){
+record.destroyed=true;
+record.resume=null;
+}
+return;
+}
+if(e.type!=='start'&&e.type!=='archive')return;
 if (e.component !== 'main') { sursRecoveryAttempts = 0; return; }
-setTimeout(function() { sursLifecycleCheck('activity_start'); },0);
+if(record&&typeof record.resume==='function'){
+setTimeout(function(){
+if(sursActive()===e.object&&sursReadLoad(e.object)===record&&typeof record.resume==='function')record.resume();
+},0);
+}
+if(e.type==='start')setTimeout(function() { sursLifecycleCheck('activity_start'); },0);
 });
 Lampa.Listener.follow('menu',handleSursHomeMenuAction);
 Lampa.Listener.follow('profile',function(e) {
@@ -5230,7 +5265,7 @@ var registered = {};
 ['SURS','SURS NEW','SURS RUS'].forEach(function(key) {
 registered[key] = !!sursOwnedSources && api[key] === sursOwnedSources[key];
 });
-return {version:'4.0.37', ready:!!window.plugin_surs_fixed_ready,
+return {version:'4.0.38', ready:!!window.plugin_surs_fixed_ready,
 registered:registered, selected:Lampa.Storage.get('source'),
 active:active && active.source || '', loader:record && record.source || '',
 state:record && record.state || 'NOT_OBSERVED', delivered_rows:record && record.rows || 0,
@@ -5489,7 +5524,7 @@ window.SURS_PERFORMANCE.ready_at = Date.now();
 window.SURS_PERFORMANCE.init_ms = Date.now() - initStartedAt;
 scheduleSursBootRecovery();
 kp8PreloadEnabledSource();
-console.log('SURS Pro v4.0.37 (Hot Discovery 6.0) успешно инициализирован.');
+console.log('SURS Pro v4.0.38 (Hot Discovery 6.0) успешно инициализирован.');
 } catch(err) {
 console.error('[SURS] Ошибка запуска, повторная попытка:', err);
 if (window.surs_retry_count++ < 10) {
@@ -5521,7 +5556,7 @@ getDefaultSectionShelves: getDefaultSectionShelves,
 hotDiagnostics: function(){return window.SURS_PERFORMANCE.hot_us||{};},
 openHotDiagnostics: openHotDiagnostics,
 lifecycleDiagnostics: sursLifecycleDiagnostics,
-version: '4.0.37'
+version: '4.0.38'
 };
 
 

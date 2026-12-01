@@ -1184,6 +1184,95 @@ test('modern showcase ignores late results after navigation back to main',()=>{
     app.timers.filter(x=>x.ms===0).slice(-3).forEach(x=>x.fn());
     assert.equal(builds,0);
 });
+// Use a real ordered back stack and one-shot timers, rather than a mock
+// active() that always returns true. This exercises the 4.0.36 regression.
+function drainZeroTimers(app,seen){
+    let guard=0;
+    while(true){
+        const timer=app.timers.find(x=>x.ms===0&&!seen.has(x));
+        if(!timer)return;
+        if(++guard>500)throw Error('zero-timer loop');
+        seen.add(timer);timer.fn();
+    }
+}
+test('modern main resumes pending rows on native back from streaming showcase',()=>{
+    const app=boot({saved:[{id:'streaming_russian',enabled:true},{id:'new_movies',enabled:true},{id:'new_tv',enabled:true}]});
+    app.Lampa.Manifest={app_digital:300};
+    const zero=new Set(),pending=[],homeBatches=[],storeBatches=[];
+    const home={component:'main',source:'SURS',url:'',activity:{component:{emit:(name,rows)=>homeBatches.push(rows)}}};
+    const store={component:'main',source:'SURS',url:'surs_stream_home/5806',activity:{component:{emit:(name,rows)=>storeBatches.push(rows)}}};
+    let active=home,homeErrors=0;
+    app.Lampa.Activity.active=()=>active;
+    app.Lampa.Api.sources.SURS.get=(url,p,ok)=>pending.push(()=>ok({results:[{id:123,title:'Фильм',poster_path:'/p.jpg'}],page:1,total_pages:1}));
+    app.Lampa.Reguest=function(){this.silent=(url,ok)=>ok(streamFixture());};
+    app.Lampa.Api.sources.SURS.main(home,x=>homeBatches.push(x),()=>homeErrors++);
+    drainZeroTimers(app,zero);
+    // Initial request may have rendered the streaming icons, but the
+    // remaining rows have not completed when the user enters the store.
+    const before=homeBatches.reduce((n,x)=>n+x.length,0);
+    assert.ok(pending.length>0);
+    active=store;
+    app.Lampa.Api.sources.SURS.main(store,x=>storeBatches.push(x),()=>{throw Error('store empty');});
+    drainZeroTimers(app,zero);
+    assert.ok(storeBatches.length>0);
+    pending.splice(0).forEach(fn=>fn());
+    drainZeroTimers(app,zero);
+    assert.equal(homeBatches.reduce((n,x)=>n+x.length,0),before);
+    active=home;
+    app.emit('activity',{type:'start',component:'main',object:home});
+    app.emit('activity',{type:'archive',component:'main',object:home});
+    drainZeroTimers(app,zero);
+    while(pending.length){pending.splice(0).forEach(fn=>fn());drainZeroTimers(app,zero);}
+    assert.ok(homeBatches.reduce((n,x)=>n+x.length,0)>before);
+    assert.equal(homeErrors,0);
+    assert.equal(app.window.LampaShelfManager.lifecycleDiagnostics().state,'DELIVERED');
+});
+test('modern initial main load that was paused before first callback resumes or settles empty once',()=>{
+    for(const empty of [false,true]){
+        const app=boot({saved:[{id:'new_movies',enabled:true}]});
+        app.Lampa.Manifest={app_digital:300};
+        const zero=new Set(),home={component:'main',source:'SURS',url:'',activity:{component:{emit:()=>{}}}};
+        let active=home,reply,done=0,errors=0;
+        app.Lampa.Activity.active=()=>active;
+        app.Lampa.Api.sources.SURS.get=(url,p,ok)=>{reply=ok;};
+        app.Lampa.Api.sources.SURS.main(home,()=>done++,()=>errors++);
+        drainZeroTimers(app,zero);
+        assert.equal(typeof reply,'function');
+        active={component:'main',source:'SURS',url:'surs_stream_home/5806'};
+        reply({results:empty?[]:[{id:111,title:'Кино',poster_path:'/p.jpg'}],total_pages:1});
+        drainZeroTimers(app,zero);
+        assert.equal(done+errors,0);
+        active=home;
+        app.emit('activity',{type:'start',component:'main',object:home});
+        app.emit('activity',{type:'archive',component:'main',object:home});
+        drainZeroTimers(app,zero);
+        assert.equal(done,empty?0:1);
+        assert.equal(errors,empty?1:0);
+        app.emit('activity',{type:'start',component:'main',object:home});
+        drainZeroTimers(app,zero);
+        assert.equal(done+errors,1);
+    }
+});
+test('same-mode main instances do not cancel each other and destroyed instances never publish',()=>{
+    const app=boot({saved:[{id:'new_movies',enabled:true}]});
+    app.Lampa.Manifest={app_digital:300};
+    const zero=new Set(),first={component:'main',source:'SURS',url:'',activity:{component:{emit:()=>{}}}},
+        second={component:'main',source:'SURS',url:'',activity:{component:{emit:()=>{}}}};
+    let active=first,firstDone=0,secondDone=0,replies=[];
+    app.Lampa.Activity.active=()=>active;
+    app.Lampa.Api.sources.SURS.get=(url,p,ok)=>replies.push(ok);
+    app.Lampa.Api.sources.SURS.main(first,()=>firstDone++,()=>{});
+    drainZeroTimers(app,zero);
+    active=second;
+    app.Lampa.Api.sources.SURS.main(second,()=>secondDone++,()=>{});
+    drainZeroTimers(app,zero);
+    app.emit('activity',{type:'destroy',component:'main',object:second});
+    active=first;
+    replies.forEach(ok=>ok({results:[{id:1,title:'Кино',poster_path:'/p.jpg'}],total_pages:1}));
+    app.emit('activity',{type:'start',component:'main',object:first});
+    drainZeroTimers(app,zero);
+    assert.equal(firstDone,1);assert.equal(secondDone,0);
+});
 test('Wink no provider fallback fetches fresh network TV without preventing navigation',()=>{
     const app=boot({saved:[{id:'streaming_russian',enabled:true}]});
     let menu;
@@ -1482,9 +1571,10 @@ test('performance diagnostics track startup and progressive row rendering', () =
     assert.equal(typeof app.window.SURS_PERFORMANCE.ready_at,'number');
     assert.equal(typeof app.window.SURS_PERFORMANCE.init_ms,'number');
     app.Lampa.Manifest={app_digital:300};
-    app.Lampa.Activity.active=()=>({component:'main',source:'SURS',activity:{component:{emit(){}}}});
+    const activity={component:'main',source:'SURS',activity:{component:{emit(){}}}};
+    app.Lampa.Activity.active=()=>activity;
     let done=0;
-    app.Lampa.Api.sources.SURS.main({source:'SURS'},()=>{done++;},()=>{});
+    app.Lampa.Api.sources.SURS.main(activity,()=>{done++;},()=>{});
     let guard=0;
     while(true){
         const task=app.timers.find(t=>t.ms===0&&!t.executed);
@@ -2163,11 +2253,12 @@ test('progressive Lampa3 displays nav before TMDB and appends rows in order', ()
     app.Lampa.Manifest={app_digital:300};
     app.Lampa.Lang={translate:key=>key};
     const requests={}, late=[];
-    app.Lampa.Activity.active=()=>({component:'main',source:'SURS',
-        activity:{component:{emit:(type,rows)=>{if(type==='build')late.push(...rows);}}}});
+    const activity={component:'main',source:'SURS',
+        activity:{component:{emit:(type,rows)=>{if(type==='build')late.push(...rows);}}}};
+    app.Lampa.Activity.active=()=>activity;
     app.Lampa.Api.sources.SURS.get=(url,p,done)=>{requests[url]=done;};
     const initial=[];
-    app.Lampa.Api.sources.SURS.main({source:'SURS'},rows=>initial.push(...rows),()=>{});
+    app.Lampa.Api.sources.SURS.main(activity,rows=>initial.push(...rows),()=>{});
     let ticks=0;
     function flush() {
         while (true) {
@@ -2208,7 +2299,7 @@ test('progressive loader drops late callbacks when page is no longer current', (
     let deliver;
     app.Lampa.Api.sources.SURS.get=(url,p,cb)=>{deliver=cb;};
     const initial=[];
-    app.Lampa.Api.sources.SURS.main({source:'SURS'},rows=>initial.push(...rows),()=>{});
+    app.Lampa.Api.sources.SURS.main(active,rows=>initial.push(...rows),()=>{});
     const tick=()=>{let limit=0;while(true){const x=app.timers.find(t=>t.ms===0&&!t.done);if(!x)break;x.done=true;x.fn();if(++limit>50)throw Error('too many timers');}};
     tick();
     assert.equal(initial.length,1);
