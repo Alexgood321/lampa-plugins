@@ -1818,6 +1818,7 @@ return russianStreaming.some(function(s){return s.id===service.id;})?'RUS':'NEW'
 function streamSwitcherScope(params){
 var service=streamHomeService(params&&params.url);
 if(service)return streamRegion(service);
+if(params&&params.source==='SURS'&&['RUS','NEW'].indexOf(params.surs_stream_scope)!==-1)return params.surs_stream_scope;
 return params&&params.source==='SURS RUS'?'RUS':params&&params.source==='SURS NEW'?'NEW':'';
 }
 function openStreamSelection(service,scope){
@@ -4989,6 +4990,7 @@ keep.forEach(function(item){component.items.push(item);});
 remove.forEach(function(item){try{item.destroy();}catch(e){console.warn('[SURS] Row cleanup',e);}});
 component.active=component.items.indexOf(header);
 params.url=service?STREAM_HOME_PREFIX+service.id:'';
+params.surs_stream_scope=scope;
 params.title=service?streamServiceName(service):shelfScopeTitle(scope);
 params.page=1;
 Array.prototype.forEach.call(node.querySelectorAll('[data-surs-stream-id]'),function(el){
