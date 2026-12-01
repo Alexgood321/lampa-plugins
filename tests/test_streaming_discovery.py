@@ -2,6 +2,9 @@ import datetime as dt
 import importlib.util
 import pathlib
 import unittest
+import io
+import json
+from unittest.mock import patch
 p=pathlib.Path(__file__).resolve().parents[1]/"scripts"/"streaming-discovery.py"
 spec=importlib.util.spec_from_file_location("sd",p)
 sd=importlib.util.module_from_spec(spec)
@@ -21,13 +24,73 @@ class Streaming(unittest.TestCase):
         with self.assertRaises(ValueError):
             sd.validate_payload(payload)
 
+    def make_api(self, probe=False):
+        api=sd.API({},dt.datetime(2026,12,1,tzinfo=dt.timezone.utc),probe)
+        api.kp_key="test-key"
+        return api
+
+    def quota(self,api,limit,used,remaining):
+        payload={"requestsLimit":limit,"requestsUsed":used,"requestsRemaining":remaining,
+                 "resetAt":"2026-12-02T00:00:00Z","ttl":3600}
+        with patch.object(sd.urllib.request,"urlopen",return_value=io.BytesIO(json.dumps(payload).encode())) as call:
+            ok=api.refresh_quota()
+            self.assertTrue(call.call_args.args[0].full_url.endswith("/v1.5/token"))
+        return ok
+
     def test_daily_budget(self):
-        state={}
-        api=sd.API(state,dt.datetime(2026,12,1,tzinfo=dt.timezone.utc))
-        self.assertEqual(state["budget"]["calls"],128)
-        state["budget"]["calls"]=150
-        self.assertIsNone(api.request("https://example.invalid","/",[],{},"kp"))
+        api=self.make_api()
+        self.assertTrue(self.quota(api,200,189,11))
+        self.assertEqual(api.quota["reserve"],10)
         self.assertEqual(api.kp_calls,0)
+        with patch.object(sd.urllib.request,"urlopen",return_value=io.BytesIO(b'{}')) as call:
+            self.assertEqual(api.kp(None,[]),{})
+            self.assertIsNone(api.kp(None,[]))
+            self.assertEqual(call.call_count,1)
+        self.assertEqual(api.kp_calls,1)
+        self.assertEqual(api.state["budget"]["calls"],190)
+
+    def test_quota_uses_actual_usage_and_tariff(self):
+        api=self.make_api()
+        self.assertTrue(self.quota(api,1000,400,600))
+        self.assertEqual(api.quota["available"],550)
+        self.assertTrue(self.quota(api,200,200,0))
+        self.assertEqual(api.quota["available"],0)
+        self.assertTrue(self.quota(api,200,0,200))
+        self.assertEqual(api.quota["available"],190)
+        self.assertEqual(api.quota_start["limit"],1000)
+
+    def test_quota_failure_closes_only_poiskkino(self):
+        api=self.make_api()
+        self.assertTrue(self.quota(api,200,1,199))
+        self.assertFalse(self.quota(api,200,100,200))
+        self.assertIsNone(api.quota)
+        with patch.object(sd.urllib.request,"urlopen",return_value=io.BytesIO(b'{}')) as call:
+            self.assertIsNone(api.kp(None,[]))
+            self.assertEqual(api.request("https://example.invalid","/",[],{},"tm"),{})
+            self.assertEqual(call.call_count,1)
+        self.assertEqual(api.kp_calls,0)
+
+    def test_quota_error_preserves_reserve_and_blocks_on_403(self):
+        api=self.make_api()
+        self.assertTrue(self.quota(api,200,150,50))
+        error=sd.urllib.error.HTTPError("https://example.invalid",403,"Forbidden",{},io.BytesIO(b"quota"))
+        with patch.object(sd.urllib.request,"urlopen",side_effect=error) as call:
+            self.assertIsNone(api.kp(None,[]))
+            self.assertIsNone(api.kp(None,[]))
+            self.assertEqual(call.call_count,1)
+        self.assertTrue(api.kp_blocked)
+        self.assertEqual(api.errors["kp_reason:quota_or_pagination"],1)
+        self.assertTrue(self.quota(api,200,200,0))
+        self.assertEqual(api.quota_diagnostics()["current"]["remaining"],0)
+
+    def test_probe_cap_and_rounding(self):
+        api=self.make_api(True)
+        self.assertTrue(self.quota(api,201,0,201))
+        self.assertEqual(api.quota["reserve"],11)
+        api.kp_calls=sd.KP_PROBE_CAP
+        with patch.object(sd.urllib.request,"urlopen") as call:
+            self.assertIsNone(api.kp(None,[]))
+            call.assert_not_called()
 
     def test_national_country_dates_runtime_and_dedupe(self):
         today=dt.date(2026,12,1)
