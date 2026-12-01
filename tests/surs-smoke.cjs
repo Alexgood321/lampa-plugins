@@ -1571,9 +1571,10 @@ test('performance diagnostics track startup and progressive row rendering', () =
     assert.equal(typeof app.window.SURS_PERFORMANCE.ready_at,'number');
     assert.equal(typeof app.window.SURS_PERFORMANCE.init_ms,'number');
     app.Lampa.Manifest={app_digital:300};
-    app.Lampa.Activity.active=()=>({component:'main',source:'SURS',activity:{component:{emit(){}}}});
+    const activity={component:'main',source:'SURS',activity:{component:{emit(){}}}};
+    app.Lampa.Activity.active=()=>activity;
     let done=0;
-    app.Lampa.Api.sources.SURS.main({source:'SURS'},()=>{done++;},()=>{});
+    app.Lampa.Api.sources.SURS.main(activity,()=>{done++;},()=>{});
     let guard=0;
     while(true){
         const task=app.timers.find(t=>t.ms===0&&!t.executed);
@@ -2252,11 +2253,12 @@ test('progressive Lampa3 displays nav before TMDB and appends rows in order', ()
     app.Lampa.Manifest={app_digital:300};
     app.Lampa.Lang={translate:key=>key};
     const requests={}, late=[];
-    app.Lampa.Activity.active=()=>({component:'main',source:'SURS',
-        activity:{component:{emit:(type,rows)=>{if(type==='build')late.push(...rows);}}}});
+    const activity={component:'main',source:'SURS',
+        activity:{component:{emit:(type,rows)=>{if(type==='build')late.push(...rows);}}}};
+    app.Lampa.Activity.active=()=>activity;
     app.Lampa.Api.sources.SURS.get=(url,p,done)=>{requests[url]=done;};
     const initial=[];
-    app.Lampa.Api.sources.SURS.main({source:'SURS'},rows=>initial.push(...rows),()=>{});
+    app.Lampa.Api.sources.SURS.main(activity,rows=>initial.push(...rows),()=>{});
     let ticks=0;
     function flush() {
         while (true) {
@@ -2297,7 +2299,7 @@ test('progressive loader drops late callbacks when page is no longer current', (
     let deliver;
     app.Lampa.Api.sources.SURS.get=(url,p,cb)=>{deliver=cb;};
     const initial=[];
-    app.Lampa.Api.sources.SURS.main({source:'SURS'},rows=>initial.push(...rows),()=>{});
+    app.Lampa.Api.sources.SURS.main(active,rows=>initial.push(...rows),()=>{});
     const tick=()=>{let limit=0;while(true){const x=app.timers.find(t=>t.ms===0&&!t.done);if(!x)break;x.done=true;x.fn();if(++limit>50)throw Error('too many timers');}};
     tick();
     assert.equal(initial.length,1);
