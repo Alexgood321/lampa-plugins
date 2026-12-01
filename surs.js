@@ -1,6 +1,6 @@
 /**
 * SURS Pro / Fixed & Configurable (Полный контроль над Главным экраном)
-* Версия: 4.0.38 (Hot Discovery 6.0 fresh data on upgrade)
+* Версия: 4.0.39 (Hot Discovery 6.0 fresh data on upgrade)
 * Релиз: сбалансированный рейтинг 8+ с порогами 300/150 голосов; диагностика глубины и отбора.
 *   - Нормализация карточек Trakt (извлечение show/movie/episode, замена {release_year} реальным годом, TMDB-постеры).
 *   - Прямые кнопки на строке: [ ▲ ] на 1 шаг выше, [ ▼ ] на 1 шаг ниже, [ ⤒ В топ ], [ ✓ Вкл ], [ ··· ].
@@ -318,6 +318,10 @@ var style = $(`
                     border-color: #fff !important;
                     transform: scale(1.08) !important;
                     box-shadow: 0 0 15px rgba(255, 255, 255, 0.35) !important;
+                }
+                .streaming-card--button-compact[data-surs-stream-selected="true"] .card__view {
+                    border-color: #45b87a !important;
+                    box-shadow: inset 0 0 0 1px #45b87a !important;
                 }
                 .streaming-card__svg-icon {
                     width: 100%;
@@ -1808,9 +1812,78 @@ loader.__sursTimeout=10000;
 return loader;
 });
 }
+function streamRegion(service){
+return russianStreaming.some(function(s){return s.id===service.id;})?'RUS':'NEW';
+}
+function streamSwitcherScope(params){
+var service=streamHomeService(params&&params.url);
+if(service)return streamRegion(service);
+if(params&&params.source==='SURS'&&['RUS','NEW'].indexOf(params.surs_stream_scope)!==-1)return params.surs_stream_scope;
+return params&&params.source==='SURS RUS'?'RUS':params&&params.source==='SURS NEW'?'NEW':'';
+}
+function openStreamSelection(service,scope){
+var active=sursActive(),record=sursReadLoad(active);
+var url=service?STREAM_HOME_PREFIX+service.id:'';
+var title=service?streamServiceName(service):shelfScopeTitle(scope);
+if(active&&active.component==='main'&&streamSwitcherScope(active)===scope){
+if(String(active.url||'')===url)return;
+if(record&&typeof record.switchView==='function'&&record.switchView(service,scope))return;
+
+
+if(Lampa.Activity.replace){
+Lampa.Activity.replace({url:url,title:title,component:'main',source:service?active.source:sursModeSource(scope),page:1},true);
+return;
+}
+}
+Lampa.Activity.push({url:url,title:title,component:'main',source:service?'SURS':sursModeSource(scope),page:1});
+}
 function openStreamingService(service) {
 if(!service||!streamHomeService(STREAM_HOME_PREFIX+service.id))return;
-Lampa.Activity.push({url:STREAM_HOME_PREFIX+service.id,title:streamServiceName(service),component:'main',source:'SURS',page:1});
+openStreamSelection(service,streamRegion(service));
+}
+function makeStreamingSelector(scope,params,pinned){
+return function(callback){
+var services=scope==='RUS'?russianStreaming:globalStreaming;
+var selected=streamHomeService(params&&params.url);
+var choices=pinned?[{id:0,title:'Все'}].concat(services):services;
+var results=choices.map(function(s){
+function choose(){
+if(s.id===0)openStreamSelection(null,scope);
+else openStreamingService(s);
+}
+return {source:'custom',title:s.title,params:{
+createInstance:function(item_data){return createCardMaker(item_data,'Card');},
+emit:{
+onCreate:function(){
+var $h=$(this.html);
+$h.addClass('streaming-card--button-compact');
+$h.attr('data-streaming-title',s.title);
+$h.attr('data-surs-stream-id',String(s.id));
+if(pinned){
+var isSelected=selected?selected.id===s.id:s.id===0;
+$h.attr('data-surs-stream-selected',String(isSelected));
+$h.attr('aria-pressed',String(isSelected));
+}
+$h.on('click',function(e){
+if(e&&e.stopPropagation)e.stopPropagation();
+choose();
+});
+var imgElement=$h.find('.card__img');
+var container=$('<div class="streaming-card__svg-icon"></div>');
+if(s.id===0)container.html('<div style="color:#fff;font-size:1.1em;font-weight:700;text-align:center;">Все</div>');
+else getLogoUrl(s.id,s.title,function(logo){
+if(logo)container.html('<img src="'+logo+'" style="width:100%;height:100%;object-fit:contain;">');
+else container.html('<div style="color:#fff;font-size:1.1em;font-weight:700;text-align:center;">'+s.title+'</div>');
+});
+imgElement.replaceWith(container);
+},
+onlyEnter:choose
+}
+}};
+});
+callback({results:results,title:scope==='RUS'?'Российские стриминги':'Мировые стриминги',
+params:{items:{view:20,mapping:'line'},sursPinned:pinned?'stream_selector':null}});
+};
 }
 
 
@@ -3726,88 +3799,8 @@ if (touch) line.addClass('surs-nav-line--touch');
 }
 
 
-if (shelfId === 'streaming_russian') {
-return function(callback) {
-var results = russianStreaming.map(function(s) {
-return {
-source: 'custom',
-title: s.title,
-params: {
-createInstance: function(item_data) { return createCardMaker(item_data, 'Card'); },
-emit: {
-onCreate: function() {
-var $h = $(this.html);
-$h.addClass('streaming-card--button-compact');
-$h.attr('data-streaming-title', s.title);
-$h.on('hover:enter click', function(e) {
-if (e && e.stopPropagation) e.stopPropagation();
-openStreamingService(s);
-});
-var imgElement = $h.find('.card__img');
-var container = $('<div class="streaming-card__svg-icon"></div>');
-getLogoUrl(s.id, s.title, function(logo) {
-if (logo) {
-container.html('<img src="' + logo + '" style="width:100%;height:100%;object-fit:contain;">');
-} else {
-container.html('<div style="color:#fff;font-size:1.1em;font-weight:700;text-align:center;">' + s.title + '</div>');
-}
-});
-imgElement.replaceWith(container);
-},
-onlyEnter: function() { openStreamingService(s); }
-}
-}
-};
-});
-callback({
-results: results,
-title: 'Российские стриминги',
-params: { items: { view: 20, mapping: 'line' } }
-});
-};
-}
-
-
-if (shelfId === 'streaming_global') {
-return function(callback) {
-var results = globalStreaming.map(function(s) {
-return {
-source: 'custom',
-title: s.title,
-params: {
-createInstance: function(item_data) { return createCardMaker(item_data, 'Card'); },
-emit: {
-onCreate: function() {
-var $h = $(this.html);
-$h.addClass('streaming-card--button-compact');
-$h.attr('data-streaming-title', s.title);
-$h.on('hover:enter click', function(e) {
-if (e && e.stopPropagation) e.stopPropagation();
-openStreamingService(s);
-});
-var imgElement = $h.find('.card__img');
-var container = $('<div class="streaming-card__svg-icon"></div>');
-getLogoUrl(s.id, s.title, function(logo) {
-if (logo) {
-container.html('<img src="' + logo + '" style="width:100%;height:100%;object-fit:contain;">');
-} else {
-container.html('<div style="color:#fff;font-size:1.1em;font-weight:700;text-align:center;">' + s.title + '</div>');
-}
-});
-imgElement.replaceWith(container);
-},
-onlyEnter: function() { openStreamingService(s); }
-}
-}
-};
-});
-callback({
-results: results,
-title: 'Мировые стриминги',
-params: { items: { view: 20, mapping: 'line' } }
-});
-};
-}
+if(shelfId==='streaming_russian'||shelfId==='streaming_global')
+return makeStreamingSelector(shelfId==='streaming_russian'?'RUS':'NEW',params,false);
 
 
 if (shelfId === 'genres_icons') {
@@ -4722,7 +4715,7 @@ var baseUrl = window.__SURS_MAIN_SCRIPT_URL || '';
 var resolved = /\/surs\.js(?:[?#]|$)/.test(baseUrl);
 script.src = resolved ?
 baseUrl.replace(/\/surs\.js(?=[?#]|$)/, '/surs-editor.js') :
-'https://cdn.jsdelivr.net/gh/Alexgood321/lampa-plugins@main/surs-editor.js?v=4.0.38';
+'https://cdn.jsdelivr.net/gh/Alexgood321/lampa-plugins@main/surs-editor.js?v=4.0.39';
 script.async = true;
 var completed = false, timer;
 function done(error) {
@@ -4824,8 +4817,9 @@ return parent.list(listParams, onComplete, onError);
 if (typeof onError === 'function') onError();
 };
 
-this.main = function(params, onComplete, onError) {
+this.main = function(params, onComplete, onError, internal) {
 params = params || {};
+internal=internal||{};
 var lifecycle = sursRecordLoad(params, mode);
 var complete = onComplete, fail = onError;
 onComplete = function(rows) {
@@ -4848,8 +4842,30 @@ if(!showcase&&String(params.url||'').indexOf(STREAM_HOME_PREFIX)===0){onError();
 
 if(!showcase)patchContentRows();
 
-var savedShelves = showcase?[]:getSavedShelves(mode);
-var combinedData = showcase?streamShowcaseLoaders(showcase,owner):[];
+var scope=streamSwitcherScope(params)||internal.scope||'';
+var regionMode=scope||mode;
+var selectorId=scope==='RUS'?'streaming_russian':'streaming_global';
+var savedShelves = showcase?[]:getSavedShelves(regionMode);
+var combinedData = [];
+var pinned=!!scope&&(!!showcase||savedShelves.some(function(sh){return sh.enabled&&sh.id===selectorId;}));
+function pin(loader,id){
+if(!loader)return;
+var fn=function(callback){loader(function(data){
+if(data&&data.results&&data.results.length){
+data.params=data.params||{};
+data.params.sursPinned=id;
+}
+callback(data);
+});};
+fn.__sursId=id;fn.__sursTimeout=shelfTimeout(id);
+combinedData.push(fn);
+}
+if(pinned&&!internal.skipHeader){
+var navVisible=getSavedShelves(regionMode).some(function(sh){return sh.id==='nav_buttons'&&sh.enabled;});
+if(navVisible)pin(getShelfLoader('nav_buttons',owner,params),'nav_buttons');
+pin(makeStreamingSelector(scope,params,true),'stream_selector');
+}
+if(showcase)combinedData=combinedData.concat(streamShowcaseLoaders(showcase,owner));
 if (!showcase&&!savedShelves.some(function(sh) { return sh.enabled; })) {
 savedShelves = [getDefaultSectionShelves(mode)[0]];
 }
@@ -4858,6 +4874,7 @@ savedShelves = [getDefaultSectionShelves(mode)[0]];
 
 savedShelves.forEach(function(shelf) {
 if (!shelf.enabled) return;
+if((pinned||internal.skipHeader)&&(shelf.id===selectorId||shelf.id==='nav_buttons'))return;
 var fn = getShelfLoader(shelf.id, owner, params);
 if (fn) {
 fn.__sursId = shelf.id;
@@ -4866,7 +4883,7 @@ combinedData.push(fn);
 }
 });
 
-if (!combinedData.length) {
+if (!combinedData.length&&!internal.skipHeader) {
 var nav = getShelfLoader('nav_buttons', owner, params);
 if (nav) { nav.__sursId = 'nav_buttons'; nav.__sursTimeout = shelfTimeout('nav_buttons'); combinedData.push(nav); }
 }
@@ -4953,6 +4970,51 @@ pump();
 }
 lifecycle.resume=resume;
 lifecycle.slide=slide;
+if(scope)lifecycle.switchView=function(service,newScope){
+if(!currentScreen()||newScope!==scope||!slide)return false;
+var component=slide.component;
+if(!component||!Array.isArray(component.items)||!Array.isArray(component.loaded)||typeof component.emit!=='function')return false;
+var header=component.items.find(function(item){return item&&item.data&&item.data.params&&item.data.params.sursPinned==='stream_selector';});
+if(!header||typeof header.render!=='function'||typeof header.toggle!=='function')return false;
+var node=header.render(true);
+if(!node||typeof node.querySelectorAll!=='function')return false;
+var keep=component.items.filter(function(item){return item&&item.data&&item.data.params&&item.data.params.sursPinned;});
+var remove=component.items.filter(function(item){return keep.indexOf(item)===-1;});
+if(remove.some(function(item){return !item||typeof item.destroy!=='function';}))return false;
+
+
+lifecycle.destroyed=true;lifecycle.resume=null;
+component.loaded.length=0;component.next_wait=false;
+component.items.splice(0,component.items.length);
+keep.forEach(function(item){component.items.push(item);});
+remove.forEach(function(item){try{item.destroy();}catch(e){console.warn('[SURS] Row cleanup',e);}});
+component.active=component.items.indexOf(header);
+params.url=service?STREAM_HOME_PREFIX+service.id:'';
+params.surs_stream_scope=scope;
+params.title=service?streamServiceName(service):shelfScopeTitle(scope);
+params.page=1;
+Array.prototype.forEach.call(node.querySelectorAll('[data-surs-stream-id]'),function(el){
+var chosen=el.getAttribute('data-surs-stream-id')===String(service?service.id:0);
+el.setAttribute('data-surs-stream-selected',String(chosen));
+el.setAttribute('aria-pressed',String(chosen));
+});
+try{
+if(Lampa.Head&&Lampa.Head.title)Lampa.Head.title(params.title);
+if(Lampa.Activity.pushState)Lampa.Activity.pushState(params,true);
+if(component.scroll&&component.scroll.immediate)component.scroll.immediate(node);
+if(Lampa.Platform&&Lampa.Platform.screen&&Lampa.Platform.screen('tv'))header.toggle();
+}catch(e){console.warn('[SURS] Switcher focus',e);}
+
+
+var next=owner.main(params,function(batch){
+if(sursActive()===params&&!component.destroyed)component.emit('build',batch);
+},function(){
+if(sursActive()===params&&slide.loader)slide.loader(false);
+},{skipHeader:true,scope:scope});
+var replacement=sursReadLoad(params);
+if(replacement)replacement.next=next;
+return true;
+};
 function publish(batch) {
 if (!batch.length || !currentScreen()) return;
 metrics.render_batches++;
@@ -5021,7 +5083,11 @@ pumping = false;
 
 setTimeout(pump, 0);
 return function(resolve, reject) {
-if (!ownsLoad()) { if(typeof reject==='function')reject();return; }
+if (!ownsLoad()) {
+var latest=sursReadLoad(params);
+if(latest&&latest!==lifecycle&&!latest.destroyed&&latest.slide===slide&&typeof latest.next==='function')return latest.next(resolve,reject);
+if(typeof reject==='function')reject();return;
+}
 if (deferred.length) resolve(deferred.splice(0, deferred.length));
 else if (typeof reject === 'function') reject();
 };
@@ -5265,7 +5331,7 @@ var registered = {};
 ['SURS','SURS NEW','SURS RUS'].forEach(function(key) {
 registered[key] = !!sursOwnedSources && api[key] === sursOwnedSources[key];
 });
-return {version:'4.0.38', ready:!!window.plugin_surs_fixed_ready,
+return {version:'4.0.39', ready:!!window.plugin_surs_fixed_ready,
 registered:registered, selected:Lampa.Storage.get('source'),
 active:active && active.source || '', loader:record && record.source || '',
 state:record && record.state || 'NOT_OBSERVED', delivered_rows:record && record.rows || 0,
@@ -5524,7 +5590,7 @@ window.SURS_PERFORMANCE.ready_at = Date.now();
 window.SURS_PERFORMANCE.init_ms = Date.now() - initStartedAt;
 scheduleSursBootRecovery();
 kp8PreloadEnabledSource();
-console.log('SURS Pro v4.0.38 (Hot Discovery 6.0) успешно инициализирован.');
+console.log('SURS Pro v4.0.39 (Hot Discovery 6.0) успешно инициализирован.');
 } catch(err) {
 console.error('[SURS] Ошибка запуска, повторная попытка:', err);
 if (window.surs_retry_count++ < 10) {
@@ -5556,7 +5622,7 @@ getDefaultSectionShelves: getDefaultSectionShelves,
 hotDiagnostics: function(){return window.SURS_PERFORMANCE.hot_us||{};},
 openHotDiagnostics: openHotDiagnostics,
 lifecycleDiagnostics: sursLifecycleDiagnostics,
-version: '4.0.38'
+version: '4.0.39'
 };
 
 
