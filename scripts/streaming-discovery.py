@@ -36,7 +36,8 @@ FIELDS = ("id","name","alternativeName","enName","year","type","isSeries",
           "externalId","rating","votes","premiere","watchability","movieLength",
           "genres","poster","description","shortDescription","countries")
 CAP = 60
-KP_DAILY = 180
+KP_DAILY = 150
+QUALITY_VERSION = 2
 TM_RUN = 1600
 UTC = dt.timezone.utc
 
@@ -151,13 +152,22 @@ class API:
                 self.errors[label]=self.errors.get(label,0)+1
                 if source=="kp" and code in (401,403,429):
                     self.kp_blocked=True
+                    reason="unknown"
+                    try:
+                        message=e.read(8192).decode("utf-8",errors="replace").lower()
+                        if any(x in message for x in ("лимит","quota","limit","too many")): reason="quota_or_pagination"
+                        elif any(x in message for x in ("подпис","subscription","membership","telegram")): reason="subscription_or_membership"
+                        elif any(x in message for x in ("token","ключ","api key","unauthorized")): reason="authentication"
+                    except (AttributeError,OSError,ValueError):
+                        pass
+                    self.errors["kp_reason:"+reason]=1
             return None
 
     def kp(self,name,params,limit=CAP):
         if not self.kp_key:
             return None
         filters=[("watchability.items.name",name)] if name else []
-        return self.request(KP_BASE,"/movie",[*filters,("limit",limit),
+        return self.request(KP_BASE,"/movie",[*filters,("limit",min(60,limit)),
             *[("selectFields",x) for x in FIELDS],*params],{"X-API-KEY":self.kp_key},"kp")
 
     def tm(self,path,params=()):
@@ -193,10 +203,12 @@ def normalize(card,media,kp=None,source="tmdb_provider"):
         out.update({"stream_kp_id":kp.get("id"),"stream_kp_rating":number(rating.get("kp")),
                     "stream_kp_votes":number(votes.get("kp")),"stream_imdb_rating":number(rating.get("imdb")),
                     "stream_imdb_id":(kp.get("externalId") or {}).get("imdb")})
+        out["stream_watch_names"]=[x.get("name") for x in (kp.get("watchability") or {}).get("items",[]) if isinstance(x,dict) and x.get("name")]
         if digital:
             out["stream_digital_date"]=str(digital)
             out["stream_date"]=str(digital)
             out["stream_date_kind"]="digital_premiere"
+            out["stream_new_evidence"]="poiskkino_digital"
     seasons=[s for s in (card.get("seasons") or []) if isinstance(s,dict) and number(s.get("season_number"))>=2 and day(s.get("air_date"))]
     if seasons:
         latest=max(seasons,key=lambda s:s["air_date"])
@@ -292,11 +304,68 @@ def rating(card):
 def votes(card):
     return number(card.get("stream_kp_votes")) or number(card.get("vote_count"))
 
-def sections(cards,today):
+def in_window(value,today,days=120):
+    date=day(value)
+    return bool(date and today-dt.timedelta(days=days)<=date<=today)
+
+def ru_digital(details,today):
+    dates=[]
+    for region in (details.get("release_dates") or {}).get("results",[]):
+        if region.get("iso_3166_1")!="RU":
+            continue
+        for r in region.get("release_dates",[]):
+            if r.get("type")==4 and day(r.get("release_date")):
+                dates.append(day(r["release_date"]))
+    date=min(dates,default=None)
+    return date if date and in_window(date,today) else None
+
+def ru_providers(details):
+    data=(details.get("watch/providers") or {}).get("results",{}).get("RU",{})
+    return {int(p["provider_id"]) for key in ("flatrate","free","ads")
+            for p in (data.get(key) or []) if isinstance(p,dict) and str(p.get("provider_id","")).isdigit()}
+
+def evidence_for_new(card,category,today):
+    if not in_window(card.get("stream_date"),today) or category=="archive":
+        return False
+    if category=="network":
+        return card["media_type"]=="tv" and bool(card.get("stream_platform_evidence"))
+    if not card.get("stream_platform_evidence"):
+        return False
+    if card["media_type"]=="movie":
+        return card.get("stream_new_evidence") in ("poiskkino_digital","tmdb_ru_digital") and not (0<number(card.get("stream_runtime"))<40)
+    return card.get("stream_new_evidence") in ("poiskkino_digital","tmdb_ru_digital","verified_tv_first_air")
+
+def verify_vod(card,service,today):
+    c=dict(card)
+    name=service[2]
+    evidence=[]
+    if "poiskkino" in c.get("stream_sources",[]) and name:
+        # Legacy per-service lanes were already filtered by exact_watch.
+        known=c.get("stream_watch_names")
+        if known is None or name in known:
+            evidence.append("poiskkino_watchability")
+    if "tmdb_provider" in c.get("stream_sources",[]):
+        evidence.append("tmdb_ru_provider")
+    if not evidence:
+        return None
+    c["stream_platform_evidence"]=evidence
+    c["stream_platform"]=next(k for k,v in SERVICES.items() if v==service)
+    if c.get("stream_digital_date") and in_window(c["stream_digital_date"],today):
+        c["stream_date"]=c["stream_digital_date"]
+        c["stream_new_evidence"]=c.get("stream_new_evidence") or "poiskkino_digital"
+    elif c.get("stream_digital_date"):
+        c.pop("stream_new_evidence",None)
+    elif c["media_type"]=="tv" and in_window(c.get("first_air_date"),today):
+        c["stream_date"]=c["first_air_date"]
+        c["stream_date_kind"]="first_release"
+        c["stream_new_evidence"]="verified_tv_first_air"
+    return c
+
+def sections(cards,today,category=None):
     out={}
     for media in ("all","movie","tv"):
         group=[x for x in cards if media=="all" or x["media_type"]==media]
-        recent=[x for x in group if (d:=day(x.get("stream_date"))) and today-dt.timedelta(days=120)<=d<=today]
+        recent=[x for x in group if (evidence_for_new(x,category,today) if category else in_window(x.get("stream_date"),today))]
         seasons=[x for x in group if x["media_type"]=="tv" and (d:=day(x.get("stream_season_date"))) and today-dt.timedelta(days=45)<=d<=today]
         ranked=[x for x in group if votes(x)>=30 and rating(x)>0]
         # External demand, NOT platform views. Lifetime votes are a separate sort.
@@ -330,8 +399,11 @@ def collect_tm(api,service,providers,wide):
         if category!="vod" and media=="movie":
             continue
         base=[("watch_region","RU"),("with_watch_providers",str(provider["provider_id"])),("with_watch_monetization_types","flatrate|free|ads")] if provider else [("with_networks",str(network))]
-        field="primary_release_date" if media=="movie" else "first_air_date"
-        opts=[("new",[(field+".gte",str(now-dt.timedelta(days=120))),(field+".lte",str(now)),("sort_by",field+".desc")])]
+        field="release_date" if media=="movie" else "first_air_date"
+        date_filters=[(field+".gte",str(now-dt.timedelta(days=120))),(field+".lte",str(now)),("sort_by",field+".desc")]
+        if media=="movie":
+            date_filters += [("region","RU"),("with_release_type","4")]
+        opts=[("new",date_filters)]
         if media=="tv":
             opts.append(("seasons",[("air_date.gte",str(now-dt.timedelta(days=45))),("air_date.lte",str(now)),("sort_by","popularity.desc")]))
         if category=="archive":
@@ -352,6 +424,10 @@ def collect_tm(api,service,providers,wide):
                     card=api.tm("/tv/"+str(hit["id"])) or {}
                 entry=normalize(card,media,source="tmdb_provider" if provider else ("tmdb_archive" if category=="archive" else "tmdb_network"))
                 if entry:
+                    if lane=="new" and media=="movie":
+                        entry["stream_digital_date"]=entry["stream_date"]
+                        entry["stream_date_kind"]="tmdb_ru_digital"
+                        entry["stream_new_evidence"]="tmdb_ru_digital"
                     result[label].append(entry)
     return result,health
 
@@ -386,12 +462,14 @@ def russian_country(row):
     return any(norm(x.get("name")) in ("россия","russia","russianfederation") for x in (row.get("countries") or []) if isinstance(x,dict))
 
 def recent_premiere(row,today):
-    dates=[]
-    for field in ("russia","digital"):
-        value=day((row.get("premiere") or {}).get(field))
-        if value and today-dt.timedelta(days=120)<=value<=today:
-            dates.append((value,field))
-    return max(dates,default=(None,None))
+    digital=(row.get("premiere") or {}).get("digital")
+    if digital:
+        return (day(digital),"digital") if in_window(digital,today) else (None,None)
+    if kind(row)=="tv" and (row.get("watchability") or {}).get("items"):
+        value=(row.get("premiere") or {}).get("russia")
+        if in_window(value,today):
+            return day(value),"tv_online"
+    return None,None
 
 def national_kp_card(api,row,cache):
     if not russian_country(row) or short(row):
@@ -402,28 +480,43 @@ def national_kp_card(api,row,cache):
     card=resolve(api,row,cache)
     if not card or (card["media_type"]=="movie" and number(card.get("stream_runtime"))<40):
         return None
+    if card["media_type"]=="tv" and day(card.get("first_air_date")) and day(card["first_air_date"])>api.now.date():
+        return None
     card.update(stream_country_ru=True,stream_date=str(date),stream_date_kind="russian_"+field,
+                stream_new_evidence="poiskkino_digital" if field=="digital" else "verified_tv_first_air",
                 stream_sources=["poiskkino"])
     return card
 
-def national_tm_card(row,media,today):
-    countries=[x.get("iso_3166_1") for x in (row.get("production_countries") or []) if isinstance(x,dict)]
-    countries+=row.get("origin_country") or []
+def national_tm_card(row,media,today,details=None):
+    details=details or {}
+    countries=[x.get("iso_3166_1") for x in (details.get("production_countries") or row.get("production_countries") or []) if isinstance(x,dict)]
+    countries+=details.get("origin_country") or row.get("origin_country") or []
     if countries and "RU" not in countries:
         return None
-    # Discover used with_origin_country=RU; the server's runtime constraint
-    # establishes >=40, unless explicit card details contradict it.
-    runtime=number(row.get("runtime"))
     if media=="movie":
+        runtime=number(details.get("runtime") or row.get("runtime"))
         if runtime and runtime<40:
             return None
-    card=normalize(row,media,source="tmdb_country")
-    date=day(card.get("stream_date")) if card else None
-    if not card or not date or not today-dt.timedelta(days=120)<=date<=today:
+        # The discovery query was region=RU and with_release_type=4.
+        date=ru_digital(details,today) if details.get("release_dates") is not None else day(row.get("release_date"))
+        if not date or not in_window(date,today):
+            return None
+        card=normalize(dict(row,runtime=runtime or None),media,source="tmdb_country")
+        if not card:return None
+        card.update(stream_date=str(date),stream_digital_date=str(date),stream_date_kind="tmdb_ru_digital",
+                    stream_new_evidence="tmdb_ru_digital",stream_country_ru=True)
+        if not runtime:
+            card["stream_runtime_evidence"]="tmdb_discover_filter"
+        return card
+    if not ru_providers(details):
         return None
-    card.update(stream_country_ru=True,stream_date_kind="tmdb_first_release")
-    if media=="movie" and not runtime:
-        card["stream_runtime_evidence"]="tmdb_discover_filter"
+    date=day(row.get("first_air_date"))
+    if not date or not in_window(date,today):
+        return None
+    card=normalize(row,media,source="tmdb_country")
+    if card:
+        card.update(stream_country_ru=True,stream_date_kind="verified_tv_first_air",
+                    stream_new_evidence="verified_tv_first_air",stream_platform_evidence=["tmdb_ru_provider"])
     return card
 
 def national_merge(rows,today):
@@ -431,6 +524,8 @@ def national_merge(rows,today):
     for card in rows:
         date=day(card.get("stream_date"))
         if not card.get("stream_country_ru") or not date or not today-dt.timedelta(days=120)<=date<=today:
+            continue
+        if card.get("stream_new_evidence") not in ("poiskkino_digital","tmdb_ru_digital","verified_tv_first_air"):
             continue
         if card["media_type"]=="movie" and number(card.get("stream_runtime"))<40 and card.get("stream_runtime_evidence")!="tmdb_discover_filter":
             continue
@@ -462,10 +557,10 @@ def build_russian_premieres(api,state,slot,audit=False):
     # Two requests per two-hour run: alternate release fields; each field is
     # refreshed every four hours. First run loads both if quota permits.
     field="russia" if (api.now.hour//2)%2==0 else "digital"
-    fields=[field] if stored else ["russia","digital"]
+    fields=[("digital","movie"),("digital","tv")] if field=="digital" or not stored else [("digital","movie"),("russia","tv")]
     candidates={}
-    for field in fields:
-        for media in ("movie","tv"):
+    for field,media in fields:
+        if True:
             lane="kp_"+field+"_"+media
             filters=[("countries.name","Россия"),("isSeries","true" if media=="tv" else "false"),
                      ("premiere."+field,span),("sortField","premiere."+field),("sortType","-1")]
@@ -505,7 +600,7 @@ def build_russian_premieres(api,state,slot,audit=False):
         if cards and (not previous or len(cards)>=len(previous)//2) or not rows and not previous:
             stored[lane]={"at":api.now.isoformat(),"cards":cards}
     for media in ("movie","tv"):
-        field="primary_release_date" if media=="movie" else "first_air_date"
+        field="release_date" if media=="movie" else "first_air_date"
         lane="tm_"+media
         cards=[]
         complete=True
@@ -513,12 +608,17 @@ def build_russian_premieres(api,state,slot,audit=False):
             params=[("with_origin_country","RU"),(field+".gte",str(start)),(field+".lte",str(today)),
                     ("sort_by",field+".desc"),("include_adult","false"),("page",str(page))]
             if media=="movie":
-                params.append(("with_runtime.gte","40"))
+                params += [("with_runtime.gte","40"),("region","RU"),("with_release_type","4")]
             raw=api.tm("/discover/"+media,params)
             if not raw or not isinstance(raw.get("results"),list):
                 complete=False
                 break
-            cards.extend(c for r in raw["results"] if (c:=national_tm_card(r,media,today)))
+            def check(r):
+                details=api.tm("/"+media+"/"+str(r.get("id")),[("append_to_response","release_dates,watch/providers" if media=="movie" else "watch/providers")])
+                if not details and media=="tv":return None
+                return national_tm_card(r,media,today,details)
+            with cf.ThreadPoolExecutor(max_workers=6) as pool:
+                cards.extend(c for c in pool.map(check,raw["results"]) if c)
             if page>=number(raw.get("total_pages")):
                 break
         if complete:
@@ -539,7 +639,7 @@ def build_russian_premieres(api,state,slot,audit=False):
         groups[media]={"new":keys,"popular":[],"rating":[],"votes":[],"seasons":[]}
         for c,key in zip(rows,keys):
             selected[key]=c
-    payload={"schema":1,"service":"russian","kind":"premieres","generated_at":api.now.isoformat(),
+    payload={"schema":1,"quality_version":QUALITY_VERSION,"service":"russian","kind":"premieres","generated_at":api.now.isoformat(),
              "source_updates":{k:v["at"] for k,v in stored.items()},
              "items":list(selected.values()),"sections":groups,"diagnostics":diagnostics}
     validate_payload(payload)
@@ -548,7 +648,7 @@ def build_russian_premieres(api,state,slot,audit=False):
              "tmdb":sum("tmdb_country" in c["stream_sources"] for c in selected.values()),
              "lanes":diagnostics}
     print("RUSSIAN_PREMIERES",json.dumps(summary,ensure_ascii=False),flush=True)
-    if not audit and selected:
+    if not audit:
         write(OUT/"russian.json",payload)
         state["national_slot"]=slot
     return summary
@@ -563,6 +663,11 @@ def main():
     if not api.kp_key or not (api.tm_key or api.tm_token):
         raise SystemExit("Required API credentials missing")
     slot=str(now.date())+":"+str(now.hour//2)
+    if state.get("quality_version")!=QUALITY_VERSION:
+        state.pop("national_slot",None)
+        state.pop("slot",None)
+        state.pop("national_lanes",None)
+        state["quality_version"]=QUALITY_VERSION
     national=build_russian_premieres(api,state,slot,args.audit)
     if not args.audit and state.get("slot")==slot:
         # A new national feed can be introduced without refetching streaming
@@ -578,8 +683,8 @@ def main():
     cache=state.setdefault("matches",{})
     old=state.setdefault("lanes",{})
     wide=args.audit or state.get("wide_slot")!=str(now.date())+":"+str(now.hour//12)
-    # 7 VOD digital lanes * 12 + 4 wide lanes * 7 * 2 + 7 STS
-    # + 2 national lanes * 12 = 171/day (173 on initial bootstrap).
+    # VOD digital every four hours: 42 + 56 wide + 7 STS + 24 national
+    # = 129 daily requests in normal operation, hard cap 150.
     rank_lane="popular" if now.hour<12 else "rating"
     start=(now.date()-dt.timedelta(days=120)).strftime("%d.%m.%Y")
     end=now.date().strftime("%d.%m.%Y")
@@ -596,7 +701,8 @@ def main():
         name=service[2]
         if not name or (slug=="sts" and not args.audit and state.get("sts_date")==str(now.date())):
             continue
-        queries.append((slug,"digital",[("premiere.digital",start+"-"+end),("sortField","premiere.digital"),("sortType","-1")]))
+        if args.audit or now.hour%4<2 or not old.get(slug,{}).get("digital"):
+            queries.append((slug,"digital",[("premiere.digital",start+"-"+end),("sortField","premiere.digital"),("sortType","-1")]))
     for tag,is_series in (("movie","false"),("tv","true")):
         for lane,filters in (
             ("recent",[("year",str(now.year-1)+"-"+str(now.year)),("sortField","year"),("sortType","-1")]),
@@ -698,16 +804,18 @@ def main():
             if prev.get("stream_kp_votes") and card.get("stream_kp_votes"):
                 card["stream_vote_growth"]=max(0,number(card["stream_kp_votes"])-number(prev["stream_kp_votes"]))
         if service[4]=="vod":
-            merged=[x for x in merged if any(s in ("poiskkino","tmdb_provider") for s in x["stream_sources"])]
-        groups=sections(merged,now.date())
+            merged=[c for x in merged if (c:=verify_vod(x,service,now.date()))]
+        elif service[4]=="network":
+            merged=[dict(x,stream_platform=slug,stream_platform_evidence=["tmdb_network"]) for x in merged if "tmdb_network" in x["stream_sources"]]
+        groups=sections(merged,now.date(),service[4])
         referenced={k for group in groups.values() for lane in group.values() for k in lane}
         items=[x for x in merged if x["media_type"]+":"+str(x["id"]) in referenced]
-        payload={"schema":1,"service":slug,"kind":service[4],"generated_at":now.isoformat(),
+        payload={"schema":1,"quality_version":QUALITY_VERSION,"service":slug,"kind":service[4],"generated_at":now.isoformat(),
                  "source_updates":{k:v["at"] for k,v in prior.items()},"items":items,"sections":groups,
                  "diagnostics":{"tmdb":health,"count":len(items)}}
         manifest["services"][slug]={"count":len(items),"kind":service[4],"new":len(groups["all"]["new"]),"seasons":len(groups["tv"]["seasons"]),"source_updates":payload["source_updates"]}
         print("SERVICE",slug,json.dumps(manifest["services"][slug],ensure_ascii=False))
-        if not args.audit and items:
+        if not args.audit:
             validate_payload(payload)
             write(OUT/(slug+".json"),payload)
     state["matches"]={k:v for k,v in sorted(cache.items(),key=lambda x:x[1]["at"],reverse=True)[:3500]}
