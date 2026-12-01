@@ -177,9 +177,27 @@ class Streaming(unittest.TestCase):
         self.assertFalse(sd.streaming_live_action(c))
         payload={"schema":1,"quality_version":sd.QUALITY_VERSION,"service":"wink","kind":"vod","items":[c],"sections":sd.sections([c],dt.date(2026,12,1))}
         with self.assertRaises(ValueError):sd.validate_payload(payload)
-        # Shared national premiere normalization still retains animation.
+        # Normalization retains classification, but national admission rejects it.
         self.assertIsNotNone(c)
         self.assertTrue(c["stream_is_animation"])
+
+    def test_national_excludes_animation_and_mislabeled_hybrid(self):
+        today=dt.date(2026,12,1)
+        base={"id":42,"title":"Семейный фильм","release_date":"2026-11-06","poster_path":"/p","runtime":85,"genre_ids":[10751]}
+        good=sd.national_tm_card(base,"movie",today)
+        self.assertIsNotNone(good)
+        hybrid=dict(base,id=1427128,title="Смешарики: Сквозь вселенные",genre_ids=[878,12,35,10751])
+        self.assertTrue(sd.is_animation(hybrid))
+        self.assertIsNone(sd.national_tm_card(hybrid,"movie",today))
+        self.assertIsNone(sd.national_tm_card(dict(base,genre_ids=[16]),"movie",today))
+        self.assertIsNone(sd.national_tm_card(base,"movie",today,{"genres":[{"id":16}]}))
+        cached=dict(good,id=1427128,title=hybrid["title"],stream_is_animation=False)
+        self.assertEqual(sd.national_merge([cached,good],today),[good])
+        payload={"schema":1,"quality_version":sd.QUALITY_VERSION,"service":"russian","kind":"premieres","items":[cached],"sections":sd.sections([cached],today)}
+        with self.assertRaises(ValueError):sd.validate_payload(payload)
+        class Fake:
+            now=dt.datetime(2026,12,1,tzinfo=dt.timezone.utc)
+        self.assertIsNone(sd.national_kp_card(Fake(),{"name":hybrid["title"],"countries":[{"name":"Россия"}]},{}))
 
     def test_match(self):
         row={"name":"Тест","year":2026,"isSeries":False}
