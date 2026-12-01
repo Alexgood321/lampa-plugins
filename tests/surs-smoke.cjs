@@ -1356,6 +1356,41 @@ function streamFixture(slug='wink',count=41){
     }
     return {schema:1,kind:'vod',service:slug,generated_at:new Date().toISOString(),items:cards,sections,source_updates:{}};
 }
+test('national premieres share one server feed, preserve both shelves and native pagination',()=>{
+    const app=boot({saved:[{id:'rus_movies',enabled:true},{id:'rus_tv',enabled:true}]});
+    let requests=0;
+    app.Lampa.Reguest=function(){this.silent=(url,ok)=>{
+        requests++;assert.ok(url.includes('/russian.json'));
+        const feed=streamFixture('russian',90);feed.kind='premieres';
+        feed.items.forEach(c=>{c.stream_country_ru=true;c.stream_date=new Date().toISOString().slice(0,10);});
+        ok(feed);
+    };};
+    const rows=app.getMain();
+    assert.equal(rows.length,2);
+    assert.equal(requests,1);
+    for(const row of rows){
+        assert.equal(row.results.length,40);
+        assert.equal(row.source,'SURS');
+        assert.ok(row.url.startsWith('surs_stream_feed/russian/'));
+        const media=row.url.includes('/movie/')?'movie':'tv';
+        assert.ok(row.results.every(c=>c.type===media));
+        const params={url:row.url,page:1};
+        let first,last;
+        app.Lampa.Api.sources.SURS.list(params,x=>first=x,()=>{throw Error('national catalog failed');});
+        params.page=3;
+        app.Lampa.Api.sources.SURS.list(params,x=>last=x,()=>{throw Error('national catalog failed');});
+        assert.equal(first.total_results,45);assert.equal(last.results.length,5);
+    }
+    assert.equal(requests,1);
+});
+test('national premieres reject unverified origin and preserve original TMDB fallback',()=>{
+    const app=boot({saved:[{id:'rus_movies',enabled:true}]});
+    app.Lampa.Reguest=function(){this.silent=(url,ok)=>{const feed=streamFixture('russian');feed.kind='premieres';ok(feed);};};
+    app.Lampa.Api.sources.SURS.get=(url,p,ok)=>ok({results:url.includes('with_runtime.lte=0')?[]:[{id:11,title:'Фильм'}],total_pages:1});
+    const row=app.getMain()[0];
+    assert.equal(row.url,'surs_rus_movies_40');
+    assert.equal(row.results[0].id,11);
+});
 test('Russian hybrid catalogs filter media, paginate a stable session and share the preview feed',()=>{
     const app=boot({saved:[{id:'stream_wink',enabled:true}]});
     let requests=0;

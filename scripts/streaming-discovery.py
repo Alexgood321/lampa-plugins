@@ -34,7 +34,7 @@ SERVICES = {
 }
 FIELDS = ("id","name","alternativeName","enName","year","type","isSeries",
           "externalId","rating","votes","premiere","watchability","movieLength",
-          "genres","poster","description","shortDescription")
+          "genres","poster","description","shortDescription","countries")
 CAP = 60
 KP_DAILY = 180
 TM_RUN = 1600
@@ -153,10 +153,11 @@ class API:
                     self.kp_blocked=True
             return None
 
-    def kp(self,name,params):
+    def kp(self,name,params,limit=CAP):
         if not self.kp_key:
             return None
-        return self.request(KP_BASE,"/movie",[("watchability.items.name",name),("limit",CAP),
+        filters=[("watchability.items.name",name)] if name else []
+        return self.request(KP_BASE,"/movie",[*filters,("limit",limit),
             *[("selectFields",x) for x in FIELDS],*params],{"X-API-KEY":self.kp_key},"kp")
 
     def tm(self,path,params=()):
@@ -356,7 +357,7 @@ def collect_tm(api,service,providers,wide):
 
 def validate_payload(payload):
     slug=payload.get("service")
-    if slug not in SERVICES or payload.get("schema")!=1:
+    if slug not in (*SERVICES,"russian") or payload.get("schema")!=1:
         raise ValueError("Invalid service payload")
     keys=set()
     for c in payload["items"]:
@@ -365,6 +366,11 @@ def validate_payload(payload):
             raise ValueError("Invalid or duplicate card")
         if payload["kind"]=="vod" and not set(c["stream_sources"]) & {"poiskkino","tmdb_provider"}:
             raise ValueError("Network-only content in VOD catalog")
+        if payload["kind"]=="premieres":
+            if c.get("stream_country_ru") is not True or not day(c.get("stream_date")):
+                raise ValueError("Unverified Russian premiere")
+            if c["media_type"]=="movie" and number(c.get("stream_runtime"))<40 and c.get("stream_runtime_evidence")!="tmdb_discover_filter":
+                raise ValueError("Unverified movie runtime")
         if c["media_type"]=="movie" and 0<number(c.get("stream_runtime"))<40:
             raise ValueError("Short film in catalog")
         keys.add(key)
@@ -376,6 +382,177 @@ def validate_payload(payload):
                 raise ValueError("Incorrect media type")
     return True
 
+def russian_country(row):
+    return any(norm(x.get("name")) in ("россия","russia","russianfederation") for x in (row.get("countries") or []) if isinstance(x,dict))
+
+def recent_premiere(row,today):
+    dates=[]
+    for field in ("russia","digital"):
+        value=day((row.get("premiere") or {}).get(field))
+        if value and today-dt.timedelta(days=120)<=value<=today:
+            dates.append((value,field))
+    return max(dates,default=(None,None))
+
+def national_kp_card(api,row,cache):
+    if not russian_country(row) or short(row):
+        return None
+    date,field=recent_premiere(row,api.now.date())
+    if not date:
+        return None
+    card=resolve(api,row,cache)
+    if not card or (card["media_type"]=="movie" and number(card.get("stream_runtime"))<40):
+        return None
+    card.update(stream_country_ru=True,stream_date=str(date),stream_date_kind="russian_"+field,
+                stream_sources=["poiskkino"])
+    return card
+
+def national_tm_card(row,media,today):
+    countries=[x.get("iso_3166_1") for x in (row.get("production_countries") or []) if isinstance(x,dict)]
+    countries+=row.get("origin_country") or []
+    if countries and "RU" not in countries:
+        return None
+    # Discover used with_origin_country=RU; the server's runtime constraint
+    # establishes >=40, unless explicit card details contradict it.
+    runtime=number(row.get("runtime"))
+    if media=="movie":
+        if runtime and runtime<40:
+            return None
+    card=normalize(row,media,source="tmdb_country")
+    date=day(card.get("stream_date")) if card else None
+    if not card or not date or not today-dt.timedelta(days=120)<=date<=today:
+        return None
+    card.update(stream_country_ru=True,stream_date_kind="tmdb_first_release")
+    if media=="movie" and not runtime:
+        card["stream_runtime_evidence"]="tmdb_discover_filter"
+    return card
+
+def national_merge(rows,today):
+    groups={}
+    for card in rows:
+        date=day(card.get("stream_date"))
+        if not card.get("stream_country_ru") or not date or not today-dt.timedelta(days=120)<=date<=today:
+            continue
+        if card["media_type"]=="movie" and number(card.get("stream_runtime"))<40 and card.get("stream_runtime_evidence")!="tmdb_discover_filter":
+            continue
+        key=(card["media_type"],card["id"])
+        old=groups.get(key)
+        if not old:
+            groups[key]=dict(card)
+            continue
+        sources=sorted(set(old["stream_sources"]+card["stream_sources"]))
+        # An explicit regional/digital date outranks a global first release.
+        score=lambda x:(x.get("stream_date_kind","").startswith("russian_"),x["stream_date"])
+        winner,other=(dict(card),old) if score(card)>score(old) else (dict(old),card)
+        for k,v in other.items():
+            if k.startswith("stream_") and v and not winner.get(k):
+                winner[k]=v
+        winner["stream_sources"]=sources
+        groups[key]=winner
+    return sorted(groups.values(),key=lambda x:(x["stream_date"],votes(x)),reverse=True)
+
+def build_russian_premieres(api,state,slot,audit=False):
+    if state.get("national_slot")==slot and (audit or (OUT/"russian.json").exists()):
+        return None
+    today=api.now.date()
+    start=today-dt.timedelta(days=120)
+    span=start.strftime("%d.%m.%Y")+"-"+today.strftime("%d.%m.%Y")
+    stored=state.setdefault("national_lanes",{})
+    cache=state.setdefault("matches",{})
+    diagnostics={}
+    # Two requests per two-hour run: alternate release fields; each field is
+    # refreshed every four hours. First run loads both if quota permits.
+    field="russia" if (api.now.hour//2)%2==0 else "digital"
+    fields=[field] if stored else ["russia","digital"]
+    candidates={}
+    for field in fields:
+        for media in ("movie","tv"):
+            lane="kp_"+field+"_"+media
+            filters=[("countries.name","Россия"),("isSeries","true" if media=="tv" else "false"),
+                     ("premiere."+field,span),("sortField","premiere."+field),("sortType","-1")]
+            raw=api.kp(None,filters,limit=250)
+            if not raw or not isinstance(raw.get("docs"),list):
+                diagnostics[lane]={"status":"unavailable"}
+                continue
+            rows=[r for r in raw["docs"] if r.get("id") and russian_country(r) and kind(r)==media and not short(r)
+                  and recent_premiere(r,today)[0]]
+            candidates[lane]=rows
+            diagnostics[lane]={"status":"ok","returned":len(raw["docs"]),"eligible":len(rows),"has_next":bool(raw.get("hasNext"))}
+    tasks={}
+    for lane,rows in candidates.items():
+        for r in rows:
+            tasks.setdefault(str(r["id"])+":"+kind(r),r)
+    resolved={}
+    # Share the main resolver/cache; bound extra national matching to keep
+    # a minimum of 900 TMDB requests available for the streaming catalogs.
+    before=api.tm_calls
+    def work(pair):
+        key,row=pair
+        if api.tm_calls-before>=600:
+            return key,None
+        try:
+            return key,national_kp_card(api,row,cache)
+        except (TypeError,ValueError,KeyError):
+            return key,None
+    with cf.ThreadPoolExecutor(max_workers=6) as pool:
+        for key,card in pool.map(work,tasks.items()):
+            if card:
+                resolved[key]=card
+    for lane,rows in candidates.items():
+        cards=[resolved[key] for r in rows if (key:=str(r["id"])+":"+kind(r)) in resolved]
+        diagnostics[lane]["matched"]=len(cards)
+        previous=stored.get(lane,{}).get("cards",[])
+        # A partial identity match must not wipe out the last good feed.
+        if cards and (not previous or len(cards)>=len(previous)//2) or not rows and not previous:
+            stored[lane]={"at":api.now.isoformat(),"cards":cards}
+    for media in ("movie","tv"):
+        field="primary_release_date" if media=="movie" else "first_air_date"
+        lane="tm_"+media
+        cards=[]
+        complete=True
+        for page in (1,2,3):
+            params=[("with_origin_country","RU"),(field+".gte",str(start)),(field+".lte",str(today)),
+                    ("sort_by",field+".desc"),("include_adult","false"),("page",str(page))]
+            if media=="movie":
+                params.append(("with_runtime.gte","40"))
+            raw=api.tm("/discover/"+media,params)
+            if not raw or not isinstance(raw.get("results"),list):
+                complete=False
+                break
+            cards.extend(c for r in raw["results"] if (c:=national_tm_card(r,media,today)))
+            if page>=number(raw.get("total_pages")):
+                break
+        if complete:
+            stored[lane]={"at":api.now.isoformat(),"cards":cards}
+        elif cards and not stored.get(lane):
+            stored[lane]={"at":api.now.isoformat(),"cards":cards}
+        diagnostics[lane]={"status":"ok" if complete else "partial","matched":len(cards)}
+    usable=[dict(c,stream_observed_at=value["at"]) for value in stored.values()
+            if api.now.timestamp()-dt.datetime.fromisoformat(value["at"]).timestamp()<=48*3600 for c in value.get("cards",[])]
+    cards=national_merge(usable,today)
+    # National feeds use a separate new-only section; cap each media type
+    # independently rather than sacrificing TV to a large movie catalogue.
+    groups={}
+    selected={}
+    for media in ("movie","tv","all"):
+        rows=[c for c in cards if media=="all" or c["media_type"]==media][:120]
+        keys=[c["media_type"]+":"+str(c["id"]) for c in rows]
+        groups[media]={"new":keys,"popular":[],"rating":[],"votes":[],"seasons":[]}
+        for c,key in zip(rows,keys):
+            selected[key]=c
+    payload={"schema":1,"service":"russian","kind":"premieres","generated_at":api.now.isoformat(),
+             "source_updates":{k:v["at"] for k,v in stored.items()},
+             "items":list(selected.values()),"sections":groups,"diagnostics":diagnostics}
+    validate_payload(payload)
+    summary={"films":len(groups["movie"]["new"]),"series":len(groups["tv"]["new"]),
+             "poiskkino":sum("poiskkino" in c["stream_sources"] for c in selected.values()),
+             "tmdb":sum("tmdb_country" in c["stream_sources"] for c in selected.values()),
+             "lanes":diagnostics}
+    print("RUSSIAN_PREMIERES",json.dumps(summary,ensure_ascii=False),flush=True)
+    if not audit and selected:
+        write(OUT/"russian.json",payload)
+        state["national_slot"]=slot
+    return summary
+
 def main():
     parser=argparse.ArgumentParser()
     parser.add_argument("--audit",action="store_true")
@@ -386,12 +563,24 @@ def main():
     if not api.kp_key or not (api.tm_key or api.tm_token):
         raise SystemExit("Required API credentials missing")
     slot=str(now.date())+":"+str(now.hour//2)
+    national=build_russian_premieres(api,state,slot,args.audit)
     if not args.audit and state.get("slot")==slot:
-        print("Already processed current two-hour slot")
+        # A new national feed can be introduced without refetching streaming
+        # lanes or double-spending the existing slot's API budget.
+        state["matches"]={k:v for k,v in sorted(state.get("matches",{}).items(),key=lambda x:x[1]["at"],reverse=True)[:3500]}
+        write(STATE,state)
+        manifest=read(OUT/"manifest.json",{})
+        if national:
+            manifest["russian_premieres"]=national
+            write(OUT/"manifest.json",manifest)
+        print("Streaming slot already processed; national feed checked")
         return
     cache=state.setdefault("matches",{})
     old=state.setdefault("lanes",{})
     wide=args.audit or state.get("wide_slot")!=str(now.date())+":"+str(now.hour//12)
+    # 7 VOD digital lanes * 12 + 4 wide lanes * 7 * 2 + 7 STS
+    # + 2 national lanes * 12 = 171/day (173 on initial bootstrap).
+    rank_lane="popular" if now.hour<12 else "rating"
     start=(now.date()-dt.timedelta(days=120)).strftime("%d.%m.%Y")
     end=now.date().strftime("%d.%m.%Y")
     providers=tm_sources(api)
@@ -415,6 +604,8 @@ def main():
             ("rating",[("votes.kp","30-100000000"),("sortField","rating.kp"),("sortType","-1")])):
             for slug,service in SERVICES.items():
                 if not service[2] or (slug!="sts" and not wide) or (slug=="sts" and not args.audit and state.get("sts_date")==str(now.date())):
+                    continue
+                if slug!="sts" and not args.audit and lane not in ("recent",rank_lane):
                     continue
                 queries.append((slug,tag+"_"+lane,[("isSeries",is_series)]+filters))
     for slug,lane,query in queries:
@@ -472,6 +663,12 @@ def main():
     if all(("sts",lane) in all_kp for lane in ("digital",*lane_priority)):
         state["sts_date"]=str(now.date())
     manifest={"schema":1,"generated_at":now.isoformat(),"services":{}}
+    if national:
+        manifest["russian_premieres"]=national
+    else:
+        previous_national=read(OUT/"manifest.json",{}).get("russian_premieres")
+        if previous_national:
+            manifest["russian_premieres"]=previous_national
     for slug,service in SERVICES.items():
         tm_lanes,health=tm_data[slug]
         prior=old.setdefault(slug,{})

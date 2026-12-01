@@ -1,6 +1,6 @@
 /**
  * SURS Pro / Fixed & Configurable (Полный контроль над Главным экраном)
- * Версия: 4.0.34 (Hot Discovery 6.0 fresh data on upgrade)
+ * Версия: 4.0.35 (Hot Discovery 6.0 fresh data on upgrade)
  * Релиз: сбалансированный рейтинг 8+ с порогами 300/150 голосов; диагностика глубины и отбора.
  *   - Нормализация карточек Trakt (извлечение show/movie/episode, замена {release_year} реальным годом, TMDB-постеры).
  *   - Прямые кнопки на строке: [ ▲ ] на 1 шаг выше, [ ▼ ] на 1 шаг ниже, [ ⤒ В топ ], [ ✓ Вкл ], [ ··· ].
@@ -1406,14 +1406,14 @@ surs_new: '<svg fill="#ffffff" version="1.1" id="Capa_1" xmlns="http://www.w3.or
     // Never ship API credentials or confuse a network ID with availability.
     var STREAM_FEED_PREFIX='surs_stream_feed/';
     var STREAM_FEED_SLUGS={3827:'kinopoisk',2859:'premier',2493:'start',3923:'ivi',3871:'okko',4085:'kion',5806:'wink',3882:'more',1191:'tnt',806:'sts'};
-    var STREAM_FEED_NAMES={kinopoisk:'Кинопоиск',premier:'Premier',start:'Start',ivi:'Иви',okko:'Okko',kion:'KION',wink:'Wink',more:'More.TV (Архив)',tnt:'ТНТ (Сеть)',sts:'СТС (Сеть)'};
+    var STREAM_FEED_NAMES={kinopoisk:'Кинопоиск',premier:'Premier',start:'Start',ivi:'Иви',okko:'Okko',kion:'KION',wink:'Wink',more:'More.TV (Архив)',tnt:'ТНТ (Сеть)',sts:'СТС (Сеть)',russian:'Российские новинки'};
     var STREAM_FEED_SECTIONS={new:'Новинки',popular:'Популярное',rating:'По рейтингу',votes:'Самые оцениваемые',seasons:'Новые сезоны'};
     var STREAM_FEED_MEDIA={all:'Всё',movie:'Фильмы',tv:'Сериалы'};
     var STREAM_FEED_STORAGE='surs_streaming_discovery_v1',streamFeedMemory={},streamFeedWaiting={},streamFeedAttempt={};
     var STREAM_FEED_MAX_AGE=48*3600000,STREAM_FEED_TTL=30*60000;
     function streamFeedValid(feed,slug){
         if(!feed||feed.schema!==1||feed.service!==slug||!feed.sections||!Array.isArray(feed.items)||!feed.items.length||feed.items.length>1200)return false;
-        var kind=slug==='more'?'archive':(slug==='tnt'||slug==='sts'?'network':'vod');
+        var kind=slug==='russian'?'premieres':slug==='more'?'archive':(slug==='tnt'||slug==='sts'?'network':'vod');
         if(feed.kind!==kind)return false;
         var age=Date.now()-Date.parse(feed.generated_at||'');
         if(!isFinite(age)||age < -300000||age>STREAM_FEED_MAX_AGE)return false;
@@ -1421,6 +1421,12 @@ surs_new: '<svg fill="#ffffff" version="1.1" id="Capa_1" xmlns="http://www.w3.or
         if(!feed.items.every(function(c){
             if(!c||!c.id||!['movie','tv'].includes(c.media_type)||c.source!=='tmdb'||c.type!==c.media_type||typeof c.poster_path!=='string'||c.poster_path.charAt(0)!=='/'||!Array.isArray(c.stream_sources))return false;
             if(kind==='vod'&&!c.stream_sources.some(function(x){return x==='poiskkino'||x==='tmdb_provider';}))return false;
+            if(kind==='premieres'){
+                if(c.stream_country_ru!==true||!c.stream_sources.some(function(x){return x==='poiskkino'||x==='tmdb_country';}))return false;
+                var date=Date.parse(c.stream_date||''),dates=streamingDate(120);
+                if(!isFinite(date)||c.stream_date<dates.start||c.stream_date>dates.end)return false;
+                if(c.media_type==='movie'&&!(Number(c.stream_runtime)>=40)&&c.stream_runtime_evidence!=='tmdb_discover_filter')return false;
+            }
             if(c.media_type==='movie'&&Number(c.stream_runtime)>0&&Number(c.stream_runtime)<40)return false;
             var key=c.media_type+':'+c.id;if(seen[key])return false;seen[key]=true;return true;
         }))return false;
@@ -1503,12 +1509,17 @@ surs_new: '<svg fill="#ffffff" version="1.1" id="Capa_1" xmlns="http://www.w3.or
         return feed.sections[media][lane].map(function(k){return cards[k];}).filter(Boolean);
     }
     function streamFeedTitle(slug,media,lane){
+        if(slug==='russian')return media==='movie'?'Российские фильмы (Новинки)':media==='tv'?'Российские сериалы (Новинки)':'Российские новинки';
         return STREAM_FEED_NAMES[slug]+' · '+STREAM_FEED_MEDIA[media]+' · '+STREAM_FEED_SECTIONS[lane];
     }
     function streamFeedRoute(slug,media,lane){return STREAM_FEED_PREFIX+slug+'/'+media+'/'+lane;}
     // If the feed is unreachable, VOD fallback uses only actual TMDB providers.
     // No silent network fallback for the seven online cinemas.
     function streamFeedFallback(slug,media,lane,owner,done){
+        if(slug==='russian'){
+            if(lane!=='new'||media==='all')return done([]);
+            return getShelfLoader(media==='movie'?'rus_movies':'rus_tv',owner,{},true)(function(data){done(data&&data.results||[]);});
+        }
         var service=russianStreaming.find(function(x){return STREAM_FEED_SLUGS[x.id]===slug;});
         if(!service||lane==='seasons'||(slug==='more'&&lane==='new'))return done([]);
         var networkOnly=slug==='tnt'||slug==='sts'||slug==='more';
@@ -1555,6 +1566,7 @@ surs_new: '<svg fill="#ffffff" version="1.1" id="Capa_1" xmlns="http://www.w3.or
     function streamFeedCatalog(params,owner,ok,fail){
         var match=/^surs_stream_feed\/([a-z]+)\/(all|movie|tv)\/(new|popular|rating|votes|seasons)$/.exec(params.url||'');
         if(!match||!Object.prototype.hasOwnProperty.call(STREAM_FEED_NAMES,match[1]))return typeof fail==='function'&&fail();
+        if(match[1]==='russian'&&(match[2]==='all'||match[3]!=='new'))return typeof fail==='function'&&fail();
         var slug=match[1],media=match[2],lane=match[3],page=Math.max(1,Number(params.page)||1);
         var session=params._sursStreamSession;
         function publish(list,status){
@@ -1567,7 +1579,10 @@ surs_new: '<svg fill="#ffffff" version="1.1" id="Capa_1" xmlns="http://www.w3.or
         }
         if(session&&session.url===params.url)return publish(session.items,session.status);
         streamFeedLoad(slug,owner,function(feed,status){
-            if(feed)return publish(streamFeedRows(feed,media,lane),status);
+            if(feed){
+                var rows=streamFeedRows(feed,media,lane);
+                if(slug!=='russian'||rows.length)return publish(rows,status);
+            }
             streamFeedFallback(slug,media,lane,owner,function(list){publish(list,'tmdb_fallback');});
         });
     }
@@ -3112,7 +3127,7 @@ surs_new: '<svg fill="#ffffff" version="1.1" id="Capa_1" xmlns="http://www.w3.or
     function shelfTimeout(id) {
         if (id === 'us_new_8') return 8500;
         if (id === 'hot_us_new' || id === 'hot_docs_new') return 4500;
-        if (/^stream_(kinopoisk|premier|start|ivi|okko|kion|wink)$/.test(id)) return 9500;
+        if (/^stream_(kinopoisk|premier|start|ivi|okko|kion|wink)$/.test(id)||id==='rus_movies'||id==='rus_tv') return 9500;
     if (id === 'kp_new_8') return 8000;
         if (/^(hdrezka_|ext_hdrezka_)/i.test(id)) return 11000;
         if (/^(trakt_|ext_Trakt)/i.test(id)) return 5500;
@@ -3347,7 +3362,7 @@ surs_new: '<svg fill="#ffffff" version="1.1" id="Capa_1" xmlns="http://www.w3.or
                     job.callbacks.forEach(function(fn){try{fn(data);}catch(e){}});
                     rusPumpDetails();
                 }
-                try{job.owner.get('movie/'+job.key,{},finish,function(){finish(null);},{life:86400000});}
+                try{job.owner.get('movie/'+job.key,{},finish,function(){finish(null);},{life:1440});}
                 catch(e){finish(null);}
             })(rusDetailQueue.shift());
         }
@@ -3432,7 +3447,16 @@ surs_new: '<svg fill="#ffffff" version="1.1" id="Capa_1" xmlns="http://www.w3.or
     }
 
     // Генераторы конкретных рядов
-    function getShelfLoader(shelfId, owner, params) {
+    function getShelfLoader(shelfId, owner, params, legacyRussian) {
+        if(!legacyRussian&&(shelfId==='rus_movies'||shelfId==='rus_tv'))return function(callback){
+            var media=shelfId==='rus_movies'?'movie':'tv',url=streamFeedRoute('russian',media,'new');
+            streamFeedLoad('russian',owner,function(feed,status){
+                var list=feed?streamFeedRows(feed,media,'new'):[];
+                if(list.length)return callback({title:streamFeedTitle('russian',media,'new'),source:'SURS',
+                    url:url,page:1,total_pages:Math.ceil(list.length/20),total_results:list.length,results:list.slice(0,40)});
+                getShelfLoader(shelfId,owner,params,true)(callback);
+            });
+        };
         if(shelfId==='rus_movies')return function(callback){rusMovieLoad(owner,params,1,3,callback);};
         owner = adaptiveShelfOwner(shelfId, owner);
         // РЯД 1: Кнопки навигации
@@ -4533,7 +4557,7 @@ surs_new: '<svg fill="#ffffff" version="1.1" id="Capa_1" xmlns="http://www.w3.or
         var resolved = /\/surs\.js(?:[?#]|$)/.test(baseUrl);
         script.src = resolved ?
             baseUrl.replace(/\/surs\.js(?=[?#]|$)/, '/surs-editor.js') :
-            'https://cdn.jsdelivr.net/gh/Alexgood321/lampa-plugins@main/surs-editor.js?v=4.0.34';
+            'https://cdn.jsdelivr.net/gh/Alexgood321/lampa-plugins@main/surs-editor.js?v=4.0.35';
         script.async = true;
         var completed = false, timer;
         function done(error) {
@@ -5030,7 +5054,7 @@ surs_new: '<svg fill="#ffffff" version="1.1" id="Capa_1" xmlns="http://www.w3.or
         ['SURS','SURS NEW','SURS RUS'].forEach(function(key) {
             registered[key] = !!sursOwnedSources && api[key] === sursOwnedSources[key];
         });
-        return {version:'4.0.34', ready:!!window.plugin_surs_fixed_ready,
+        return {version:'4.0.35', ready:!!window.plugin_surs_fixed_ready,
             registered:registered, selected:Lampa.Storage.get('source'),
             active:active && active.source || '', loader:record && record.source || '',
             state:record && record.state || 'NOT_OBSERVED', delivered_rows:record && record.rows || 0,
@@ -5289,7 +5313,7 @@ surs_new: '<svg fill="#ffffff" version="1.1" id="Capa_1" xmlns="http://www.w3.or
             window.SURS_PERFORMANCE.init_ms = Date.now() - initStartedAt;
             scheduleSursBootRecovery();
             kp8PreloadEnabledSource();
-            console.log('SURS Pro v4.0.34 (Hot Discovery 6.0) успешно инициализирован.');
+            console.log('SURS Pro v4.0.35 (Hot Discovery 6.0) успешно инициализирован.');
         } catch(err) {
             console.error('[SURS] Ошибка запуска, повторная попытка:', err);
             if (window.surs_retry_count++ < 10) {
@@ -5321,7 +5345,7 @@ surs_new: '<svg fill="#ffffff" version="1.1" id="Capa_1" xmlns="http://www.w3.or
         hotDiagnostics: function(){return window.SURS_PERFORMANCE.hot_us||{};},
         openHotDiagnostics: openHotDiagnostics,
         lifecycleDiagnostics: sursLifecycleDiagnostics,
-        version: '4.0.34'
+        version: '4.0.35'
     };
 
     // Запуск плагина с поддержкой как ранней, так и поздней загрузки

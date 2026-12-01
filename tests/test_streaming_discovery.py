@@ -29,6 +29,25 @@ class Streaming(unittest.TestCase):
         self.assertIsNone(api.request("https://example.invalid","/",[],{},"kp"))
         self.assertEqual(api.kp_calls,0)
 
+    def test_national_country_dates_runtime_and_dedupe(self):
+        today=dt.date(2026,12,1)
+        row={"countries":[{"name":"Россия"}],"premiere":{"russia":"2026-10-01","digital":"2026-12-20"}}
+        self.assertTrue(sd.russian_country(row))
+        self.assertFalse(sd.russian_country({"countries":[{"name":"США"}]}))
+        self.assertEqual(sd.recent_premiere(row,today),(dt.date(2026,10,1),"russia"))
+        base={"id":1,"title":"Кино","release_date":"2026-11-01","poster_path":"/p.jpg"}
+        self.assertIsNone(sd.national_tm_card(dict(base,runtime=20),"movie",today))
+        self.assertIsNone(sd.national_tm_card(dict(base,origin_country=["US"]),"movie",today))
+        card=sd.national_tm_card(base,"movie",today)
+        self.assertIsNone(card["stream_runtime"])
+        self.assertEqual(card["stream_runtime_evidence"],"tmdb_discover_filter")
+        kp=dict(card,stream_sources=["poiskkino"],stream_runtime=80,stream_date="2026-10-01",stream_date_kind="russian_russia")
+        merged=sd.national_merge([card,kp],today)
+        self.assertEqual(len(merged),1)
+        self.assertEqual(merged[0]["stream_date"],"2026-10-01")
+        self.assertEqual(set(merged[0]["stream_sources"]),{"poiskkino","tmdb_country"})
+        self.assertEqual(sd.national_merge([dict(card,stream_date="2026-12-02")],today),[])
+
     def test_match(self):
         row={"name":"Тест","year":2026,"isSeries":False}
         self.assertTrue(sd.valid_candidate(row,{"id":1,"title":"Тест","release_date":"2026-03-01"},"movie"))
