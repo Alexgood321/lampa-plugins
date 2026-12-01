@@ -37,7 +37,7 @@ FIELDS = ("id","name","alternativeName","enName","year","type","isSeries",
           "genres","poster","description","shortDescription","countries")
 CAP = 60
 KP_DAILY = 150
-QUALITY_VERSION = 3
+QUALITY_VERSION = 4
 TM_RUN = 1600
 UTC = dt.timezone.utc
 
@@ -77,6 +77,21 @@ def kind(row):
 
 def names(row):
     return {norm(row.get(k)) for k in ("name","alternativeName","enName") if norm(row.get(k))}
+
+def is_animation(row):
+    """Recognize TMDB Animation and PoiskKino cartoon/anime types and genres."""
+    if row.get("stream_is_animation") is True:
+        return True
+    if norm(row.get("type")) in {"cartoon","animatedseries","anime","animation","мультфильм","мультсериал","аниме"}:
+        return True
+    if any(str(g)=="16" for g in (row.get("genre_ids") or [])):
+        return True
+    genres={"мультфильм","мультсериал","мультфильмы","анимация","аниме","animation","animated","cartoon","anime"}
+    return any(str(g.get("id"))=="16" or norm(g.get("name")) in genres
+               for g in (row.get("genres") or []) if isinstance(g,dict))
+
+def streaming_live_action(card):
+    return card.get("stream_is_animation") is False and not is_animation(card)
 
 def short(row):
     if kind(row) != "movie":
@@ -217,7 +232,7 @@ def normalize(card,media,kp=None,source="tmdb_provider"):
         out["genre_ids"]=[x["id"] for x in (card.get("genres") or []) if isinstance(x,dict) and x.get("id")]
     out.update({"source":"tmdb","type":media,"media_type":media,"title":title,"name":title,
                 "stream_sources":[source],"stream_date":date,"stream_date_kind":"first_release",
-                "stream_runtime":runtime or None})
+                "stream_runtime":runtime or None,"stream_is_animation":is_animation(card) or is_animation(kp)})
     if kp:
         evidence=russian_origin(card,kp=kp)
         if evidence:
@@ -432,7 +447,7 @@ def collect_tm(api,service,providers,wide):
         if category!="vod" and media=="movie":
             continue
         base=[("watch_region","RU"),("with_watch_providers",str(provider["provider_id"])),("with_watch_monetization_types","flatrate|free|ads")] if provider else [("with_networks",str(network))]
-        base.append(("with_origin_country","RU"))
+        base.extend([("with_origin_country","RU"),("without_genres","16")])
         field="release_date" if media=="movie" else "first_air_date"
         date_filters=[(field+".gte",str(now-dt.timedelta(days=120))),(field+".lte",str(now)),("sort_by",field+".desc")]
         if media=="movie":
@@ -453,13 +468,13 @@ def collect_tm(api,service,providers,wide):
                 continue
             result[label]=[]
             for hit in data.get("results",[])[:20]:
-                if not russian_origin(hit,filtered=True):
+                if not russian_origin(hit,filtered=True) or is_animation(hit):
                     continue
                 card=hit
                 if lane=="seasons":
                     card=api.tm("/tv/"+str(hit["id"])) or {}
                 evidence=russian_origin(card,filtered=True)
-                if not evidence:
+                if not evidence or is_animation(card):
                     continue
                 entry=normalize(card,media,source="tmdb_provider" if provider else ("tmdb_archive" if category=="archive" else "tmdb_network"))
                 if entry:
@@ -482,8 +497,11 @@ def validate_payload(payload):
             raise ValueError("Invalid or duplicate card")
         if payload["kind"]=="vod" and not set(c["stream_sources"]) & {"poiskkino","tmdb_provider"}:
             raise ValueError("Network-only content in VOD catalog")
-        if payload.get("quality_version")==QUALITY_VERSION and slug in SERVICES and not origin_verified(c):
-            raise ValueError("Unverified Russian production country")
+        if payload.get("quality_version")==QUALITY_VERSION and slug in SERVICES:
+            if not origin_verified(c):
+                raise ValueError("Unverified Russian production country")
+            if not streaming_live_action(c):
+                raise ValueError("Animation or unverified animation metadata in Russian streaming catalog")
         if payload.get("quality_version")==QUALITY_VERSION and payload["kind"]=="vod":
             if c.get("stream_platform")!=slug or not c.get("stream_platform_evidence"):
                 raise ValueError("Missing platform provenance")
@@ -756,7 +774,7 @@ def main():
         # Do not re-publish licensed imports from the previous unfiltered lanes.
         for lanes in state.get("lanes",{}).values():
             for lane in lanes.values():
-                lane["cards"]=[c for c in lane.get("cards",[]) if origin_verified(c)]
+                lane["cards"]=[c for c in lane.get("cards",[]) if origin_verified(c) and streaming_live_action(c)]
         state["quality_version"]=QUALITY_VERSION
     national=build_russian_premieres(api,state,slot,args.audit)
     if not args.audit and state.get("slot")==slot:
@@ -810,7 +828,7 @@ def main():
         if not raw or not isinstance(raw.get("docs"),list):
             print("KP_LANE",slug,lane,"error")
             continue
-        candidates=[r for r in raw["docs"] if r.get("id") and exact_watch(r,name) and russian_country(r) and kind(r) and not short(r)]
+        candidates=[r for r in raw["docs"] if r.get("id") and exact_watch(r,name) and russian_country(r) and kind(r) and not short(r) and not is_animation(r)]
         all_kp[(slug,lane)]=candidates
         print("KP_LANE",slug,lane,"returned",len(raw["docs"]),"eligible",len(candidates))
     # TMDB provider/network lanes first, with a bounded request budget.
@@ -843,7 +861,7 @@ def main():
             return key,None
     with cf.ThreadPoolExecutor(max_workers=8) as pool:
         for key,card in pool.map(work,tasks.items()):
-            if card and origin_verified(card):
+            if card and origin_verified(card) and streaming_live_action(card):
                 resolved[key]=card
     for (slug,lane),rows in all_kp.items():
         cards=[resolved[k] for r in rows if (k:=str(r["id"])+":"+kind(r)) in resolved]
@@ -873,7 +891,7 @@ def main():
             if cards or not previous:
                 prior[label]={"at":now.isoformat(),"cards":cards}
         usable=[dict(x,stream_observed_at=lane["at"]) for lane in prior.values() if now.timestamp()-dt.datetime.fromisoformat(lane["at"]).timestamp()<=48*3600 for x in lane.get("cards",[])]
-        merged=merge_cards([c for c in usable if origin_verified(c)])
+        merged=merge_cards([c for c in usable if origin_verified(c) and streaming_live_action(c)])
         previous_file=read(OUT/(slug+".json"),{})
         previous_items={(x.get("media_type"),x.get("id")):x for x in previous_file.get("items",[])}
         for card in merged:
