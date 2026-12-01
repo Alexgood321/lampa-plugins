@@ -4082,7 +4082,7 @@ surs_new: '<svg fill="#ffffff" version="1.1" id="Capa_1" xmlns="http://www.w3.or
                 d.setUTCDate(d.getUTCDate() - 120);
                 var start = d.toISOString().slice(0,10);
                 var url = 'discover/' + (movie ? 'movie' : 'tv') +
-                    '?with_origin_country=RU&sort_by=' + field + '.desc&' +
+                    '?with_origin_country=RU&without_genres=16&sort_by=' + field + '.desc&' +
                     field + '.gte=' + start + '&' + field + '.lte=' + end +
                     '&vote_count.gte=' + (movie ? 1 : 0);
                 var pages = {}, waiting = 0, finished = false, expanded = false;
@@ -4093,7 +4093,7 @@ surs_new: '<svg fill="#ffffff" version="1.1" id="Capa_1" xmlns="http://www.w3.or
                     [1,2,3].forEach(function(page) {
                         if (!pages[page]) return;
                         pages[page].results.forEach(function(item) {
-                            if (!item || item.id == null || seen[item.id]) return;
+                            if (!item || item.id == null || seen[item.id] || streamIsAnimation(item)) return;
                             var date = movie ? item.release_date : item.first_air_date;
                             if (date && (date < start || date > end)) return;
                             seen[item.id] = true;
