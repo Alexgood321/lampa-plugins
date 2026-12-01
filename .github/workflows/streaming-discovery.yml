@@ -1,0 +1,67 @@
+name: SURS Streaming Discovery
+on:
+  pull_request:
+    paths:
+      - scripts/streaming-discovery.py
+      - tests/test_streaming_discovery.py
+      - .github/workflows/streaming-discovery.yml
+  push:
+    branches: [main]
+    paths:
+      - scripts/streaming-discovery.py
+      - tests/test_streaming_discovery.py
+      - .github/workflows/streaming-discovery.yml
+  schedule:
+    - cron: '43 */2 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: streaming-discovery-${{ github.event_name == 'pull_request' && github.event.pull_request.number || 'main' }}
+  cancel-in-progress: false
+jobs:
+  audit:
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -m unittest discover -s tests -p test_streaming_discovery.py
+      - name: Live API audit (no publication)
+        env:
+          POISKKINO_API_KEY: ${{ secrets.POISKKINO_API_KEY }}
+          TMDB_READ_ACCESS_TOKEN: ${{ secrets.TMDB_READ_ACCESS_TOKEN }}
+          TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
+        run: python3 scripts/streaming-discovery.py --audit
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: streaming-discovery-audit
+          path: streaming-discovery-audit.json
+  publish:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - run: python3 -m unittest discover -s tests -p test_streaming_discovery.py
+      - name: Generate catalog snapshots
+        env:
+          POISKKINO_API_KEY: ${{ secrets.POISKKINO_API_KEY }}
+          TMDB_READ_ACCESS_TOKEN: ${{ secrets.TMDB_READ_ACCESS_TOKEN }}
+          TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
+        run: python3 scripts/streaming-discovery.py
+      - name: Publish only generated streaming data
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          test -f data/streaming-discovery/manifest.json || exit 0
+          git add data/streaming-discovery
+          git diff --cached --quiet && exit 0
+          git commit -m 'data(streaming): refresh Russian streaming catalogs [skip ci]'
+          git push origin HEAD:main
