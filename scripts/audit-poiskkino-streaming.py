@@ -6,7 +6,7 @@ import sys
 import urllib.parse
 import urllib.request
 import urllib.error
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 
 BASE = "https://eu-api.poiskkino.dev"
 KEY = os.environ.get("POISKKINO_API_KEY", "").strip()
@@ -17,7 +17,7 @@ SERVICES = {
     "PREMIER": ("partners-titles-7", ("PREMIER", "Premier")),
     "Иви": ("partners-titles-2", ("Иви", "IVI", "ivi")),
     "KION": ("partners-titles-4", ("KION", "КИОН")),
-    "Кинопоиск": (None, ("Кинопоиск", "Кинопоиск HD", "Kinopoisk")),
+    "Кинопоиск": (None, ("Kinopoisk HD",)),
 }
 FIELDS = ("id","name","year","type","isSeries","externalId","rating","votes",
           "premiere","watchability","lists","movieLength","poster","updatedAt")
@@ -64,11 +64,12 @@ def summarize(status, data):
     def has(d,field):
         return bool(d.get(field))
     result["sample_metadata"] = {
+        "exact_platforms": sorted({x.get("name") for d in records for x in (d.get("watchability") or {}).get("items",[]) if isinstance(x,dict) and x.get("name")}),
         "tmdb_ids":sum(bool((d.get("externalId") or {}).get("tmdb")) for d in records),
         "digital_dates":sum(bool((d.get("premiere") or {}).get("digital")) for d in records),
         "watchability":sum(bool((d.get("watchability") or {}).get("items")) for d in records),
-        "films":sum(d.get("isSeries") is False or d.get("type") in ("movie","cartoon") for d in records),
-        "series":sum(d.get("isSeries") is True or d.get("type") in ("tv-series","animated-series") for d in records),
+        "films":sum(d.get("isSeries") is False for d in records),
+        "series":sum(d.get("isSeries") is True for d in records),
     }
     result["examples"] = [{"id":d.get("id"),"name":d.get("name"),"year":d.get("year"),
         "type":d.get("type"),"tmdb":(d.get("externalId") or {}).get("tmdb"),
@@ -90,19 +91,24 @@ def main():
     # One unfiltered request distinguishes a functioning search route from
     # a filter that silently returns no records.
     report["control"] = summarize(*query("/v1.5/movie",common))
+    exact = {"Wink":"Wink","Okko":"Okko","START":"START","PREMIER":"PREMIER","Иви":"Иви","KION":"КИОН","Кинопоиск":"Kinopoisk HD"}
+    now = datetime.now(timezone.utc)
+    date_range = (now-timedelta(days=120)).strftime("%d.%m.%Y")+"-"+now.strftime("%d.%m.%Y")
+    report["collection_inventory"] = summarize(*query("/v1.5/list",[("limit","250")]))
     for name,(slug,aliases) in SERVICES.items():
         row = {}
-        if slug:
-            row["list_detail"] = summarize(*query("/v1.5/list/"+slug))
-            row["list_movies"] = summarize(*query("/v1.5/movie",common+[("lists",slug)]))
-            row["list_recent"] = summarize(*query("/v1.5/movie",common+[("lists",slug),
-                ("year",str(datetime.now(timezone.utc).year-1)+"-"+str(datetime.now(timezone.utc).year)),
-                ("sortField","year"),("sortType","-1")]))
-        row["watchability"] = {}
-        for alias in aliases:
-            row["watchability"][alias] = summarize(*query("/v1.5/movie",common+[("watchability.items.name",alias)]))
+        platform = [("watchability.items.name",exact[name])]
+        for label,filters in (
+            ("catalog",[]),
+            ("films",[("isSeries","false")]),
+            ("series",[("isSeries","true")]),
+            ("digital_120d",[("premiere.digital",date_range),("sortField","premiere.digital"),("sortType","-1")]),
+            ("recent_year",[("year",str(now.year)),("sortField","year"),("sortType","-1")]),
+        ):
+            row[label] = summarize(*query("/v1.5/movie",common+platform+filters+[("withCount","true")]))
         report["services"][name] = row
         print(name, json.dumps(row,ensure_ascii=False),flush=True)
+    print("COLLECTION_INVENTORY", json.dumps(report["collection_inventory"],ensure_ascii=False),flush=True)
     report["requests"] = calls
     with open("poiskkino-streaming-audit.json","w",encoding="utf-8") as file:
         json.dump(report,file,ensure_ascii=False,indent=2)
