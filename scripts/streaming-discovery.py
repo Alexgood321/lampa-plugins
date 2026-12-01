@@ -369,7 +369,7 @@ def validate_payload(payload):
         if payload["kind"]=="premieres":
             if c.get("stream_country_ru") is not True or not day(c.get("stream_date")):
                 raise ValueError("Unverified Russian premiere")
-            if c["media_type"]=="movie" and number(c.get("stream_runtime"))<40:
+            if c["media_type"]=="movie" and number(c.get("stream_runtime"))<40 and c.get("stream_runtime_evidence")!="tmdb_discover_filter":
                 raise ValueError("Unverified movie runtime")
         if c["media_type"]=="movie" and 0<number(c.get("stream_runtime"))<40:
             raise ValueError("Short film in catalog")
@@ -417,7 +417,6 @@ def national_tm_card(row,media,today):
     if media=="movie":
         if runtime and runtime<40:
             return None
-        row=dict(row,runtime=runtime or 40)
     card=normalize(row,media,source="tmdb_country")
     date=day(card.get("stream_date")) if card else None
     if not card or not date or not today-dt.timedelta(days=120)<=date<=today:
@@ -433,7 +432,7 @@ def national_merge(rows,today):
         date=day(card.get("stream_date"))
         if not card.get("stream_country_ru") or not date or not today-dt.timedelta(days=120)<=date<=today:
             continue
-        if card["media_type"]=="movie" and number(card.get("stream_runtime"))<40:
+        if card["media_type"]=="movie" and number(card.get("stream_runtime"))<40 and card.get("stream_runtime_evidence")!="tmdb_discover_filter":
             continue
         key=(card["media_type"],card["id"])
         old=groups.get(key)
@@ -523,6 +522,8 @@ def build_russian_premieres(api,state,slot,audit=False):
             if page>=number(raw.get("total_pages")):
                 break
         if complete:
+            stored[lane]={"at":api.now.isoformat(),"cards":cards}
+        elif cards and not stored.get(lane):
             stored[lane]={"at":api.now.isoformat(),"cards":cards}
         diagnostics[lane]={"status":"ok" if complete else "partial","matched":len(cards)}
     usable=[dict(c,stream_observed_at=value["at"]) for value in stored.values()
@@ -664,6 +665,10 @@ def main():
     manifest={"schema":1,"generated_at":now.isoformat(),"services":{}}
     if national:
         manifest["russian_premieres"]=national
+    else:
+        previous_national=read(OUT/"manifest.json",{}).get("russian_premieres")
+        if previous_national:
+            manifest["russian_premieres"]=previous_national
     for slug,service in SERVICES.items():
         tm_lanes,health=tm_data[slug]
         prior=old.setdefault(slug,{})
