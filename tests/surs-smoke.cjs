@@ -1522,7 +1522,7 @@ function streamFixture(slug='wink',count=41){
         const keys=cards.filter(c=>media==='all'||c.type===media).map(c=>c.type+':'+c.id);
         sections[media]={new:keys,popular:keys,rating:keys,votes:keys,seasons:keys.filter(k=>k.startsWith('tv:'))};
     }
-    return {schema:1,quality_version:4,kind:'vod',service:slug,generated_at:new Date().toISOString(),items:cards,sections,source_updates:{}};
+    return {schema:1,quality_version:5,kind:'vod',service:slug,generated_at:new Date().toISOString(),items:cards,sections,source_updates:{}};
 }
 test('national premieres share one server feed, preserve both shelves and native pagination',()=>{
     const app=boot({saved:[{id:'rus_movies',enabled:true},{id:'rus_tv',enabled:true}]});
@@ -1560,6 +1560,24 @@ test('national rejects old and unverified feeds, falls back only to digital rele
     assert.equal(row.url,'surs_stream_feed/russian/movie/new');
     assert.equal(row.results[0].id,11);
     assert.ok(calls.every(x=>x.includes('with_release_type=4')));
+});
+test('national cached hybrid and animation cannot appear in fallback, family films remain',()=>{
+    const app=boot({saved:[{id:'rus_movies',enabled:true}]});
+    app.Lampa.Reguest=function(){this.silent=(url,ok)=>{
+        const f=streamFixture('russian',2);f.kind='premieres';
+        f.items[0].title='Смешарики: Сквозь вселенные';f.items[0].genre_ids=[878,12,35,10751];ok(f);
+    };};
+    const date=new Date().toISOString().slice(0,10),calls=[];
+    app.Lampa.Api.sources.SURS.get=(url,p,ok)=>{calls.push(url);ok({results:[
+        {id:1427128,title:'Смешарики: Сквозь вселенные',genre_ids:[10751],poster_path:'/p',release_date:date},
+        {id:12,title:'Мультфильм',genre_ids:[16],poster_path:'/p',release_date:date},
+        {id:13,title:'Семейный фильм',genre_ids:[10751],poster_path:'/p',release_date:date}
+    ]});};
+    const row=app.getMain()[0];
+    assert.deepEqual(Array.from(row.results,c=>c.id),[13]);
+    assert.ok(calls.every(x=>x.includes('without_genres=16')));
+    let catalog;app.Lampa.Api.sources.SURS.list({url:row.url,page:1},x=>catalog=x,()=>{throw Error('catalog failed');});
+    assert.deepEqual(Array.from(catalog.results,c=>c.id),[13]);
 });
 test('national empty validated catalog does not resurrect theatrical releases',()=>{
     const app=boot({saved:[{id:'rus_movies',enabled:true}]});
