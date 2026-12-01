@@ -10,8 +10,24 @@ spec.loader.exec_module(sd)
 class Streaming(unittest.TestCase):
     def test_services(self):
         self.assertEqual(len(sd.SERVICES),10)
-        self.assertEqual(len([s for s in sd.SERVICES.values() if s[2]]),7)
+        self.assertEqual(len([s for s in sd.SERVICES.values() if s[2]]),8)
         self.assertEqual(sd.SERVICES["more"][4],"archive")
+
+    def test_payload_validation(self):
+        item=sd.normalize({"id":8,"name":"Сериал","first_air_date":"2026-10-01","poster_path":"/p.jpg"},"tv")
+        payload={"schema":1,"service":"wink","kind":"vod","items":[item],"sections":sd.sections([item],dt.date(2026,12,1))}
+        self.assertTrue(sd.validate_payload(payload))
+        payload["items"][0]["stream_sources"]=["tmdb_network"]
+        with self.assertRaises(ValueError):
+            sd.validate_payload(payload)
+
+    def test_daily_budget(self):
+        state={}
+        api=sd.API(state,dt.datetime(2026,12,1,tzinfo=dt.timezone.utc))
+        self.assertEqual(state["budget"]["calls"],128)
+        state["budget"]["calls"]=180
+        self.assertIsNone(api.request("https://example.invalid","/",[],{},"kp"))
+        self.assertEqual(api.kp_calls,0)
 
     def test_match(self):
         row={"name":"Тест","year":2026,"isSeries":False}
