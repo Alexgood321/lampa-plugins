@@ -1,6 +1,6 @@
 /**
 * SURS Pro / Fixed & Configurable (Полный контроль над Главным экраном)
-* Версия: 4.0.35 (Hot Discovery 6.0 fresh data on upgrade)
+* Версия: 4.0.36 (Hot Discovery 6.0 fresh data on upgrade)
 * Релиз: сбалансированный рейтинг 8+ с порогами 300/150 голосов; диагностика глубины и отбора.
 *   - Нормализация карточек Trakt (извлечение show/movie/episode, замена {release_year} реальным годом, TMDB-постеры).
 *   - Прямые кнопки на строке: [ ▲ ] на 1 шаг выше, [ ▼ ] на 1 шаг ниже, [ ⤒ В топ ], [ ✓ Вкл ], [ ··· ].
@@ -1597,56 +1597,151 @@ if(feed)return deliver(streamFeedRows(feed,'all','new'));
 streamFeedFallback(slug,'all','new',owner,deliver);
 });
 }
-function openRussianStreamingService(service,slug){
-function back(){if(Lampa.Controller&&Lampa.Controller.toggle)Lampa.Controller.toggle('content');}
-function showSections(media){
-var lanes=Object.keys(STREAM_FEED_SECTIONS).filter(function(lane){
-return !(media==='movie'&&lane==='seasons')&&!(slug==='more'&&(lane==='new'||lane==='seasons'));
+
+var STREAM_HOME_PREFIX='surs_stream_home/',STREAM_WORLD_PREFIX='surs_stream_world/';
+function streamHomeService(url){
+var m=/^surs_stream_home\/(\d+)$/.exec(String(url||''));
+return m?globalStreaming.concat(russianStreaming).find(function(s){return s.id===Number(m[1]);}):null;
+}
+function streamServiceName(service){
+var slug=STREAM_FEED_SLUGS[service.id];
+return slug?STREAM_FEED_NAMES[slug]:service.title;
+}
+function streamWorldRoute(id,media,lane){return STREAM_WORLD_PREFIX+id+'/'+media+'/'+lane;}
+function streamWorldTitle(service,media,lane){
+return streamServiceName(service)+' · '+(media==='all'?STREAM_FEED_SECTIONS[lane]:STREAM_FEED_MEDIA[media]+' · '+STREAM_FEED_SECTIONS[lane]);
+}
+function streamWorldCatalog(params,owner,ok,fail){
+var m=/^surs_stream_world\/(\d+)\/(all|movie|tv)\/(new|popular|rating|votes|seasons)$/.exec(String(params.url||''));
+var service=m&&globalStreaming.find(function(s){return s.id===Number(m[1]);});
+if(!service||m[3]==='seasons'&&m[2]!=='tv')return typeof fail==='function'&&fail();
+var media=m[2],lane=m[3],page=Math.max(1,Math.floor(Number(params.page)||1)),types=media==='all'?['movie','tv']:[media];
+var remaining=types.length,items=[],pages=0,total=0,ended=false,networkUsed=false;
+var seen=Object.create(null),proxy=adaptiveShelfOwner('stream_world_catalog',owner);
+var timer=setTimeout(finish,8500);
+function finish(){
+if(ended)return;ended=true;clearTimeout(timer);
+var field=lane==='rating'?'vote_average':lane==='votes'?'vote_count':'popularity';
+items.sort(function(a,b){
+if(lane==='new'||lane==='seasons'){
+var da=lane==='seasons'?a.stream_season_date:a.release_date||a.first_air_date;
+var db=lane==='seasons'?b.stream_season_date:b.release_date||b.first_air_date;
+return String(db||'').localeCompare(String(da||''));
+}
+return (Number(b[field])||0)-(Number(a[field])||0);
 });
-Lampa.Select.show({title:STREAM_FEED_NAMES[slug]+' · '+STREAM_FEED_MEDIA[media],
-items:lanes.map(function(lane){return {title:STREAM_FEED_SECTIONS[lane],action:function(){
-Lampa.Activity.push({url:streamFeedRoute(slug,media,lane),title:streamFeedTitle(slug,media,lane),
-component:'category_full',source:'SURS',card_type:'true',page:1});
-}};}),onSelect:function(item){item.action();},onBack:showTypes});
+ok({source:'SURS',url:params.url,title:streamWorldTitle(service,media,lane)+(networkUsed?' · включая оригиналы сети':''),
+page:page,total_pages:Math.min(500,pages),total_results:total,results:items,
+stream_network_fallback:networkUsed});
 }
-function showTypes(){
-var types=(slug==='tnt'||slug==='more')?['tv']:['all','movie','tv'];
-Lampa.Select.show({title:STREAM_FEED_NAMES[slug],items:types.map(function(media){
-return {title:STREAM_FEED_MEDIA[media],action:function(){showSections(media);}};
-}),onSelect:function(item){item.action();},onBack:back});
+function add(c,type,network){
+if(!c||!c.id)return;
+var key=type+':'+c.id;if(seen[key])return;seen[key]=true;
+var copy=Object.assign({},c,{source:'tmdb',type:type,media_type:type,stream_sources:[network?'tmdb_network':'tmdb_provider']});
+
+if(type==='tv'){copy.original_name=copy.original_name||copy.name||copy.title;copy.name=copy.name||copy.title;}
+else if(copy.original_name)delete copy.original_name;
+items.push(copy);
 }
-showTypes();
+types.forEach(function(type){
+var settled=false,retried=false;
+function done(){if(settled||ended)return;settled=true;if(--remaining===0)finish();}
+function seasonDetails(list,network){
+var dates=streamingDate(45),queue=list.slice(0,12),active=0,processed=0;
+if(!queue.length)return done();
+function pump(){
+if(ended||settled)return;
+while(active<3&&queue.length){
+(function(card){
+active++;var returned=false;
+var watchdog=setTimeout(function(){receive(null);},2200);
+function receive(data){
+if(returned||ended||settled)return;returned=true;clearTimeout(watchdog);active--;processed++;
+var seasons=data&&Array.isArray(data.seasons)?data.seasons:[];
+var recent=seasons.filter(function(s){return Number(s.season_number)>=2&&s.air_date>=dates.start&&s.air_date<=dates.end;}).sort(function(a,b){return b.air_date.localeCompare(a.air_date);})[0];
+if(recent&&Number(data.id)===Number(card.id)){
+add(Object.assign({},card,{stream_season_date:recent.air_date,stream_season:recent.season_number}),type,network);
+}
+if(!queue.length&&!active)done();else pump();
+}
+try{owner.get('tv/'+card.id,{},receive,function(){receive(null);},{life:720});}catch(e){receive(null);}
+})(queue.shift());
+}
+}
+pump();
+}
+function query(provider){
+if(ended||settled)return;
+var network=!provider;
+if(network&&type==='movie')return done();
+var url='discover/'+type+'?'+(provider?'with_watch_providers='+provider.provider_id+'&watch_region=US&with_watch_monetization_types=flatrate|free|ads':'with_networks='+service.id);
+var field=type==='movie'?'primary_release_date':'first_air_date';
+if(lane==='new'){
+var d=streamingDate(STREAMING_CATALOG_NEW_DAYS);
+url+='&sort_by='+field+'.desc&'+field+'.gte='+d.start+'&'+field+'.lte='+d.end;
+}else if(lane==='seasons'){
+var d2=streamingDate(45);
+url+='&sort_by=popularity.desc&air_date.gte='+d2.start+'&air_date.lte='+d2.end;
+}else url+='&sort_by='+(lane==='rating'?'vote_average.desc&vote_count.gte=15':lane==='votes'?'vote_count.desc&vote_count.gte=30':'popularity.desc&vote_count.gte=10');
+if(type==='movie')url+='&with_runtime.gte=40';
+var answered=false;
+function receive(data){
+if(answered||ended||settled)return;answered=true;
+var valid=data&&Array.isArray(data.results),list=valid?data.results:[];
+if(!list.length&&provider&&type==='tv'&&!retried&&page===1){retried=true;return query(null);}
+if(network&&list.length)networkUsed=true;
+if(valid){pages=Math.max(pages,Number(data.total_pages)||1);total+=Number(data.total_results)||list.length;}
+if(lane==='seasons')return seasonDetails(list,network);
+list.forEach(function(c){
+if(lane==='new'){
+var date=c&&(c.release_date||c.first_air_date);
+if(date&&(date<d.start||date>d.end))return;
+}
+if(type==='movie'&&Number(c&&c.runtime)>0&&Number(c.runtime)<40)return;
+add(c,type,network);
+});
+done();
+}
+try{proxy.get(url,{page:page},receive,function(){receive(null);});}catch(e){receive(null);}
+}
+streamingResolveProvider(service,type,function(provider){query(provider);});
+});
+}
+function streamShowcaseLoaders(service,owner){
+var slug=STREAM_FEED_SLUGS[service.id],archive=slug==='more',tvOnly=slug==='tnt'||archive;
+var specs=[['all','new','Новинки'],['all','popular','Популярное'],['all','rating','По рейтингу'],
+['all','votes','Самые оцениваемые'],['tv','seasons','Новые сезоны'],['movie','popular','Фильмы'],['tv','popular','Сериалы']];
+return specs.filter(function(spec){
+return !(archive&&(spec[1]==='new'||spec[1]==='seasons'))&&!(tvOnly&&spec[0]==='movie');
+}).map(function(spec){
+var media=tvOnly?'tv':spec[0],lane=spec[1],label=spec[2];
+var url=slug?streamFeedRoute(slug,media,lane):streamWorldRoute(service.id,media,lane);
+var loader=function(callback){
+function receive(data){
+if(!data||!Array.isArray(data.results))return callback({results:[]});
+
+var suffix=data.stream_network_fallback?' · оригиналы сети также':'';
+var result=Object.assign({},data,{title:label+suffix,source:'SURS',url:url,page:1,results:data.results.slice(0,20)});
+callback(result);
+}
+if(slug){
+streamFeedLoad(slug,owner,function(feed){
+if(feed){
+var list=streamFeedRows(feed,media,lane);
+return receive({results:list,total_pages:Math.ceil(list.length/20),total_results:list.length});
+}
+streamFeedFallback(slug,media,lane,owner,function(list){receive({results:list,total_pages:Math.ceil(list.length/20)});});
+});
+}else streamWorldCatalog({url:url,page:1},owner,receive,function(){callback({results:[]});});
+};
+loader.__sursId='stream_showcase_'+service.id+'_'+media+'_'+lane;
+loader.__sursTimeout=10000;
+return loader;
+});
 }
 function openStreamingService(service) {
-var slug=STREAM_FEED_SLUGS[service.id];
-if(slug)return openRussianStreamingService(service,slug);
-var sorts = [
-{ title: 'Новинки', sort: 'first_air_date.desc' },
-{ title: 'Популярное', sort: 'popularity.desc' },
-{ title: 'По рейтингу', sort: 'vote_average.desc' },
-{ title: 'Самые оцениваемые', sort: 'vote_count.desc' }
-];
-Lampa.Select.show({
-title: service.title,
-items: sorts.map(function(option) {
-return {
-title: option.title,
-action: function() {
-
-
-Lampa.Activity.push({
-url: STREAMING_CATALOG_PREFIX + 'tv?network=' +
-service.id + '&sort=' + option.sort,
-title: service.title + ' · ' + option.title,
-component: 'category_full', source: 'SURS',
-card_type: 'true', page: 1
-});
-}
-};
-}),
-onSelect: function(item) { item.action(); },
-onBack: function() { Lampa.Controller.toggle('content'); }
-});
+if(!service||!streamHomeService(STREAM_HOME_PREFIX+service.id))return;
+Lampa.Activity.push({url:STREAM_HOME_PREFIX+service.id,title:streamServiceName(service),component:'main',source:'SURS',page:1});
 }
 
 
@@ -4557,7 +4652,7 @@ var baseUrl = window.__SURS_MAIN_SCRIPT_URL || '';
 var resolved = /\/surs\.js(?:[?#]|$)/.test(baseUrl);
 script.src = resolved ?
 baseUrl.replace(/\/surs\.js(?=[?#]|$)/, '/surs-editor.js') :
-'https://cdn.jsdelivr.net/gh/Alexgood321/lampa-plugins@main/surs-editor.js?v=4.0.35';
+'https://cdn.jsdelivr.net/gh/Alexgood321/lampa-plugins@main/surs-editor.js?v=4.0.36';
 script.async = true;
 var completed = false, timer;
 function done(error) {
@@ -4617,6 +4712,8 @@ this.discovery = false;
 
 
 this.list = function(listParams, onComplete, onError) {
+if(listParams&&typeof listParams.url==='string'&&listParams.url.indexOf(STREAM_WORLD_PREFIX)===0)
+return streamWorldCatalog(listParams,this,onComplete,onError);
 if(listParams&&typeof listParams.url==='string'&&listParams.url.indexOf(STREAM_FEED_PREFIX)===0)
 return streamFeedCatalog(listParams,this,onComplete,onError);
 if (listParams && typeof listParams.url === 'string' &&
@@ -4673,14 +4770,17 @@ lifecycle.state = 'EMPTY_OR_ERROR';
 if (typeof fail === 'function') return fail();
 };
 var owner = this;
+var showcase=streamHomeService(params.url);
+var showcasePath=showcase?params.url:'';
+if(!showcase&&String(params.url||'').indexOf(STREAM_HOME_PREFIX)===0){onError();return function(resolve,reject){if(reject)reject();};}
 
 
 
-patchContentRows();
+if(!showcase)patchContentRows();
 
-var savedShelves = getSavedShelves(mode);
-var combinedData = [];
-if (!savedShelves.some(function(sh) { return sh.enabled; })) {
+var savedShelves = showcase?[]:getSavedShelves(mode);
+var combinedData = showcase?streamShowcaseLoaders(showcase,owner):[];
+if (!showcase&&!savedShelves.some(function(sh) { return sh.enabled; })) {
 savedShelves = [getDefaultSectionShelves(mode)[0]];
 }
 
@@ -4743,24 +4843,29 @@ callback({ results: [] });
 
 if (Lampa.Manifest && Number(Lampa.Manifest.app_digital) >= 300) {
 window.SURS_LOAD_GENERATION = window.SURS_LOAD_GENERATION || {};
-var generation = (window.SURS_LOAD_GENERATION[mode] || 0) + 1;
-window.SURS_LOAD_GENERATION[mode] = generation;
+var generationKey=showcase?'STREAM:'+showcase.id:mode;
+var generation = (window.SURS_LOAD_GENERATION[generationKey] || 0) + 1;
+window.SURS_LOAD_GENERATION[generationKey] = generation;
 var targetSource = mode === 'NEW' ? 'SURS NEW' :
 mode === 'RUS' ? 'SURS RUS' : 'SURS';
 var metrics = { started_at: Date.now(), first_row_ms: null,
 completed_ms: null, total: protectedData.length, completed: 0,
 render_batches: 0, rendered_rows: 0 };
-window.SURS_PERFORMANCE.screens[mode] = metrics;
+window.SURS_PERFORMANCE.screens[generationKey] = metrics;
 var rows = protectedData.map(function() { return { done: false, data: null }; });
 var queued = 0, emitted = 0, running = 0;
 var pumping = false, flushPending = false, initialBuilt = false;
 var deferred = [];
 
 function currentScreen() {
-if (window.SURS_LOAD_GENERATION[mode] !== generation) return false;
+if (window.SURS_LOAD_GENERATION[generationKey] !== generation) return false;
 var active = Lampa.Activity && Lampa.Activity.active && Lampa.Activity.active();
-return !active || typeof active !== 'object' || !active.component ||
-(active.component === 'main' && active.source === targetSource);
+if(!active||typeof active!=='object'||!active.component)return true;
+if(active.component!=='main'||active.source!==targetSource)return false;
+
+
+if(showcase)return active===params;
+return !streamHomeService(active.url);
 }
 function publish(batch) {
 if (!batch.length || !currentScreen()) return;
@@ -4999,7 +5104,8 @@ if (!sursEnsureSources()) return;
 sursRecoveryAttempts++;
 sursRecoveryTotal++;
 window.SURS_PERFORMANCE.boot_rescue = {from:current.source,to:target,at:Date.now(),reason:reason};
-var destination = {url:'',title:shelfScopeTitle(target === 'SURS NEW' ? 'NEW' : target === 'SURS RUS' ? 'RUS' : 'MAIN'),component:'main',source:target,page:1};
+var store=streamHomeService(current.url);
+var destination = {url:store?current.url:'',title:store?streamServiceName(store):shelfScopeTitle(target === 'SURS NEW' ? 'NEW' : target === 'SURS RUS' ? 'RUS' : 'MAIN'),component:'main',source:target,page:1};
 if (typeof Lampa.Activity.replace === 'function') Lampa.Activity.replace(destination,true);
 else Lampa.Activity.push(destination);
 } catch(e) { sursLastError = 'recovery_navigation_failed'; console.warn('[SURS] Recovery failed',e); }
@@ -5054,7 +5160,7 @@ var registered = {};
 ['SURS','SURS NEW','SURS RUS'].forEach(function(key) {
 registered[key] = !!sursOwnedSources && api[key] === sursOwnedSources[key];
 });
-return {version:'4.0.35', ready:!!window.plugin_surs_fixed_ready,
+return {version:'4.0.36', ready:!!window.plugin_surs_fixed_ready,
 registered:registered, selected:Lampa.Storage.get('source'),
 active:active && active.source || '', loader:record && record.source || '',
 state:record && record.state || 'NOT_OBSERVED', delivered_rows:record && record.rows || 0,
@@ -5313,7 +5419,7 @@ window.SURS_PERFORMANCE.ready_at = Date.now();
 window.SURS_PERFORMANCE.init_ms = Date.now() - initStartedAt;
 scheduleSursBootRecovery();
 kp8PreloadEnabledSource();
-console.log('SURS Pro v4.0.35 (Hot Discovery 6.0) успешно инициализирован.');
+console.log('SURS Pro v4.0.36 (Hot Discovery 6.0) успешно инициализирован.');
 } catch(err) {
 console.error('[SURS] Ошибка запуска, повторная попытка:', err);
 if (window.surs_retry_count++ < 10) {
@@ -5345,7 +5451,7 @@ getDefaultSectionShelves: getDefaultSectionShelves,
 hotDiagnostics: function(){return window.SURS_PERFORMANCE.hot_us||{};},
 openHotDiagnostics: openHotDiagnostics,
 lifecycleDiagnostics: sursLifecycleDiagnostics,
-version: '4.0.35'
+version: '4.0.36'
 };
 
 
