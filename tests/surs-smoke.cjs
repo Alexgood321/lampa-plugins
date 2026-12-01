@@ -1117,8 +1117,8 @@ test('compact source builds with preserved UI and smaller initial script', () =>
     assert.match(mainSource, /surs-fixed-styles/);
     assert.doesNotMatch(mainSource, /function addEditorStyles\(/);
 });
-test('streaming menu is exactly the original four options on international and RU platforms',()=>{
-    for(const id of ['streaming_global','streaming_russian']){
+test('international streaming menu retains the original four options',()=>{
+    for(const id of ['streaming_global']){
         const app=boot({saved:[{id,enabled:true}]});
         let menu;
         app.Lampa.Select={show:x=>menu=x};
@@ -1131,30 +1131,35 @@ test('streaming menu is exactly the original four options on international and R
             ['Новинки','Популярное','По рейтингу','Самые оцениваемые']);
     }
 });
-test('Wink every original tab immediately opens a native category without TMDB provider registration',()=>{
+test('all ten Russian platforms open native Streaming Discovery catalogs',()=>{
     const app=boot({saved:[{id:'streaming_russian',enabled:true}]});
     let menu;
     app.Lampa.Select={show:x=>menu=x};
-    const wink=app.getMain()[0].results.find(x=>x.title==='Wink');
-    wink.params.emit.onlyEnter();
-    for(let i=0;i<menu.items.length;i++){
-        const count=app.navigations.length;
-        menu.items[i].action();
-        assert.equal(app.navigations.length,count+1,'every item must navigate, not show a toast');
-        const page=app.navigations.at(-1);
-        assert.equal(page.component,'category_full');
-        assert.equal(page.source,'SURS');
-        assert.equal(page.page,1);
-        assert.ok(page.url.includes('surs_stream_discover/tv?network=5806&sort='));
+    const row=app.getMain()[0];
+    assert.equal(row.results.length,10);
+    for(const target of row.results){
+        target.params.emit.onlyEnter();
+        const isArchive=target.title==='More.TV';
+        const networkOnly=isArchive||target.title==='ТНТ';
+        assert.deepEqual(Array.from(menu.items,x=>x.title),networkOnly?['Сериалы']:['Всё','Фильмы','Сериалы']);
+        menu.items[0].action();
+        const sections=Array.from(menu.items,x=>x.title);
+        assert.deepEqual(sections,isArchive?['Популярное','По рейтингу','Самые оцениваемые']:['Новинки','Популярное','По рейтингу','Самые оцениваемые','Новые сезоны']);
+        for(const entry of menu.items){
+            entry.action();
+            const page=app.navigations.at(-1);
+            assert.equal(page.component,'category_full');
+            assert.equal(page.source,'SURS');
+            assert.equal(page.page,1);
+            assert.ok(page.url.startsWith('surs_stream_feed/'));
+        }
     }
 });
 test('Wink no provider fallback fetches fresh network TV without preventing navigation',()=>{
     const app=boot({saved:[{id:'streaming_russian',enabled:true}]});
     let menu;
     app.Lampa.Select={show:x=>menu=x};
-    app.getMain()[0].results.find(x=>x.title==='Wink').params.emit.onlyEnter();
-    menu.items[0].action();
-    const page=app.navigations.at(-1);
+    const page={url:'surs_stream_discover/tv?network=5806&sort=first_air_date.desc',page:1};
     const requests=[];
     app.Lampa.Api.sources.SURS.get=(url,params,done,fail,cache)=>{
         requests.push({url,params,cache});
@@ -1256,7 +1261,7 @@ test('failed or empty provider catalog transparently falls back to original netw
         assert.equal(app.window.SURS_PERFORMANCE.streaming.status,'network_fallback');
     }
 });
-test('each old streaming sort keeps its behavior; only Novinki uses a 365-day window',()=>{
+test('legacy streaming routes remain backward compatible',()=>{
     const app=boot({saved:[{id:'streaming_russian',enabled:true}]});
     let menu;
     app.Lampa.Select={show:x=>menu=x};
@@ -1268,9 +1273,7 @@ test('each old streaming sort keeps its behavior; only Novinki uses a 365-day wi
         ok({results:[{id:42,name:'Показ'}],page:params.page});
     };
     for(let i=0;i<4;i++){
-        menu.items[i].action();
-        const activity=app.navigations.at(-1);
-        const params=Object.assign({},activity,{page:2,sort_by:'popularity.desc'});
+        const params={url:'surs_stream_discover/tv?network=5806&sort='+sorts[i],page:2,sort_by:'popularity.desc'};
         let result;
         app.Lampa.Api.sources.SURS.list(params,x=>result=x,()=>{throw Error('load failed')});
         assert.equal(result.page,2);
@@ -1343,17 +1346,58 @@ test('new Russian film and TV shelves use 120-day bounds and exclude future date
     assert.match(queries[1],/with_runtime.lte=0&vote_count.gte=1$/);
     assert.match(queries[2],/vote_count.gte=0$/);
 });
-test('streaming network preview explicitly shows only recently premiered originals',()=>{
-    const app=boot({saved:[{id:'stream_kinopoisk',enabled:true}]});
-    let requested;
-    app.Lampa.Api.sources.SURS.get=(url,params,ok)=>{
-        requested=url;ok({results:[{id:5,title:'Сериал'}]});
-    };
-    const row=app.getMain()[0];
-    assert.match(row.title,/Премьеры сериалов за 120 дней/);
-    assert.match(requested,/with_networks=3827/);
-    assert.match(requested,/first_air_date.gte=/);
-    assert.match(requested,/first_air_date.lte=/);
+function streamFixture(slug='wink',count=41){
+    const cards=Array.from({length:count},(_,i)=>({id:i+1,source:'tmdb',type:i%2?'tv':'movie',media_type:i%2?'tv':'movie',
+        title:'Карточка '+i,poster_path:'/p.jpg',stream_runtime:100,stream_sources:['poiskkino'],stream_observed_at:new Date().toISOString()}));
+    const sections={};
+    for(const media of ['all','movie','tv']){
+        const keys=cards.filter(c=>media==='all'||c.type===media).map(c=>c.type+':'+c.id);
+        sections[media]={new:keys,popular:keys,rating:keys,votes:keys,seasons:keys.filter(k=>k.startsWith('tv:'))};
+    }
+    return {schema:1,kind:'vod',service:slug,generated_at:new Date().toISOString(),items:cards,sections,source_updates:{}};
+}
+test('Russian hybrid catalogs filter media, paginate a stable session and share the preview feed',()=>{
+    const app=boot({saved:[{id:'stream_wink',enabled:true}]});
+    let requests=0;
+    app.Lampa.Reguest=function(){this.silent=(url,ok)=>{requests++;assert.ok(url.includes('/wink.json'));ok(streamFixture());};};
+    const preview=app.getMain()[0];
+    assert.equal(preview.results.length,20);
+    assert.equal(preview.url,'surs_stream_feed/wink/all/new');
+    const api=app.Lampa.Api.sources.SURS;
+    const params={url:preview.url,page:1};
+    let first,second,third;
+    api.list(params,x=>first=x,()=>{throw Error('catalog failed');});
+    params.page=2;api.list(params,x=>second=x,()=>{throw Error('second page failed');});
+    params.page=3;api.list(params,x=>third=x,()=>{throw Error('third page failed');});
+    assert.equal(first.total_pages,3);assert.equal(second.results[0].id,21);assert.equal(third.results.length,1);
+    let movie;api.list({url:'surs_stream_feed/wink/movie/new',page:1},x=>movie=x,()=>{throw Error('movie failed');});
+    assert.equal(movie.total_results,21);
+    assert.ok(movie.results.every(c=>c.type==='movie'&&c.source==='tmdb'));
+    assert.equal(requests,1);
+});
+test('Russian hybrid unavailable feed never treats a network as VOD availability',()=>{
+    const app=boot();
+    let result,calls=0;
+    app.Lampa.Api.sources.SURS.get=()=>{calls++;throw Error('network fallback is forbidden');};
+    app.Lampa.Api.sources.SURS.list({url:'surs_stream_feed/wink/all/new',page:1},x=>result=x,()=>{throw Error('empty valid result expected');});
+    assert.equal(result.results.length,0);assert.equal(calls,0);
+});
+test('Russian hybrid rejects a network-only feed and uses verified TMDB provider fallback',()=>{
+    const app=boot();
+    app.Lampa.Reguest=function(){this.silent=(url,ok)=>{const f=streamFixture();f.items[0].stream_sources=['tmdb_network'];ok(f);};};
+    app.Lampa.TMDB={api:s=>s,key:()=> 'key'};
+    app.Lampa.Network={silent:(url,ok)=>ok({results:[{provider_id:11,provider_name:'Wink'}]})};
+    let calls=[],result;
+    app.Lampa.Api.sources.SURS.get=(url,p,ok)=>{calls.push(url);ok({results:[{id:80,title:'Релиз',poster_path:'/p.jpg',release_date:'2026-10-01'}]});};
+    app.Lampa.Api.sources.SURS.list({url:'surs_stream_feed/wink/movie/new',page:1},x=>result=x,()=>{throw Error('provider fallback failed');});
+    assert.equal(result.results.length,1);assert.equal(result.results[0].type,'movie');
+    assert.equal(calls.length,1);assert.ok(calls[0].includes('with_watch_providers=11'));assert.ok(calls[0].includes('with_runtime.gte=40'));
+    assert.ok(!calls[0].includes('with_networks='));
+});
+test('Russian hybrid route cannot load an unknown service',()=>{
+    const app=boot();let fails=0;
+    app.Lampa.Api.sources.SURS.list({url:'surs_stream_feed/unknown/all/new'},()=>{throw Error('invalid route');},()=>fails++);
+    assert.equal(fails,1);
 });
 test('logo requests deduplicate and limit active network calls', () => {
     const app=boot({saved:[{id:'streaming_global',enabled:true}]});
