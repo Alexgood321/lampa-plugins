@@ -2,7 +2,7 @@
   "schema": 1,
   "algorithm": "hot-discovery-6.0",
   "mode": "primary",
-  "generated_at": "2026-11-30T20:28:04.266Z",
+  "generated_at": "2026-12-01T05:51:21.241Z",
   "sources": {
     "tmdb": true,
     "mdblist": false,
@@ -10,155 +10,6 @@
     "kinopoisk_popularity": true
   },
   "items": [
-    {
-      "id": 1400336,
-      "source": "tmdb",
-      "type": "movie",
-      "media_type": "movie",
-      "title": "Знакомство с Факерами: Новая глава",
-      "name": "Знакомство с Факерами: Новая глава",
-      "original_title": "Focker In-Law",
-      "original_name": "",
-      "release_date": "2026-11-21",
-      "poster_path": "/mhBUlkfVm6tjs9zwVgWWUH0Faq0.jpg",
-      "backdrop_path": "/6IfsmHoVWwgJwzxA9DLim2XZbSn.jpg",
-      "overview": "Генри, сын Грега и Пэм Факеров, решает жениться на девушке с сильным характером, которая кажется полной противоположностью его семье. Знакомство возлюбленной с родителями и попытки найти общий язык оборачиваются настоящим испытанием.",
-      "genre_ids": [
-        35,
-        10749
-      ],
-      "popularity": 69.2353,
-      "vote_average": 7.183,
-      "vote_count": 60,
-      "surs_hot_premiere_date": "2026-11-25",
-      "surs_hot_premiere_kind": "theatrical",
-      "surs_hot_season": null,
-      "surs_hot_original_date": "2026-11-21",
-      "surs_hot_digital_date": null,
-      "surs_hot_first_us_release_date": "2026-11-25",
-      "surs_hot_digital_status": "digital_date_unconfirmed",
-      "surs_hot_discovery": [
-        "fresh_popularity.desc",
-        "recent_popularity.desc",
-        "trending_day",
-        "trending_week",
-        "discover_popularity.desc"
-      ],
-      "surs_hot_trend_day": 19,
-      "surs_hot_trend_week": 16,
-      "surs_hot_imdb_id": "tt34966140",
-      "surs_hot_current_popularity_observed": true,
-      "surs_hot_current_vote_count_observed": true,
-      "surs_hot_discovery_pass": 1,
-      "surs_hot_ratings": {},
-      "surs_hot_quality": 6.81,
-      "surs_hot_confidence": 0.3,
-      "surs_hot_coverage": 1,
-      "surs_hot_rating_evidence": {
-        "sources": [
-          "tmdb"
-        ],
-        "source_count": 1,
-        "level": "single_source",
-        "missing": [
-          "imdb",
-          "kp"
-        ]
-      },
-      "surs_hot_quality_base": 6.81,
-      "surs_hot_rating_agreement": {
-        "sources": 0,
-        "bonus": 0,
-        "spread": null,
-        "level": "unconfirmed"
-      },
-      "surs_hot_adjusted_ratings": {
-        "tmdb": 6.81
-      },
-      "surs_hot_heat": 0.428,
-      "surs_hot_attention": 0.428,
-      "surs_hot_attention_tmdb": 0.428,
-      "surs_hot_external_demand_bonus": 0,
-      "surs_hot_independent_demand_floor": 0,
-      "surs_hot_kinopoisk_momentum_bonus": 0,
-      "surs_hot_cross_source_interest": false,
-      "surs_hot_attention_pop_percentile": 0.787,
-      "surs_hot_attention_day": 0.3183,
-      "surs_hot_attention_week": 0.3553,
-      "surs_hot_attention_sources": 1,
-      "surs_hot_growth": 0.651,
-      "surs_hot_growth_measured": true,
-      "surs_hot_growth_periods": {
-        "1d": 0.58,
-        "7d": 0.722
-      },
-      "surs_hot_growth_status": "rising",
-      "surs_hot_growth_signal": 0.3993,
-      "surs_hot_growth_confirmed": true,
-      "surs_hot_age": 5,
-      "surs_hot_rank_age": 5,
-      "surs_hot_rank_date": "2026-11-25",
-      "surs_hot_age_source_verified": true,
-      "surs_hot_recency_tier": 0,
-      "surs_hot_provisional": true,
-      "surs_hot_track": "breakout",
-      "surs_hot_freshness": 0.8479,
-      "surs_hot_model_scores": {
-        "baseline": 35.205,
-        "demand": 36.613,
-        "fresh": 39.303
-      },
-      "surs_hot_weights": {
-        "freshness": 0.4,
-        "attention": 0.2,
-        "growth": 0.25,
-        "quality": 0.15
-      },
-      "surs_hot_base_score": 54.049,
-      "surs_hot_interest_evidence": {
-        "rating_sources": 1,
-        "tmdb_trending": true,
-        "kinopoisk_top60": false,
-        "tmdb_trending_extended": false,
-        "kinopoisk_top100_extended": false,
-        "recent_emerging": false,
-        "measured_positive_growth": false,
-        "current_interest_observed": true,
-        "current_interest_strong": true,
-        "current_interest_confidence": "strong",
-        "one_source_eligible": true,
-        "interest_evidence": [
-          "tmdb_trending"
-        ]
-      },
-      "surs_hot_previous_top20_grace": true,
-      "surs_hot_external_rating_exception": false,
-      "surs_hot_availability": "theatrical_digital_unconfirmed",
-      "surs_hot_fresh_provisional": true,
-      "surs_hot_active_season_secondary": false,
-      "surs_hot_kinopoisk_rank_deltas": {},
-      "surs_hot_kinopoisk_vote_growth": {},
-      "surs_hot_kinopoisk_rank_as_of": null,
-      "surs_hot_kinopoisk_votes_as_of": null,
-      "surs_hot_v5_score": 36.613,
-      "surs_hot_score": 54.05,
-      "surs_hot_demand_score": 54.05,
-      "surs_hot_rank": 1,
-      "surs_hot_v6_release_age": 5,
-      "surs_hot_v6_primary_age": 5,
-      "surs_hot_v6_digital_age": null,
-      "surs_hot_v6_momentum": {
-        "signal": 0.3993,
-        "status": "rising",
-        "source": "legacy_daily",
-        "periods": {}
-      },
-      "surs_hot_v6_rank_reason": "qualified_fresh_film",
-      "surs_hot_editorial_penalty": 0,
-      "surs_hot_editorial_diversity_penalty": 0,
-      "surs_hot_editorial_interest_penalty": 0,
-      "surs_hot_editorial_distribution_penalty": 0
-    },
     {
       "id": 1195803,
       "source": "tmdb",
@@ -177,9 +28,9 @@
         14,
         35
       ],
-      "popularity": 82.8161,
-      "vote_average": 7.54,
-      "vote_count": 99,
+      "popularity": 76.7122,
+      "vote_average": 7.598,
+      "vote_count": 102,
       "surs_hot_premiere_date": "2026-11-24",
       "surs_hot_premiere_kind": "digital",
       "surs_hot_season": null,
@@ -189,7 +40,6 @@
       "surs_hot_digital_status": "verified_us_digital_date",
       "surs_hot_discovery": [
         "recent_popularity.desc",
-        "recent_digital",
         "trending_day",
         "trending_week",
         "discover_popularity.desc"
@@ -213,9 +63,9 @@
           "via": "kinopoisk_unofficial"
         }
       },
-      "surs_hot_kinopoisk_popularity_rank": 25,
-      "surs_hot_quality": 7.52,
-      "surs_hot_confidence": 0.796,
+      "surs_hot_kinopoisk_popularity_rank": 17,
+      "surs_hot_quality": 7.749,
+      "surs_hot_confidence": 0.798,
       "surs_hot_coverage": 3,
       "surs_hot_rating_evidence": {
         "sources": [
@@ -227,51 +77,51 @@
         "level": "three_source",
         "missing": []
       },
-      "surs_hot_quality_base": 7.36,
+      "surs_hot_quality_base": 7.369,
       "surs_hot_rating_agreement": {
-        "sources": 2,
+        "sources": 3,
         "spread": 0.3,
-        "bonus": 0.16,
-        "level": "pair_high"
+        "bonus": 0.38,
+        "level": "triple_high"
       },
       "surs_hot_adjusted_ratings": {
-        "tmdb": 7.019,
+        "tmdb": 7.05,
         "imdb": 7.377,
         "kp": 7.68
       },
-      "surs_hot_heat": 0.477,
-      "surs_hot_attention": 0.477,
-      "surs_hot_attention_tmdb": 0.443,
-      "surs_hot_external_demand_bonus": 0.0348,
+      "surs_hot_heat": 0.495,
+      "surs_hot_attention": 0.495,
+      "surs_hot_attention_tmdb": 0.442,
+      "surs_hot_external_demand_bonus": 0.053,
       "surs_hot_independent_demand_floor": 0,
-      "surs_hot_kinopoisk_momentum_bonus": 0.0017,
+      "surs_hot_kinopoisk_momentum_bonus": 0.0055,
       "surs_hot_cross_source_interest": true,
-      "surs_hot_attention_pop_percentile": 0.827,
+      "surs_hot_attention_pop_percentile": 0.823,
       "surs_hot_attention_day": 0.2966,
       "surs_hot_attention_week": 0.3691,
       "surs_hot_attention_sources": 2,
-      "surs_hot_growth": 0.674,
+      "surs_hot_growth": 0.657,
       "surs_hot_growth_measured": true,
       "surs_hot_growth_periods": {
-        "1d": 0.543,
-        "7d": 0.754,
-        "14d": 0.726
+        "1d": 0.522,
+        "7d": 0.74,
+        "14d": 0.708
       },
       "surs_hot_growth_status": "rising",
-      "surs_hot_growth_signal": 0.4752,
+      "surs_hot_growth_signal": 0.4191,
       "surs_hot_growth_confirmed": true,
-      "surs_hot_age": 6,
-      "surs_hot_rank_age": 38,
+      "surs_hot_age": 7,
+      "surs_hot_rank_age": 39,
       "surs_hot_rank_date": "2026-10-23",
       "surs_hot_age_source_verified": true,
       "surs_hot_recency_tier": 0,
-      "surs_hot_provisional": true,
+      "surs_hot_provisional": false,
       "surs_hot_track": "qualified",
-      "surs_hot_freshness": 0.6153,
+      "surs_hot_freshness": 0.5953,
       "surs_hot_model_scores": {
-        "baseline": 46.44,
-        "demand": 46.825,
-        "fresh": 48.288
+        "baseline": 49.245,
+        "demand": 49.311,
+        "fresh": 50.657
       },
       "surs_hot_weights": {
         "freshness": 0.4,
@@ -279,7 +129,7 @@
         "growth": 0.25,
         "quality": 0.15
       },
-      "surs_hot_base_score": 51.969,
+      "surs_hot_base_score": 51.529,
       "surs_hot_interest_evidence": {
         "rating_sources": 3,
         "tmdb_trending": true,
@@ -300,48 +150,191 @@
       "surs_hot_previous_top20_grace": true,
       "surs_hot_external_rating_exception": true,
       "surs_hot_availability": "us_digital_release_verified",
-      "surs_hot_fresh_provisional": true,
+      "surs_hot_fresh_provisional": false,
       "surs_hot_active_season_secondary": false,
       "surs_hot_kinopoisk_rank_deltas": {
         "1d": {
-          "delta": 0,
+          "delta": 8,
           "from": 25,
-          "to": 25,
+          "to": 17,
           "days": 1
         },
-        "7d": {
-          "delta": -13,
-          "from": 12,
-          "to": 25,
-          "days": 7
-        },
         "14d": {
-          "delta": -19,
+          "delta": -11,
           "from": 6,
-          "to": 25,
+          "to": 17,
           "days": 14
         }
       },
       "surs_hot_kinopoisk_vote_growth": {
-        "7d": {
+        "14d": {
           "delta": 4049,
           "rate": 0.74981,
           "from": 5400,
           "to": 9449,
-          "days": 7
+          "days": 14
         }
       },
-      "surs_hot_kinopoisk_rank_as_of": "2026-11-30",
-      "surs_hot_kinopoisk_votes_as_of": "2026-11-29",
-      "surs_hot_v5_score": 46.825,
-      "surs_hot_score": 51.97,
-      "surs_hot_demand_score": 51.97,
+      "surs_hot_kinopoisk_rank_as_of": "2026-12-01",
+      "surs_hot_kinopoisk_votes_as_of": "2026-12-01",
+      "surs_hot_v5_score": 49.311,
+      "surs_hot_score": 51.53,
+      "surs_hot_demand_score": 51.53,
+      "surs_hot_rank": 1,
+      "surs_hot_v6_release_age": 7,
+      "surs_hot_v6_primary_age": 39,
+      "surs_hot_v6_digital_age": 7,
+      "surs_hot_v6_momentum": {
+        "signal": 0.4191,
+        "status": "rising",
+        "source": "legacy_daily",
+        "periods": {}
+      },
+      "surs_hot_v6_rank_reason": "qualified_fresh_film",
+      "surs_hot_editorial_penalty": 0,
+      "surs_hot_editorial_diversity_penalty": 0,
+      "surs_hot_editorial_interest_penalty": 0,
+      "surs_hot_editorial_distribution_penalty": 0
+    },
+    {
+      "id": 1400336,
+      "source": "tmdb",
+      "type": "movie",
+      "media_type": "movie",
+      "title": "Знакомство с Факерами: Новая глава",
+      "name": "Знакомство с Факерами: Новая глава",
+      "original_title": "Focker In-Law",
+      "original_name": "",
+      "release_date": "2026-11-21",
+      "poster_path": "/mhBUlkfVm6tjs9zwVgWWUH0Faq0.jpg",
+      "backdrop_path": "/6IfsmHoVWwgJwzxA9DLim2XZbSn.jpg",
+      "overview": "Генри, сын Грега и Пэм Факеров, решает жениться на девушке с сильным характером, которая кажется полной противоположностью его семье. Знакомство возлюбленной с родителями и попытки найти общий язык оборачиваются настоящим испытанием.",
+      "genre_ids": [
+        35,
+        10749
+      ],
+      "popularity": 65.7171,
+      "vote_average": 7.22,
+      "vote_count": 66,
+      "surs_hot_premiere_date": "2026-11-25",
+      "surs_hot_premiere_kind": "theatrical",
+      "surs_hot_season": null,
+      "surs_hot_original_date": "2026-11-21",
+      "surs_hot_digital_date": null,
+      "surs_hot_first_us_release_date": "2026-11-25",
+      "surs_hot_digital_status": "digital_date_unconfirmed",
+      "surs_hot_discovery": [
+        "fresh_popularity.desc",
+        "recent_popularity.desc",
+        "trending_day",
+        "trending_week",
+        "discover_popularity.desc"
+      ],
+      "surs_hot_trend_day": 16,
+      "surs_hot_trend_week": 18,
+      "surs_hot_imdb_id": "tt34966140",
+      "surs_hot_current_popularity_observed": true,
+      "surs_hot_current_vote_count_observed": true,
+      "surs_hot_discovery_pass": 1,
+      "surs_hot_quality": 6.833,
+      "surs_hot_confidence": 0.32,
+      "surs_hot_coverage": 1,
+      "surs_hot_rating_evidence": {
+        "sources": [
+          "tmdb"
+        ],
+        "source_count": 1,
+        "level": "single_source",
+        "missing": [
+          "imdb",
+          "kp"
+        ]
+      },
+      "surs_hot_quality_base": 6.833,
+      "surs_hot_rating_agreement": {
+        "sources": 0,
+        "bonus": 0,
+        "spread": null,
+        "level": "unconfirmed"
+      },
+      "surs_hot_adjusted_ratings": {
+        "tmdb": 6.833
+      },
+      "surs_hot_heat": 0.429,
+      "surs_hot_attention": 0.429,
+      "surs_hot_attention_tmdb": 0.429,
+      "surs_hot_external_demand_bonus": 0,
+      "surs_hot_independent_demand_floor": 0,
+      "surs_hot_kinopoisk_momentum_bonus": 0,
+      "surs_hot_cross_source_interest": false,
+      "surs_hot_attention_pop_percentile": 0.785,
+      "surs_hot_attention_day": 0.3553,
+      "surs_hot_attention_week": 0.33,
+      "surs_hot_attention_sources": 1,
+      "surs_hot_growth": 0.628,
+      "surs_hot_growth_measured": true,
+      "surs_hot_growth_periods": {
+        "1d": 0.542,
+        "7d": 0.714
+      },
+      "surs_hot_growth_status": "rising",
+      "surs_hot_growth_signal": 0.3234,
+      "surs_hot_growth_confirmed": true,
+      "surs_hot_age": 6,
+      "surs_hot_rank_age": 6,
+      "surs_hot_rank_date": "2026-11-25",
+      "surs_hot_age_source_verified": true,
+      "surs_hot_recency_tier": 0,
+      "surs_hot_provisional": true,
+      "surs_hot_track": "breakout",
+      "surs_hot_freshness": 0.8203,
+      "surs_hot_model_scores": {
+        "baseline": 34.366,
+        "demand": 35.738,
+        "fresh": 38.39
+      },
+      "surs_hot_weights": {
+        "freshness": 0.4,
+        "attention": 0.2,
+        "growth": 0.25,
+        "quality": 0.15
+      },
+      "surs_hot_base_score": 51.211,
+      "surs_hot_interest_evidence": {
+        "rating_sources": 1,
+        "tmdb_trending": true,
+        "kinopoisk_top60": false,
+        "tmdb_trending_extended": false,
+        "kinopoisk_top100_extended": false,
+        "recent_emerging": false,
+        "measured_positive_growth": false,
+        "current_interest_observed": true,
+        "current_interest_strong": true,
+        "current_interest_confidence": "strong",
+        "one_source_eligible": true,
+        "interest_evidence": [
+          "tmdb_trending"
+        ]
+      },
+      "surs_hot_previous_top20_grace": true,
+      "surs_hot_external_rating_exception": false,
+      "surs_hot_availability": "theatrical_digital_unconfirmed",
+      "surs_hot_fresh_provisional": true,
+      "surs_hot_active_season_secondary": false,
+      "surs_hot_ratings": {},
+      "surs_hot_kinopoisk_rank_deltas": {},
+      "surs_hot_kinopoisk_vote_growth": {},
+      "surs_hot_kinopoisk_rank_as_of": null,
+      "surs_hot_kinopoisk_votes_as_of": null,
+      "surs_hot_v5_score": 35.738,
+      "surs_hot_score": 51.21,
+      "surs_hot_demand_score": 51.21,
       "surs_hot_rank": 2,
       "surs_hot_v6_release_age": 6,
-      "surs_hot_v6_primary_age": 38,
-      "surs_hot_v6_digital_age": 6,
+      "surs_hot_v6_primary_age": 6,
+      "surs_hot_v6_digital_age": null,
       "surs_hot_v6_momentum": {
-        "signal": 0.4752,
+        "signal": 0.3234,
         "status": "rising",
         "source": "legacy_daily",
         "periods": {}
@@ -370,9 +363,9 @@
         28,
         12
       ],
-      "popularity": 314.2514,
-      "vote_average": 7.619,
-      "vote_count": 488,
+      "popularity": 293.926,
+      "vote_average": 7.6,
+      "vote_count": 495,
       "surs_hot_premiere_date": "2026-11-20",
       "surs_hot_premiere_kind": "theatrical",
       "surs_hot_season": null,
@@ -385,11 +378,10 @@
         "recent_popularity.desc",
         "trending_day",
         "trending_week",
-        "discover_popularity.desc",
-        "discover_vote_average.desc"
+        "discover_popularity.desc"
       ],
       "surs_hot_trend_day": 3,
-      "surs_hot_trend_week": 2,
+      "surs_hot_trend_week": 3,
       "surs_hot_imdb_id": "tt32558705",
       "surs_hot_current_popularity_observed": true,
       "surs_hot_current_vote_count_observed": true,
@@ -407,9 +399,9 @@
           "via": "kinopoisk_unofficial"
         }
       },
-      "surs_hot_kinopoisk_popularity_rank": 5,
-      "surs_hot_quality": 7.731,
-      "surs_hot_confidence": 0.892,
+      "surs_hot_kinopoisk_popularity_rank": 1,
+      "surs_hot_quality": 7.727,
+      "surs_hot_confidence": 0.893,
       "surs_hot_coverage": 3,
       "surs_hot_rating_evidence": {
         "sources": [
@@ -421,50 +413,50 @@
         "level": "three_source",
         "missing": []
       },
-      "surs_hot_quality_base": 7.351,
+      "surs_hot_quality_base": 7.347,
       "surs_hot_rating_agreement": {
         "sources": 3,
-        "spread": 0.419,
+        "spread": 0.4,
         "bonus": 0.38,
         "level": "triple_high"
       },
       "surs_hot_adjusted_ratings": {
-        "tmdb": 7.403,
+        "tmdb": 7.391,
         "imdb": 7.49,
         "kp": 7.144
       },
-      "surs_hot_heat": 0.888,
-      "surs_hot_attention": 0.888,
-      "surs_hot_attention_tmdb": 0.787,
-      "surs_hot_external_demand_bonus": 0.1015,
+      "surs_hot_heat": 0.891,
+      "surs_hot_attention": 0.891,
+      "surs_hot_attention_tmdb": 0.741,
+      "surs_hot_external_demand_bonus": 0.1497,
       "surs_hot_independent_demand_floor": 0,
-      "surs_hot_kinopoisk_momentum_bonus": 0.0113,
+      "surs_hot_kinopoisk_momentum_bonus": 0.0166,
       "surs_hot_cross_source_interest": true,
       "surs_hot_attention_pop_percentile": 1,
       "surs_hot_attention_day": 0.6845,
-      "surs_hot_attention_week": 0.75,
+      "surs_hot_attention_week": 0.6845,
       "surs_hot_attention_sources": 2,
-      "surs_hot_growth": 0.589,
+      "surs_hot_growth": 0.556,
       "surs_hot_growth_measured": true,
       "surs_hot_growth_periods": {
-        "1d": 0.594,
-        "7d": 0.583
+        "1d": 0.542,
+        "7d": 0.569
       },
       "surs_hot_growth_status": "rising",
-      "surs_hot_growth_signal": 0.1947,
+      "surs_hot_growth_signal": 0.0858,
       "surs_hot_growth_confirmed": true,
-      "surs_hot_age": 10,
-      "surs_hot_rank_age": 10,
+      "surs_hot_age": 11,
+      "surs_hot_rank_age": 11,
       "surs_hot_rank_date": "2026-11-20",
       "surs_hot_age_source_verified": true,
       "surs_hot_recency_tier": 0,
       "surs_hot_provisional": false,
       "surs_hot_track": "qualified",
-      "surs_hot_freshness": 0.7189,
+      "surs_hot_freshness": 0.6955,
       "surs_hot_model_scores": {
-        "baseline": 64.185,
-        "demand": 66.248,
-        "fresh": 66.475
+        "baseline": 62.604,
+        "demand": 64.689,
+        "fresh": 64.869
       },
       "surs_hot_weights": {
         "freshness": 0.4,
@@ -472,7 +464,7 @@
         "growth": 0.25,
         "quality": 0.15
       },
-      "surs_hot_base_score": 58.613,
+      "surs_hot_base_score": 54.992,
       "surs_hot_interest_evidence": {
         "rating_sources": 3,
         "tmdb_trending": true,
@@ -497,21 +489,15 @@
       "surs_hot_active_season_secondary": false,
       "surs_hot_kinopoisk_rank_deltas": {
         "1d": {
-          "delta": 0,
+          "delta": 4,
           "from": 5,
-          "to": 5,
+          "to": 1,
           "days": 1
         },
-        "7d": {
-          "delta": 5,
-          "from": 10,
-          "to": 5,
-          "days": 7
-        },
         "14d": {
-          "delta": 16,
+          "delta": 20,
           "from": 21,
-          "to": 5,
+          "to": 1,
           "days": 14
         }
       },
@@ -524,17 +510,17 @@
           "days": 1
         }
       },
-      "surs_hot_kinopoisk_rank_as_of": "2026-11-30",
-      "surs_hot_kinopoisk_votes_as_of": "2026-11-30",
-      "surs_hot_v5_score": 66.248,
-      "surs_hot_score": 58.61,
-      "surs_hot_demand_score": 58.61,
+      "surs_hot_kinopoisk_rank_as_of": "2026-12-01",
+      "surs_hot_kinopoisk_votes_as_of": "2026-12-01",
+      "surs_hot_v5_score": 64.689,
+      "surs_hot_score": 54.99,
+      "surs_hot_demand_score": 54.99,
       "surs_hot_rank": 3,
-      "surs_hot_v6_release_age": 10,
-      "surs_hot_v6_primary_age": 10,
+      "surs_hot_v6_release_age": 11,
+      "surs_hot_v6_primary_age": 11,
       "surs_hot_v6_digital_age": null,
       "surs_hot_v6_momentum": {
-        "signal": 0.1947,
+        "signal": 0.0858,
         "status": "rising",
         "source": "legacy_daily",
         "periods": {}
@@ -566,7 +552,7 @@
       "origin_country": [
         "US"
       ],
-      "popularity": 120.2465,
+      "popularity": 118.0543,
       "vote_average": 8.9,
       "vote_count": 1095,
       "surs_hot_premiere_date": "2026-11-15",
@@ -584,7 +570,7 @@
         "season"
       ],
       "surs_hot_trend_day": 17,
-      "surs_hot_trend_week": 23,
+      "surs_hot_trend_week": 15,
       "surs_hot_imdb_id": "tt5622316",
       "surs_hot_current_popularity_observed": true,
       "surs_hot_current_vote_count_observed": true,
@@ -631,39 +617,39 @@
         "imdb": 9.185,
         "kp": 8.979
       },
-      "surs_hot_heat": 0.421,
-      "surs_hot_attention": 0.421,
-      "surs_hot_attention_tmdb": 0.421,
+      "surs_hot_heat": 0.445,
+      "surs_hot_attention": 0.445,
+      "surs_hot_attention_tmdb": 0.445,
       "surs_hot_external_demand_bonus": 0,
       "surs_hot_independent_demand_floor": 0,
       "surs_hot_kinopoisk_momentum_bonus": 0,
       "surs_hot_cross_source_interest": false,
-      "surs_hot_attention_pop_percentile": 0.823,
+      "surs_hot_attention_pop_percentile": 0.81,
       "surs_hot_attention_day": 0.3423,
-      "surs_hot_attention_week": 0.2768,
+      "surs_hot_attention_week": 0.3691,
       "surs_hot_attention_sources": 1,
-      "surs_hot_growth": 0.578,
+      "surs_hot_growth": 0.556,
       "surs_hot_growth_measured": true,
       "surs_hot_growth_periods": {
-        "1d": 0.523,
-        "7d": 0.551,
-        "14d": 0.659
+        "1d": 0.496,
+        "7d": 0.548,
+        "14d": 0.623
       },
       "surs_hot_growth_status": "rising",
-      "surs_hot_growth_signal": 0.1584,
+      "surs_hot_growth_signal": 0.0858,
       "surs_hot_growth_confirmed": true,
-      "surs_hot_age": 15,
-      "surs_hot_rank_age": 15,
+      "surs_hot_age": 16,
+      "surs_hot_rank_age": 16,
       "surs_hot_rank_date": "2026-11-15",
       "surs_hot_age_source_verified": true,
       "surs_hot_recency_tier": 0,
       "surs_hot_provisional": true,
       "surs_hot_track": "critically_strong",
-      "surs_hot_freshness": 0.6095,
+      "surs_hot_freshness": 0.5897,
       "surs_hot_model_scores": {
-        "baseline": 54.905,
-        "demand": 52.856,
-        "fresh": 55.259
+        "baseline": 54.865,
+        "demand": 52.936,
+        "fresh": 55.188
       },
       "surs_hot_weights": {
         "freshness": 0.4,
@@ -671,7 +657,7 @@
         "growth": 0.25,
         "quality": 0.15
       },
-      "surs_hot_base_score": 50.083,
+      "surs_hot_base_score": 47.956,
       "surs_hot_interest_evidence": {
         "rating_sources": 3,
         "tmdb_trending": true,
@@ -679,15 +665,14 @@
         "tmdb_trending_extended": false,
         "kinopoisk_top100_extended": false,
         "recent_emerging": true,
-        "measured_positive_growth": true,
+        "measured_positive_growth": false,
         "current_interest_observed": true,
         "current_interest_strong": true,
         "current_interest_confidence": "strong",
         "one_source_eligible": true,
         "interest_evidence": [
           "tmdb_trending",
-          "recent_emerging",
-          "measured_positive_growth"
+          "recent_emerging"
         ]
       },
       "surs_hot_previous_top20_grace": true,
@@ -699,20 +684,168 @@
       "surs_hot_kinopoisk_vote_growth": {},
       "surs_hot_kinopoisk_rank_as_of": null,
       "surs_hot_kinopoisk_votes_as_of": "2026-11-29",
-      "surs_hot_v5_score": 52.856,
-      "surs_hot_score": 50.08,
-      "surs_hot_demand_score": 50.08,
+      "surs_hot_v5_score": 52.936,
+      "surs_hot_score": 47.96,
+      "surs_hot_demand_score": 47.96,
       "surs_hot_rank": 4,
-      "surs_hot_v6_release_age": 15,
-      "surs_hot_v6_primary_age": 15,
+      "surs_hot_v6_release_age": 16,
+      "surs_hot_v6_primary_age": 16,
       "surs_hot_v6_digital_age": null,
       "surs_hot_v6_momentum": {
-        "signal": 0.1584,
+        "signal": 0.0858,
         "status": "rising",
         "source": "legacy_daily",
         "periods": {}
       },
       "surs_hot_v6_rank_reason": "stability",
+      "surs_hot_editorial_penalty": 0,
+      "surs_hot_editorial_diversity_penalty": 0,
+      "surs_hot_editorial_interest_penalty": 0,
+      "surs_hot_editorial_distribution_penalty": 0
+    },
+    {
+      "id": 1280115,
+      "source": "tmdb",
+      "type": "movie",
+      "media_type": "movie",
+      "title": "Путь воина-пацана",
+      "name": "Путь воина-пацана",
+      "original_title": "Way of the Warrior Kid",
+      "original_name": "",
+      "release_date": "2026-11-24",
+      "poster_path": "/lGR08nCKFPzaugkTmPI2CswgA3O.jpg",
+      "backdrop_path": "/vOByLZRhCIIItlSlCT7bYbI9MYL.jpg",
+      "overview": "Джейк — раненый «морской котик», который берёт шефство над стеснительным племянником Марком. Используя принципы военной подготовки, Джейк учит Марка, как стать мальчиком-воином в старших классах.",
+      "genre_ids": [
+        18
+      ],
+      "popularity": 98.3508,
+      "vote_average": 7.987,
+      "vote_count": 112,
+      "surs_hot_premiere_date": "2026-11-24",
+      "surs_hot_premiere_kind": "digital",
+      "surs_hot_season": null,
+      "surs_hot_original_date": "2026-11-24",
+      "surs_hot_digital_date": "2026-11-24",
+      "surs_hot_first_us_release_date": "2026-11-24",
+      "surs_hot_digital_status": "verified_us_digital_date",
+      "surs_hot_discovery": [
+        "fresh_popularity.desc",
+        "recent_popularity.desc",
+        "trending_day",
+        "trending_week",
+        "discover_popularity.desc",
+        "discover_vote_average.desc"
+      ],
+      "surs_hot_trend_day": 18,
+      "surs_hot_trend_week": 12,
+      "surs_hot_imdb_id": "tt32213169",
+      "surs_hot_current_popularity_observed": true,
+      "surs_hot_current_vote_count_observed": true,
+      "surs_hot_discovery_pass": 1,
+      "surs_hot_quality": 7.244,
+      "surs_hot_confidence": 0.444,
+      "surs_hot_coverage": 1,
+      "surs_hot_rating_evidence": {
+        "sources": [
+          "tmdb"
+        ],
+        "source_count": 1,
+        "level": "single_source",
+        "missing": [
+          "imdb",
+          "kp"
+        ]
+      },
+      "surs_hot_quality_base": 7.244,
+      "surs_hot_rating_agreement": {
+        "sources": 1,
+        "bonus": 0,
+        "spread": null,
+        "level": "unconfirmed"
+      },
+      "surs_hot_adjusted_ratings": {
+        "tmdb": 7.244
+      },
+      "surs_hot_heat": 0.49,
+      "surs_hot_attention": 0.49,
+      "surs_hot_attention_tmdb": 0.49,
+      "surs_hot_external_demand_bonus": 0,
+      "surs_hot_independent_demand_floor": 0,
+      "surs_hot_kinopoisk_momentum_bonus": 0,
+      "surs_hot_cross_source_interest": false,
+      "surs_hot_attention_pop_percentile": 0.886,
+      "surs_hot_attention_day": 0.33,
+      "surs_hot_attention_week": 0.4163,
+      "surs_hot_attention_sources": 1,
+      "surs_hot_growth": 0.573,
+      "surs_hot_growth_measured": true,
+      "surs_hot_growth_periods": {
+        "1d": 0.573
+      },
+      "surs_hot_growth_status": "unknown",
+      "surs_hot_growth_signal": 0,
+      "surs_hot_growth_confirmed": false,
+      "surs_hot_age": 7,
+      "surs_hot_rank_age": 7,
+      "surs_hot_rank_date": "2026-11-24",
+      "surs_hot_age_source_verified": true,
+      "surs_hot_recency_tier": 0,
+      "surs_hot_provisional": false,
+      "surs_hot_track": "qualified",
+      "surs_hot_freshness": 0.7937,
+      "surs_hot_model_scores": {
+        "baseline": 43.772,
+        "demand": 44.714,
+        "fresh": 47.79
+      },
+      "surs_hot_weights": {
+        "freshness": 0.4,
+        "attention": 0.2,
+        "growth": 0.25,
+        "quality": 0.15
+      },
+      "surs_hot_base_score": 45.797,
+      "surs_hot_interest_evidence": {
+        "rating_sources": 1,
+        "tmdb_trending": true,
+        "kinopoisk_top60": false,
+        "tmdb_trending_extended": false,
+        "kinopoisk_top100_extended": false,
+        "recent_emerging": false,
+        "measured_positive_growth": false,
+        "current_interest_observed": true,
+        "current_interest_strong": true,
+        "current_interest_confidence": "strong",
+        "one_source_eligible": true,
+        "interest_evidence": [
+          "tmdb_trending"
+        ]
+      },
+      "surs_hot_previous_top20_grace": false,
+      "surs_hot_external_rating_exception": false,
+      "surs_hot_availability": "us_digital_release_verified",
+      "surs_hot_fresh_provisional": false,
+      "surs_hot_active_season_secondary": false,
+      "surs_hot_ratings": {},
+      "surs_hot_kinopoisk_rank_deltas": {},
+      "surs_hot_kinopoisk_vote_growth": {},
+      "surs_hot_kinopoisk_rank_as_of": null,
+      "surs_hot_kinopoisk_votes_as_of": null,
+      "surs_hot_v5_score": 44.714,
+      "surs_hot_score": 45.8,
+      "surs_hot_demand_score": 45.8,
+      "surs_hot_rank": 5,
+      "surs_hot_v6_release_age": 7,
+      "surs_hot_v6_primary_age": 7,
+      "surs_hot_v6_digital_age": 7,
+      "surs_hot_v6_momentum": {
+        "signal": 0,
+        "status": "unknown",
+        "source": "unknown",
+        "periods": {}
+      },
+      "surs_hot_v6_rank_reason": "score",
       "surs_hot_editorial_penalty": 0,
       "surs_hot_editorial_diversity_penalty": 0,
       "surs_hot_editorial_interest_penalty": 0,
@@ -736,9 +869,9 @@
         28,
         14
       ],
-      "popularity": 274.19,
+      "popularity": 235.0188,
       "vote_average": 8.035,
-      "vote_count": 5677,
+      "vote_count": 5691,
       "surs_hot_premiere_date": "2026-11-17",
       "surs_hot_premiere_kind": "digital",
       "surs_hot_season": null,
@@ -753,7 +886,7 @@
         "discover_vote_average.desc"
       ],
       "surs_hot_trend_day": 9,
-      "surs_hot_trend_week": 5,
+      "surs_hot_trend_week": 7,
       "surs_hot_imdb_id": "tt33764258",
       "surs_hot_current_popularity_observed": true,
       "surs_hot_current_vote_count_observed": true,
@@ -797,39 +930,39 @@
         "imdb": 8.399,
         "kp": 8
       },
-      "surs_hot_heat": 0.727,
-      "surs_hot_attention": 0.727,
-      "surs_hot_attention_tmdb": 0.649,
+      "surs_hot_heat": 0.679,
+      "surs_hot_attention": 0.679,
+      "surs_hot_attention_tmdb": 0.601,
       "surs_hot_external_demand_bonus": 0.0782,
       "surs_hot_independent_demand_floor": 0,
       "surs_hot_kinopoisk_momentum_bonus": 0.0037,
       "surs_hot_cross_source_interest": true,
-      "surs_hot_attention_pop_percentile": 0.987,
+      "surs_hot_attention_pop_percentile": 0.975,
       "surs_hot_attention_day": 0.476,
-      "surs_hot_attention_week": 0.5923,
+      "surs_hot_attention_week": 0.5268,
       "surs_hot_attention_sources": 2,
-      "surs_hot_growth": 0.531,
+      "surs_hot_growth": 0.498,
       "surs_hot_growth_measured": true,
       "surs_hot_growth_periods": {
-        "1d": 0.588,
-        "7d": 0.499,
-        "14d": 0.505
+        "1d": 0.541,
+        "7d": 0.467,
+        "14d": 0.486
       },
       "surs_hot_growth_status": "flat",
       "surs_hot_growth_signal": 0,
       "surs_hot_growth_confirmed": true,
-      "surs_hot_age": 13,
-      "surs_hot_rank_age": 136,
+      "surs_hot_age": 14,
+      "surs_hot_rank_age": 137,
       "surs_hot_rank_date": "2026-07-17",
       "surs_hot_age_source_verified": true,
       "surs_hot_recency_tier": 0,
       "surs_hot_provisional": false,
       "surs_hot_track": "critically_strong",
-      "surs_hot_freshness": 0.4883,
+      "surs_hot_freshness": 0.4725,
       "surs_hot_model_scores": {
-        "baseline": 61.222,
-        "demand": 61.064,
-        "fresh": 59.386
+        "baseline": 59.048,
+        "demand": 58.651,
+        "fresh": 57.199
       },
       "surs_hot_weights": {
         "freshness": 0.4,
@@ -837,7 +970,7 @@
         "growth": 0.25,
         "quality": 0.15
       },
-      "surs_hot_base_score": 46.159,
+      "surs_hot_base_score": 44.565,
       "surs_hot_interest_evidence": {
         "rating_sources": 3,
         "tmdb_trending": true,
@@ -867,12 +1000,6 @@
           "to": 8,
           "days": 1
         },
-        "7d": {
-          "delta": 0,
-          "from": 8,
-          "to": 8,
-          "days": 7
-        },
         "14d": {
           "delta": -5,
           "from": 3,
@@ -888,23 +1015,23 @@
           "to": 513621,
           "days": 1
         },
-        "7d": {
+        "14d": {
           "delta": 114458,
           "rate": 0.28675,
           "from": 399163,
           "to": 513621,
-          "days": 7
+          "days": 14
         }
       },
-      "surs_hot_kinopoisk_rank_as_of": "2026-11-30",
-      "surs_hot_kinopoisk_votes_as_of": "2026-11-30",
-      "surs_hot_v5_score": 61.064,
-      "surs_hot_score": 46.16,
-      "surs_hot_demand_score": 46.16,
-      "surs_hot_rank": 5,
-      "surs_hot_v6_release_age": 13,
-      "surs_hot_v6_primary_age": 136,
-      "surs_hot_v6_digital_age": 13,
+      "surs_hot_kinopoisk_rank_as_of": "2026-12-01",
+      "surs_hot_kinopoisk_votes_as_of": "2026-12-01",
+      "surs_hot_v5_score": 58.651,
+      "surs_hot_score": 44.57,
+      "surs_hot_demand_score": 44.57,
+      "surs_hot_rank": 6,
+      "surs_hot_v6_release_age": 14,
+      "surs_hot_v6_primary_age": 137,
+      "surs_hot_v6_digital_age": 14,
       "surs_hot_v6_momentum": {
         "signal": 0,
         "status": "flat",
@@ -935,9 +1062,9 @@
         53,
         878
       ],
-      "popularity": 84.8687,
-      "vote_average": 7.388,
-      "vote_count": 509,
+      "popularity": 103.4204,
+      "vote_average": 7.38,
+      "vote_count": 515,
       "surs_hot_premiere_date": "2026-10-23",
       "surs_hot_premiere_kind": "theatrical",
       "surs_hot_season": null,
@@ -951,8 +1078,8 @@
         "trending_week",
         "discover_popularity.desc"
       ],
-      "surs_hot_trend_day": 4,
-      "surs_hot_trend_week": 14,
+      "surs_hot_trend_day": 5,
+      "surs_hot_trend_week": 11,
       "surs_hot_imdb_id": "tt34890576",
       "surs_hot_current_popularity_observed": true,
       "surs_hot_current_vote_count_observed": true,
@@ -971,7 +1098,7 @@
         }
       },
       "surs_hot_kinopoisk_popularity_rank": null,
-      "surs_hot_quality": 7.754,
+      "surs_hot_quality": 7.753,
       "surs_hot_confidence": 0.922,
       "surs_hot_coverage": 3,
       "surs_hot_rating_evidence": {
@@ -984,51 +1111,51 @@
         "level": "three_source",
         "missing": []
       },
-      "surs_hot_quality_base": 7.374,
+      "surs_hot_quality_base": 7.373,
       "surs_hot_rating_agreement": {
         "sources": 3,
-        "spread": 0.112,
+        "spread": 0.12,
         "bonus": 0.38,
         "level": "triple_high"
       },
       "surs_hot_adjusted_ratings": {
-        "tmdb": 7.229,
+        "tmdb": 7.224,
         "imdb": 7.495,
         "kp": 7.384
       },
-      "surs_hot_heat": 0.64,
-      "surs_hot_attention": 0.64,
-      "surs_hot_attention_tmdb": 0.64,
+      "surs_hot_heat": 0.63,
+      "surs_hot_attention": 0.63,
+      "surs_hot_attention_tmdb": 0.63,
       "surs_hot_external_demand_bonus": 0,
       "surs_hot_independent_demand_floor": 0,
       "surs_hot_kinopoisk_momentum_bonus": 0,
       "surs_hot_cross_source_interest": false,
-      "surs_hot_attention_pop_percentile": 0.84,
-      "surs_hot_attention_day": 0.6338,
-      "surs_hot_attention_week": 0.3838,
+      "surs_hot_attention_pop_percentile": 0.911,
+      "surs_hot_attention_day": 0.5923,
+      "surs_hot_attention_week": 0.4345,
       "surs_hot_attention_sources": 1,
-      "surs_hot_growth": 0.681,
+      "surs_hot_growth": 0.672,
       "surs_hot_growth_measured": true,
       "surs_hot_growth_periods": {
-        "1d": 0.722,
-        "7d": 0.671,
-        "14d": 0.651
+        "1d": 0.594,
+        "7d": 0.715,
+        "14d": 0.707
       },
       "surs_hot_growth_status": "rising",
-      "surs_hot_growth_signal": 0.4983,
+      "surs_hot_growth_signal": 0.4686,
       "surs_hot_growth_confirmed": true,
-      "surs_hot_age": 38,
-      "surs_hot_rank_age": 38,
+      "surs_hot_age": 39,
+      "surs_hot_rank_age": 39,
       "surs_hot_rank_date": "2026-10-23",
       "surs_hot_age_source_verified": true,
       "surs_hot_recency_tier": 1,
       "surs_hot_provisional": false,
       "surs_hot_track": "qualified",
-      "surs_hot_freshness": 0.2853,
+      "surs_hot_freshness": 0.276,
       "surs_hot_model_scores": {
-        "baseline": 57.047,
-        "demand": 57.829,
-        "fresh": 58.477
+        "baseline": 56.113,
+        "demand": 56.846,
+        "fresh": 57.517
       },
       "surs_hot_weights": {
         "freshness": 0.4,
@@ -1036,7 +1163,7 @@
         "growth": 0.25,
         "quality": 0.15
       },
-      "surs_hot_base_score": 44.04,
+      "surs_hot_base_score": 42.721,
       "surs_hot_interest_evidence": {
         "rating_sources": 3,
         "tmdb_trending": true,
@@ -1061,21 +1188,15 @@
       "surs_hot_active_season_secondary": false,
       "surs_hot_kinopoisk_rank_deltas": {
         "1d": {
-          "delta": 0,
+          "delta": -29,
           "from": 71,
-          "to": 71,
+          "to": 100,
           "days": 1
         },
-        "7d": {
-          "delta": -21,
-          "from": 50,
-          "to": 71,
-          "days": 7
-        },
         "14d": {
-          "delta": -52,
+          "delta": -81,
           "from": 19,
-          "to": 71,
+          "to": 100,
           "days": 14
         }
       },
@@ -1088,17 +1209,17 @@
           "days": 7
         }
       },
-      "surs_hot_kinopoisk_rank_as_of": "2026-11-30",
+      "surs_hot_kinopoisk_rank_as_of": "2026-12-01",
       "surs_hot_kinopoisk_votes_as_of": "2026-11-29",
-      "surs_hot_v5_score": 57.829,
-      "surs_hot_score": 44.04,
-      "surs_hot_demand_score": 44.04,
-      "surs_hot_rank": 6,
-      "surs_hot_v6_release_age": 38,
-      "surs_hot_v6_primary_age": 38,
+      "surs_hot_v5_score": 56.846,
+      "surs_hot_score": 42.72,
+      "surs_hot_demand_score": 42.72,
+      "surs_hot_rank": 7,
+      "surs_hot_v6_release_age": 39,
+      "surs_hot_v6_primary_age": 39,
       "surs_hot_v6_digital_age": null,
       "surs_hot_v6_momentum": {
-        "signal": 0.4983,
+        "signal": 0.4686,
         "status": "rising",
         "source": "legacy_daily",
         "periods": {}
@@ -1130,9 +1251,9 @@
       "origin_country": [
         "US"
       ],
-      "popularity": 96.4676,
+      "popularity": 93.2078,
       "vote_average": 8.535,
-      "vote_count": 794,
+      "vote_count": 795,
       "surs_hot_premiere_date": "2026-11-01",
       "surs_hot_premiere_kind": "season",
       "surs_hot_season": 2,
@@ -1149,7 +1270,7 @@
         "discover_vote_average.desc"
       ],
       "surs_hot_trend_day": 10,
-      "surs_hot_trend_week": 5,
+      "surs_hot_trend_week": 6,
       "surs_hot_imdb_id": "tt33043892",
       "surs_hot_current_popularity_observed": true,
       "surs_hot_current_vote_count_observed": true,
@@ -1159,8 +1280,8 @@
       "surs_hot_last_regular_episode_date": "2026-11-29",
       "surs_hot_regular_episode_last14d": true,
       "surs_hot_season_rating": {
-        "value": 8.314,
-        "votes": 143,
+        "value": 8.332,
+        "votes": 152,
         "episodes_rated": 5,
         "episodes_released": 5
       },
@@ -1178,7 +1299,7 @@
         }
       },
       "surs_hot_kinopoisk_popularity_rank": null,
-      "surs_hot_quality": 8.48,
+      "surs_hot_quality": 8.485,
       "surs_hot_confidence": 0.95,
       "surs_hot_coverage": 3,
       "surs_hot_rating_evidence": {
@@ -1199,43 +1320,43 @@
         "level": "unconfirmed"
       },
       "surs_hot_adjusted_ratings": {
-        "tmdb": 8.252,
+        "tmdb": 8.253,
         "imdb": 8.996,
         "kp": 8.492
       },
-      "surs_hot_heat": 0.601,
-      "surs_hot_attention": 0.601,
-      "surs_hot_attention_tmdb": 0.601,
+      "surs_hot_heat": 0.576,
+      "surs_hot_attention": 0.576,
+      "surs_hot_attention_tmdb": 0.576,
       "surs_hot_external_demand_bonus": 0,
       "surs_hot_independent_demand_floor": 0,
       "surs_hot_kinopoisk_momentum_bonus": 0,
       "surs_hot_cross_source_interest": false,
-      "surs_hot_attention_pop_percentile": 0.735,
+      "surs_hot_attention_pop_percentile": 0.733,
       "surs_hot_attention_day": 0.4543,
-      "surs_hot_attention_week": 0.5923,
+      "surs_hot_attention_week": 0.5572,
       "surs_hot_attention_sources": 1,
-      "surs_hot_growth": 0.566,
+      "surs_hot_growth": 0.553,
       "surs_hot_growth_measured": true,
       "surs_hot_growth_periods": {
-        "1d": 0.545,
-        "7d": 0.566,
+        "1d": 0.512,
+        "7d": 0.56,
         "14d": 0.586
       },
       "surs_hot_growth_status": "rising",
-      "surs_hot_growth_signal": 0.1188,
+      "surs_hot_growth_signal": 0.0759,
       "surs_hot_growth_confirmed": true,
-      "surs_hot_age": 29,
-      "surs_hot_rank_age": 29,
+      "surs_hot_age": 30,
+      "surs_hot_rank_age": 30,
       "surs_hot_rank_date": "2026-11-01",
       "surs_hot_age_source_verified": true,
       "surs_hot_recency_tier": 0,
       "surs_hot_provisional": false,
       "surs_hot_track": "critically_strong",
-      "surs_hot_freshness": 0.384,
+      "surs_hot_freshness": 0.3715,
       "surs_hot_model_scores": {
-        "baseline": 58.921,
-        "demand": 58.211,
-        "fresh": 59.3
+        "baseline": 57.186,
+        "demand": 56.343,
+        "fresh": 57.529
       },
       "surs_hot_weights": {
         "freshness": 0.4,
@@ -1243,7 +1364,7 @@
         "growth": 0.25,
         "quality": 0.15
       },
-      "surs_hot_base_score": 42.165,
+      "surs_hot_base_score": 40.124,
       "surs_hot_interest_evidence": {
         "rating_sources": 3,
         "tmdb_trending": true,
@@ -1268,238 +1389,24 @@
       "surs_hot_active_season_secondary": false,
       "surs_hot_kinopoisk_rank_deltas": {
         "1d": {
-          "delta": 0,
+          "delta": -3,
           "from": 90,
-          "to": 90,
+          "to": 93,
           "days": 1
         }
       },
       "surs_hot_kinopoisk_vote_growth": {},
-      "surs_hot_kinopoisk_rank_as_of": "2026-11-30",
+      "surs_hot_kinopoisk_rank_as_of": "2026-12-01",
       "surs_hot_kinopoisk_votes_as_of": "2026-11-29",
-      "surs_hot_v5_score": 58.211,
-      "surs_hot_score": 42.17,
-      "surs_hot_demand_score": 42.17,
-      "surs_hot_rank": 7,
-      "surs_hot_v6_release_age": 29,
-      "surs_hot_v6_primary_age": 29,
-      "surs_hot_v6_digital_age": null,
-      "surs_hot_v6_momentum": {
-        "signal": 0.1188,
-        "status": "rising",
-        "source": "legacy_daily",
-        "periods": {}
-      },
-      "surs_hot_v6_rank_reason": "stability",
-      "surs_hot_editorial_penalty": 0,
-      "surs_hot_editorial_diversity_penalty": 0,
-      "surs_hot_editorial_interest_penalty": 0,
-      "surs_hot_editorial_distribution_penalty": 0
-    },
-    {
-      "id": 247718,
-      "source": "tmdb",
-      "type": "tv",
-      "media_type": "tv",
-      "title": "Гангстерленд",
-      "name": "Гангстерленд",
-      "original_title": "",
-      "original_name": "MobLand",
-      "first_air_date": "2025-03-30",
-      "poster_path": "/vuKwmIVw6lClfzOtGzakhl47mjA.jpg",
-      "backdrop_path": "/h0OC7ouop8YLwbAVfS3UUE2Lw4T.jpg",
-      "overview": "Харриганы и Стивенсоны, две враждующие лондонские криминальные семьи, вступают в схватку \"убей или будь убитым\", которая грозит обрушением империй и разрушением жизней. Под перекрёстный огонь попадает Гарри Да Соуза, уличный \"мастер на все руки\", столь же опасный, сколь и красивый, который слишком хорошо знает, кому можно доверять, когда сталкиваются противоположные силы. Когда королевство восстанет против королевства, границы будут пересекаться, и единственное спасение — это гарантия того, что ваша жизнь будет на кону: семья превыше всего.",
-      "genre_ids": [
-        80,
-        18
-      ],
-      "origin_country": [
-        "GB",
-        "US"
-      ],
-      "popularity": 975.8942,
-      "vote_average": 8.7,
-      "vote_count": 1332,
-      "surs_hot_premiere_date": "2026-09-18",
-      "surs_hot_premiere_kind": "season",
-      "surs_hot_season": 2,
-      "surs_hot_original_date": "2025-03-30",
-      "surs_hot_digital_date": null,
-      "surs_hot_first_us_release_date": null,
-      "surs_hot_digital_status": null,
-      "surs_hot_discovery": [
-        "fresh_season",
-        "recent_season",
-        "trending_day",
-        "trending_week",
-        "season"
-      ],
-      "surs_hot_trend_day": 14,
-      "surs_hot_trend_week": 9,
-      "surs_hot_imdb_id": "tt31510819",
-      "surs_hot_current_popularity_observed": true,
-      "surs_hot_current_vote_count_observed": true,
-      "surs_hot_discovery_pass": 1,
-      "surs_hot_season_verified": true,
-      "surs_hot_episodes_released": 10,
-      "surs_hot_last_regular_episode_date": "2026-11-20",
-      "surs_hot_regular_episode_last14d": true,
-      "surs_hot_season_rating": {
-        "value": 8.784,
-        "votes": 399,
-        "episodes_rated": 10,
-        "episodes_released": 10
-      },
-      "surs_hot_ratings": {
-        "kp": {
-          "value": 8.2,
-          "votes": 205790,
-          "via": "kinopoisk_unofficial",
-          "kinopoisk_id": 5512084
-        },
-        "imdb": {
-          "value": 8.3,
-          "votes": 147328,
-          "via": "kinopoisk_unofficial"
-        }
-      },
-      "surs_hot_kinopoisk_popularity_rank": 6,
-      "surs_hot_quality": 8.585,
-      "surs_hot_confidence": 0.969,
-      "surs_hot_coverage": 3,
-      "surs_hot_rating_evidence": {
-        "sources": [
-          "tmdb",
-          "imdb",
-          "kp"
-        ],
-        "source_count": 3,
-        "level": "three_source",
-        "missing": []
-      },
-      "surs_hot_quality_base": 8.332,
-      "surs_hot_rating_agreement": {
-        "sources": 3,
-        "bonus": 0,
-        "spread": null,
-        "level": "unconfirmed"
-      },
-      "surs_hot_adjusted_ratings": {
-        "tmdb": 8.505,
-        "imdb": 8.297,
-        "kp": 8.199
-      },
-      "surs_hot_heat": 0.645,
-      "surs_hot_attention": 0.645,
-      "surs_hot_attention_tmdb": 0.556,
-      "surs_hot_external_demand_bonus": 0.0892,
-      "surs_hot_independent_demand_floor": 0,
-      "surs_hot_kinopoisk_momentum_bonus": 0.0049,
-      "surs_hot_cross_source_interest": true,
-      "surs_hot_attention_pop_percentile": 0.982,
-      "surs_hot_attention_day": 0.3838,
-      "surs_hot_attention_week": 0.476,
-      "surs_hot_attention_sources": 2,
-      "surs_hot_growth": 0.678,
-      "surs_hot_growth_measured": true,
-      "surs_hot_growth_periods": {
-        "1d": 0.491,
-        "7d": 0.754,
-        "14d": 0.79
-      },
-      "surs_hot_growth_status": "rising",
-      "surs_hot_growth_signal": 0.4884,
-      "surs_hot_growth_confirmed": true,
-      "surs_hot_age": 73,
-      "surs_hot_rank_age": 73,
-      "surs_hot_rank_date": "2026-09-18",
-      "surs_hot_age_source_verified": true,
-      "surs_hot_recency_tier": 2,
-      "surs_hot_provisional": false,
-      "surs_hot_track": "critically_strong",
-      "surs_hot_freshness": 0.0899,
-      "surs_hot_model_scores": {
-        "baseline": 66.686,
-        "demand": 66.009,
-        "fresh": 65.806
-      },
-      "surs_hot_weights": {
-        "freshness": 0.4,
-        "attention": 0.2,
-        "growth": 0.25,
-        "quality": 0.15
-      },
-      "surs_hot_base_score": 41.164,
-      "surs_hot_interest_evidence": {
-        "rating_sources": 3,
-        "tmdb_trending": true,
-        "kinopoisk_top60": true,
-        "tmdb_trending_extended": false,
-        "kinopoisk_top100_extended": false,
-        "recent_emerging": false,
-        "measured_positive_growth": true,
-        "current_interest_observed": true,
-        "current_interest_strong": true,
-        "current_interest_confidence": "strong",
-        "one_source_eligible": true,
-        "interest_evidence": [
-          "tmdb_trending",
-          "kinopoisk_top60",
-          "measured_positive_growth"
-        ]
-      },
-      "surs_hot_previous_top20_grace": true,
-      "surs_hot_external_rating_exception": false,
-      "surs_hot_availability": "aired_new_season",
-      "surs_hot_fresh_provisional": false,
-      "surs_hot_active_season_secondary": false,
-      "surs_hot_kinopoisk_rank_deltas": {
-        "1d": {
-          "delta": 0,
-          "from": 6,
-          "to": 6,
-          "days": 1
-        },
-        "7d": {
-          "delta": 1,
-          "from": 7,
-          "to": 6,
-          "days": 7
-        },
-        "14d": {
-          "delta": 1,
-          "from": 7,
-          "to": 6,
-          "days": 14
-        }
-      },
-      "surs_hot_kinopoisk_vote_growth": {
-        "1d": {
-          "delta": 0,
-          "rate": 0,
-          "from": 205790,
-          "to": 205790,
-          "days": 1
-        },
-        "7d": {
-          "delta": 7979,
-          "rate": 0.04034,
-          "from": 197811,
-          "to": 205790,
-          "days": 7
-        }
-      },
-      "surs_hot_kinopoisk_rank_as_of": "2026-11-30",
-      "surs_hot_kinopoisk_votes_as_of": "2026-11-30",
-      "surs_hot_v5_score": 66.009,
-      "surs_hot_score": 41.16,
-      "surs_hot_demand_score": 41.16,
+      "surs_hot_v5_score": 56.343,
+      "surs_hot_score": 40.12,
+      "surs_hot_demand_score": 40.12,
       "surs_hot_rank": 8,
-      "surs_hot_v6_release_age": 73,
-      "surs_hot_v6_primary_age": 73,
+      "surs_hot_v6_release_age": 30,
+      "surs_hot_v6_primary_age": 30,
       "surs_hot_v6_digital_age": null,
       "surs_hot_v6_momentum": {
-        "signal": 0.4884,
+        "signal": 0.0759,
         "status": "rising",
         "source": "legacy_daily",
         "periods": {}
@@ -1530,9 +1437,9 @@
       "origin_country": [
         "US"
       ],
-      "popularity": 102.2131,
-      "vote_average": 8.009,
-      "vote_count": 170,
+      "popularity": 93.2782,
+      "vote_average": 8,
+      "vote_count": 173,
       "surs_hot_premiere_date": "2026-11-11",
       "surs_hot_premiere_kind": "series",
       "surs_hot_season": null,
@@ -1553,15 +1460,14 @@
         "discover_popularity.desc",
         "discover_vote_average.desc"
       ],
-      "surs_hot_trend_day": 6,
+      "surs_hot_trend_day": 5,
       "surs_hot_trend_week": 4,
       "surs_hot_imdb_id": "tt8014982",
       "surs_hot_current_popularity_observed": true,
       "surs_hot_current_vote_count_observed": true,
       "surs_hot_discovery_pass": 1,
-      "surs_hot_ratings": {},
-      "surs_hot_quality": 7.395,
-      "surs_hot_confidence": 0.548,
+      "surs_hot_quality": 7.396,
+      "surs_hot_confidence": 0.553,
       "surs_hot_coverage": 1,
       "surs_hot_rating_evidence": {
         "sources": [
@@ -1574,7 +1480,7 @@
           "kp"
         ]
       },
-      "surs_hot_quality_base": 7.395,
+      "surs_hot_quality_base": 7.396,
       "surs_hot_rating_agreement": {
         "sources": 1,
         "bonus": 0,
@@ -1582,41 +1488,41 @@
         "level": "unconfirmed"
       },
       "surs_hot_adjusted_ratings": {
-        "tmdb": 7.395
+        "tmdb": 7.396
       },
-      "surs_hot_heat": 0.644,
-      "surs_hot_attention": 0.644,
-      "surs_hot_attention_tmdb": 0.644,
+      "surs_hot_heat": 0.648,
+      "surs_hot_attention": 0.648,
+      "surs_hot_attention_tmdb": 0.648,
       "surs_hot_external_demand_bonus": 0,
       "surs_hot_independent_demand_floor": 0,
       "surs_hot_kinopoisk_momentum_bonus": 0,
       "surs_hot_cross_source_interest": false,
-      "surs_hot_attention_pop_percentile": 0.743,
-      "surs_hot_attention_day": 0.5572,
+      "surs_hot_attention_pop_percentile": 0.741,
+      "surs_hot_attention_day": 0.5923,
       "surs_hot_attention_week": 0.6338,
       "surs_hot_attention_sources": 1,
-      "surs_hot_growth": 0.511,
+      "surs_hot_growth": 0.492,
       "surs_hot_growth_measured": true,
       "surs_hot_growth_periods": {
-        "1d": 0.506,
-        "7d": 0.499,
-        "14d": 0.528
+        "1d": 0.519,
+        "7d": 0.482,
+        "14d": 0.475
       },
       "surs_hot_growth_status": "flat",
       "surs_hot_growth_signal": 0,
       "surs_hot_growth_confirmed": true,
-      "surs_hot_age": 19,
-      "surs_hot_rank_age": 19,
+      "surs_hot_age": 20,
+      "surs_hot_rank_age": 20,
       "surs_hot_rank_date": "2026-11-11",
       "surs_hot_age_source_verified": true,
       "surs_hot_recency_tier": 0,
       "surs_hot_provisional": false,
       "surs_hot_track": "qualified",
-      "surs_hot_freshness": 0.5341,
+      "surs_hot_freshness": 0.5168,
       "surs_hot_model_scores": {
-        "baseline": 45.803,
-        "demand": 47.247,
-        "fresh": 48.413
+        "baseline": 45.966,
+        "demand": 47.427,
+        "fresh": 48.543
       },
       "surs_hot_weights": {
         "freshness": 0.4,
@@ -1624,7 +1530,7 @@
         "growth": 0.25,
         "quality": 0.15
       },
-      "surs_hot_base_score": 39.418,
+      "surs_hot_base_score": 38.811,
       "surs_hot_interest_evidence": {
         "rating_sources": 1,
         "tmdb_trending": true,
@@ -1650,12 +1556,12 @@
       "surs_hot_kinopoisk_vote_growth": {},
       "surs_hot_kinopoisk_rank_as_of": null,
       "surs_hot_kinopoisk_votes_as_of": null,
-      "surs_hot_v5_score": 47.247,
-      "surs_hot_score": 39.42,
-      "surs_hot_demand_score": 39.42,
+      "surs_hot_v5_score": 47.427,
+      "surs_hot_score": 38.81,
+      "surs_hot_demand_score": 38.81,
       "surs_hot_rank": 9,
-      "surs_hot_v6_release_age": 19,
-      "surs_hot_v6_primary_age": 19,
+      "surs_hot_v6_release_age": 20,
+      "surs_hot_v6_primary_age": 20,
       "surs_hot_v6_digital_age": null,
       "surs_hot_v6_momentum": {
         "signal": 0,
@@ -1670,60 +1576,75 @@
       "surs_hot_editorial_distribution_penalty": 0
     },
     {
-      "id": 1567605,
+      "id": 247718,
       "source": "tmdb",
-      "type": "movie",
-      "media_type": "movie",
-      "title": "Скрудж",
-      "name": "Скрудж",
-      "original_title": "Ebenezer",
-      "original_name": "",
-      "release_date": "2026-11-11",
-      "poster_path": "/mjLPW28Vqi1HXfa9JY3V0xfUdGa.jpg",
-      "backdrop_path": "/274ahmbkJSzdmcWrWSTu9DFv5rp.jpg",
-      "overview": "Эбенезер Скрудж сталкивается с видениями своего прошлого, настоящего и будущего, стремясь обрести шанс на искупление.",
+      "type": "tv",
+      "media_type": "tv",
+      "title": "Гангстерленд",
+      "name": "Гангстерленд",
+      "original_title": "",
+      "original_name": "MobLand",
+      "first_air_date": "2025-03-30",
+      "poster_path": "/vuKwmIVw6lClfzOtGzakhl47mjA.jpg",
+      "backdrop_path": "/h0OC7ouop8YLwbAVfS3UUE2Lw4T.jpg",
+      "overview": "Харриганы и Стивенсоны, две враждующие лондонские криминальные семьи, вступают в схватку \"убей или будь убитым\", которая грозит обрушением империй и разрушением жизней. Под перекрёстный огонь попадает Гарри Да Соуза, уличный \"мастер на все руки\", столь же опасный, сколь и красивый, который слишком хорошо знает, кому можно доверять, когда сталкиваются противоположные силы. Когда королевство восстанет против королевства, границы будут пересекаться, и единственное спасение — это гарантия того, что ваша жизнь будет на кону: семья превыше всего.",
       "genre_ids": [
-        14,
-        35
+        80,
+        18
       ],
-      "popularity": 56.6428,
-      "vote_average": 7.534,
-      "vote_count": 235,
-      "surs_hot_premiere_date": "2026-11-13",
-      "surs_hot_premiere_kind": "theatrical",
-      "surs_hot_season": null,
-      "surs_hot_original_date": "2026-11-11",
+      "origin_country": [
+        "GB",
+        "US"
+      ],
+      "popularity": 769.0572,
+      "vote_average": 8.7,
+      "vote_count": 1332,
+      "surs_hot_premiere_date": "2026-09-18",
+      "surs_hot_premiere_kind": "season",
+      "surs_hot_season": 2,
+      "surs_hot_original_date": "2025-03-30",
       "surs_hot_digital_date": null,
-      "surs_hot_first_us_release_date": "2026-11-13",
-      "surs_hot_digital_status": "digital_date_unconfirmed",
+      "surs_hot_first_us_release_date": null,
+      "surs_hot_digital_status": null,
       "surs_hot_discovery": [
-        "fresh_popularity.desc",
+        "fresh_season",
+        "recent_season",
         "trending_day",
         "trending_week",
-        "discover_popularity.desc"
+        "season"
       ],
-      "surs_hot_trend_day": 30,
-      "surs_hot_trend_week": 32,
-      "surs_hot_imdb_id": "tt38773219",
+      "surs_hot_trend_day": 31,
+      "surs_hot_trend_week": 13,
+      "surs_hot_imdb_id": "tt31510819",
       "surs_hot_current_popularity_observed": true,
       "surs_hot_current_vote_count_observed": true,
       "surs_hot_discovery_pass": 1,
+      "surs_hot_season_verified": true,
+      "surs_hot_episodes_released": 10,
+      "surs_hot_last_regular_episode_date": "2026-11-20",
+      "surs_hot_regular_episode_last14d": true,
+      "surs_hot_season_rating": {
+        "value": 8.791,
+        "votes": 401,
+        "episodes_rated": 10,
+        "episodes_released": 10
+      },
       "surs_hot_ratings": {
         "kp": {
-          "value": 7.6,
-          "votes": 1727,
+          "value": 8.2,
+          "votes": 205790,
           "via": "kinopoisk_unofficial",
-          "kinopoisk_id": 9834156
+          "kinopoisk_id": 5512084
         },
         "imdb": {
-          "value": 7.2,
-          "votes": 11842,
+          "value": 8.3,
+          "votes": 147328,
           "via": "kinopoisk_unofficial"
         }
       },
-      "surs_hot_kinopoisk_popularity_rank": 10,
-      "surs_hot_quality": 7.676,
-      "surs_hot_confidence": 0.841,
+      "surs_hot_kinopoisk_popularity_rank": 11,
+      "surs_hot_quality": 8.589,
+      "surs_hot_confidence": 0.969,
       "surs_hot_coverage": 3,
       "surs_hot_rating_evidence": {
         "sources": [
@@ -1735,51 +1656,51 @@
         "level": "three_source",
         "missing": []
       },
-      "surs_hot_quality_base": 7.296,
+      "surs_hot_quality_base": 8.332,
       "surs_hot_rating_agreement": {
         "sources": 3,
-        "spread": 0.4,
-        "bonus": 0.38,
-        "level": "triple_high"
+        "bonus": 0,
+        "spread": null,
+        "level": "unconfirmed"
       },
       "surs_hot_adjusted_ratings": {
-        "tmdb": 7.204,
-        "imdb": 7.186,
-        "kp": 7.51
+        "tmdb": 8.505,
+        "imdb": 8.297,
+        "kp": 8.199
       },
-      "surs_hot_heat": 0.382,
-      "surs_hot_attention": 0.382,
-      "surs_hot_attention_tmdb": 0.307,
-      "surs_hot_external_demand_bonus": 0.075,
+      "surs_hot_heat": 0.543,
+      "surs_hot_attention": 0.543,
+      "surs_hot_attention_tmdb": 0.48,
+      "surs_hot_external_demand_bonus": 0.0633,
       "surs_hot_independent_demand_floor": 0,
-      "surs_hot_kinopoisk_momentum_bonus": 0.0083,
+      "surs_hot_kinopoisk_momentum_bonus": 0,
       "surs_hot_cross_source_interest": true,
-      "surs_hot_attention_pop_percentile": 0.72,
-      "surs_hot_attention_day": 0.2186,
-      "surs_hot_attention_week": 0.2043,
+      "surs_hot_attention_pop_percentile": 0.974,
+      "surs_hot_attention_day": 0.2113,
+      "surs_hot_attention_week": 0.3995,
       "surs_hot_attention_sources": 2,
-      "surs_hot_growth": 0.508,
+      "surs_hot_growth": 0.632,
       "surs_hot_growth_measured": true,
       "surs_hot_growth_periods": {
-        "1d": 0.571,
-        "7d": 0.497,
-        "14d": 0.456
+        "1d": 0.45,
+        "7d": 0.704,
+        "14d": 0.742
       },
-      "surs_hot_growth_status": "flat",
-      "surs_hot_growth_signal": 0,
+      "surs_hot_growth_status": "rising",
+      "surs_hot_growth_signal": 0.3366,
       "surs_hot_growth_confirmed": true,
-      "surs_hot_age": 17,
-      "surs_hot_rank_age": 17,
-      "surs_hot_rank_date": "2026-11-13",
+      "surs_hot_age": 74,
+      "surs_hot_rank_age": 74,
+      "surs_hot_rank_date": "2026-09-18",
       "surs_hot_age_source_verified": true,
-      "surs_hot_recency_tier": 0,
+      "surs_hot_recency_tier": 2,
       "surs_hot_provisional": false,
-      "surs_hot_track": "qualified",
-      "surs_hot_freshness": 0.5706,
+      "surs_hot_track": "critically_strong",
+      "surs_hot_freshness": 0.0869,
       "surs_hot_model_scores": {
-        "baseline": 37.587,
-        "demand": 37.218,
-        "fresh": 39.755
+        "baseline": 59.848,
+        "demand": 58.654,
+        "fresh": 58.941
       },
       "surs_hot_weights": {
         "freshness": 0.4,
@@ -1787,7 +1708,7 @@
         "growth": 0.25,
         "quality": 0.15
       },
-      "surs_hot_base_score": 37.357,
+      "surs_hot_base_score": 35.236,
       "surs_hot_interest_evidence": {
         "rating_sources": 3,
         "tmdb_trending": true,
@@ -1795,38 +1716,33 @@
         "tmdb_trending_extended": false,
         "kinopoisk_top100_extended": false,
         "recent_emerging": false,
-        "measured_positive_growth": false,
+        "measured_positive_growth": true,
         "current_interest_observed": true,
         "current_interest_strong": true,
         "current_interest_confidence": "strong",
         "one_source_eligible": true,
         "interest_evidence": [
           "tmdb_trending",
-          "kinopoisk_top60"
+          "kinopoisk_top60",
+          "measured_positive_growth"
         ]
       },
       "surs_hot_previous_top20_grace": true,
-      "surs_hot_external_rating_exception": true,
-      "surs_hot_availability": "theatrical_digital_unconfirmed",
+      "surs_hot_external_rating_exception": false,
+      "surs_hot_availability": "aired_new_season",
       "surs_hot_fresh_provisional": false,
       "surs_hot_active_season_secondary": false,
       "surs_hot_kinopoisk_rank_deltas": {
         "1d": {
-          "delta": 0,
-          "from": 10,
-          "to": 10,
+          "delta": -5,
+          "from": 6,
+          "to": 11,
           "days": 1
         },
-        "7d": {
-          "delta": 8,
-          "from": 18,
-          "to": 10,
-          "days": 7
-        },
         "14d": {
-          "delta": 53,
-          "from": 63,
-          "to": 10,
+          "delta": -4,
+          "from": 7,
+          "to": 11,
           "days": 14
         }
       },
@@ -1834,30 +1750,23 @@
         "1d": {
           "delta": 0,
           "rate": 0,
-          "from": 1727,
-          "to": 1727,
+          "from": 205790,
+          "to": 205790,
           "days": 1
-        },
-        "7d": {
-          "delta": 0,
-          "rate": 0,
-          "from": 1727,
-          "to": 1727,
-          "days": 7
         }
       },
-      "surs_hot_kinopoisk_rank_as_of": "2026-11-30",
-      "surs_hot_kinopoisk_votes_as_of": "2026-11-30",
-      "surs_hot_v5_score": 37.218,
-      "surs_hot_score": 37.36,
-      "surs_hot_demand_score": 37.36,
+      "surs_hot_kinopoisk_rank_as_of": "2026-12-01",
+      "surs_hot_kinopoisk_votes_as_of": "2026-12-01",
+      "surs_hot_v5_score": 58.654,
+      "surs_hot_score": 35.24,
+      "surs_hot_demand_score": 35.24,
       "surs_hot_rank": 10,
-      "surs_hot_v6_release_age": 17,
-      "surs_hot_v6_primary_age": 17,
+      "surs_hot_v6_release_age": 74,
+      "surs_hot_v6_primary_age": 74,
       "surs_hot_v6_digital_age": null,
       "surs_hot_v6_momentum": {
-        "signal": 0,
-        "status": "flat",
+        "signal": 0.3366,
+        "status": "rising",
         "source": "legacy_daily",
         "periods": {}
       },
@@ -1905,8 +1814,8 @@
         "trending_day",
         "trending_week"
       ],
-      "surs_hot_trend_day": 9,
-      "surs_hot_trend_week": 10,
+      "surs_hot_trend_day": 7,
+      "surs_hot_trend_week": 8,
       "surs_hot_imdb_id": "tt12324366",
       "surs_hot_current_popularity_observed": true,
       "surs_hot_current_vote_count_observed": true,
@@ -1916,8 +1825,8 @@
       "surs_hot_last_regular_episode_date": "2026-11-27",
       "surs_hot_regular_episode_last14d": true,
       "surs_hot_season_rating": {
-        "value": 6.703,
-        "votes": 69,
+        "value": 6.736,
+        "votes": 70,
         "episodes_rated": 4,
         "episodes_released": 4
       },
@@ -1934,7 +1843,7 @@
           "via": "kinopoisk_unofficial"
         }
       },
-      "surs_hot_quality": 6.849,
+      "surs_hot_quality": 6.858,
       "surs_hot_confidence": 0.95,
       "surs_hot_coverage": 3,
       "surs_hot_rating_evidence": {
@@ -1959,38 +1868,38 @@
         "imdb": 6.998,
         "kp": 6.502
       },
-      "surs_hot_heat": 0.526,
-      "surs_hot_attention": 0.526,
-      "surs_hot_attention_tmdb": 0.526,
+      "surs_hot_heat": 0.57,
+      "surs_hot_attention": 0.57,
+      "surs_hot_attention_tmdb": 0.57,
       "surs_hot_external_demand_bonus": 0,
       "surs_hot_independent_demand_floor": 0,
       "surs_hot_kinopoisk_momentum_bonus": 0,
       "surs_hot_cross_source_interest": false,
-      "surs_hot_attention_pop_percentile": 0.77,
-      "surs_hot_attention_day": 0.476,
-      "surs_hot_attention_week": 0.4543,
+      "surs_hot_attention_pop_percentile": 0.784,
+      "surs_hot_attention_day": 0.5268,
+      "surs_hot_attention_week": 0.5,
       "surs_hot_attention_sources": 1,
-      "surs_hot_growth": 0.531,
+      "surs_hot_growth": 0.529,
       "surs_hot_growth_measured": true,
       "surs_hot_growth_periods": {
-        "1d": 0.505,
+        "1d": 0.5,
         "7d": 0.557
       },
       "surs_hot_growth_status": "flat",
       "surs_hot_growth_signal": 0,
       "surs_hot_growth_confirmed": true,
-      "surs_hot_age": 10,
-      "surs_hot_rank_age": 10,
+      "surs_hot_age": 11,
+      "surs_hot_rank_age": 11,
       "surs_hot_rank_date": "2026-11-20",
       "surs_hot_age_source_verified": true,
       "surs_hot_recency_tier": 0,
       "surs_hot_provisional": false,
       "surs_hot_track": "breakout",
-      "surs_hot_freshness": 0.7189,
+      "surs_hot_freshness": 0.6955,
       "surs_hot_model_scores": {
-        "baseline": 33.95,
-        "demand": 35.778,
-        "fresh": 37.815
+        "baseline": 36.009,
+        "demand": 38.042,
+        "fresh": 39.826
       },
       "surs_hot_weights": {
         "freshness": 0.4,
@@ -1998,7 +1907,7 @@
         "growth": 0.25,
         "quality": 0.15
       },
-      "surs_hot_base_score": 41.106,
+      "surs_hot_base_score": 41.107,
       "surs_hot_interest_evidence": {
         "rating_sources": 3,
         "tmdb_trending": true,
@@ -2025,12 +1934,12 @@
       "surs_hot_kinopoisk_vote_growth": {},
       "surs_hot_kinopoisk_rank_as_of": null,
       "surs_hot_kinopoisk_votes_as_of": "2026-11-29",
-      "surs_hot_v5_score": 35.778,
+      "surs_hot_v5_score": 38.042,
       "surs_hot_score": 41.11,
       "surs_hot_demand_score": 41.11,
       "surs_hot_rank": 11,
-      "surs_hot_v6_release_age": 10,
-      "surs_hot_v6_primary_age": 10,
+      "surs_hot_v6_release_age": 11,
+      "surs_hot_v6_primary_age": 11,
       "surs_hot_v6_digital_age": null,
       "surs_hot_v6_momentum": {
         "signal": 0,
@@ -2064,9 +1973,9 @@
       "origin_country": [
         "US"
       ],
-      "popularity": 959.7517,
+      "popularity": 790.8383,
       "vote_average": 7.225,
-      "vote_count": 4173,
+      "vote_count": 4176,
       "surs_hot_premiere_date": "2026-11-11",
       "surs_hot_premiere_kind": "season",
       "surs_hot_season": 3,
@@ -2081,7 +1990,7 @@
         "trending_week",
         "season"
       ],
-      "surs_hot_trend_day": 2,
+      "surs_hot_trend_day": 3,
       "surs_hot_trend_week": 2,
       "surs_hot_imdb_id": "tt7631058",
       "surs_hot_current_popularity_observed": true,
@@ -2093,7 +2002,7 @@
       "surs_hot_regular_episode_last14d": true,
       "surs_hot_season_rating": {
         "value": 6.667,
-        "votes": 296,
+        "votes": 299,
         "episodes_rated": 8,
         "episodes_released": 8
       },
@@ -2110,7 +2019,7 @@
           "via": "kinopoisk_unofficial"
         }
       },
-      "surs_hot_kinopoisk_popularity_rank": null,
+      "surs_hot_kinopoisk_popularity_rank": 54,
       "surs_hot_quality": 6.716,
       "surs_hot_confidence": 0.989,
       "surs_hot_coverage": 3,
@@ -2136,39 +2045,39 @@
         "imdb": 6.8,
         "kp": 6.3
       },
-      "surs_hot_heat": 0.79,
-      "surs_hot_attention": 0.79,
-      "surs_hot_attention_tmdb": 0.79,
-      "surs_hot_external_demand_bonus": 0,
+      "surs_hot_heat": 0.788,
+      "surs_hot_attention": 0.788,
+      "surs_hot_attention_tmdb": 0.784,
+      "surs_hot_external_demand_bonus": 0.0044,
       "surs_hot_independent_demand_floor": 0,
-      "surs_hot_kinopoisk_momentum_bonus": 0,
-      "surs_hot_cross_source_interest": false,
-      "surs_hot_attention_pop_percentile": 0.973,
-      "surs_hot_attention_day": 0.75,
+      "surs_hot_kinopoisk_momentum_bonus": 0.0004,
+      "surs_hot_cross_source_interest": true,
+      "surs_hot_attention_pop_percentile": 0.983,
+      "surs_hot_attention_day": 0.6845,
       "surs_hot_attention_week": 0.75,
-      "surs_hot_attention_sources": 1,
-      "surs_hot_growth": 0.503,
+      "surs_hot_attention_sources": 2,
+      "surs_hot_growth": 0.459,
       "surs_hot_growth_measured": true,
       "surs_hot_growth_periods": {
-        "1d": 0.527,
-        "7d": 0.485,
-        "14d": 0.496
+        "1d": 0.497,
+        "7d": 0.446,
+        "14d": 0.435
       },
       "surs_hot_growth_status": "flat",
       "surs_hot_growth_signal": 0,
       "surs_hot_growth_confirmed": true,
-      "surs_hot_age": 19,
-      "surs_hot_rank_age": 19,
+      "surs_hot_age": 20,
+      "surs_hot_rank_age": 20,
       "surs_hot_rank_date": "2026-11-11",
       "surs_hot_age_source_verified": true,
       "surs_hot_recency_tier": 0,
       "surs_hot_provisional": false,
       "surs_hot_track": "breakout",
-      "surs_hot_freshness": 0.5341,
+      "surs_hot_freshness": 0.5168,
       "surs_hot_model_scores": {
-        "baseline": 43.886,
-        "demand": 47.272,
-        "fresh": 47.708
+        "baseline": 43.766,
+        "demand": 47.142,
+        "fresh": 47.558
       },
       "surs_hot_weights": {
         "freshness": 0.4,
@@ -2176,11 +2085,11 @@
         "growth": 0.25,
         "quality": 0.15
       },
-      "surs_hot_base_score": 38.181,
+      "surs_hot_base_score": 37.447,
       "surs_hot_interest_evidence": {
         "rating_sources": 3,
         "tmdb_trending": true,
-        "kinopoisk_top60": false,
+        "kinopoisk_top60": true,
         "tmdb_trending_extended": false,
         "kinopoisk_top100_extended": false,
         "recent_emerging": true,
@@ -2191,6 +2100,7 @@
         "one_source_eligible": true,
         "interest_evidence": [
           "tmdb_trending",
+          "kinopoisk_top60",
           "recent_emerging"
         ]
       },
@@ -2201,27 +2111,206 @@
       "surs_hot_active_season_secondary": false,
       "surs_hot_kinopoisk_rank_deltas": {
         "1d": {
-          "delta": 0,
+          "delta": 11,
           "from": 65,
-          "to": 65,
+          "to": 54,
           "days": 1
-        },
-        "7d": {
-          "delta": -18,
-          "from": 47,
-          "to": 65,
-          "days": 7
         }
       },
       "surs_hot_kinopoisk_vote_growth": {},
-      "surs_hot_kinopoisk_rank_as_of": "2026-11-30",
+      "surs_hot_kinopoisk_rank_as_of": "2026-12-01",
       "surs_hot_kinopoisk_votes_as_of": "2026-11-29",
-      "surs_hot_v5_score": 47.272,
-      "surs_hot_score": 38.18,
-      "surs_hot_demand_score": 38.18,
+      "surs_hot_v5_score": 47.142,
+      "surs_hot_score": 37.45,
+      "surs_hot_demand_score": 37.45,
       "surs_hot_rank": 12,
-      "surs_hot_v6_release_age": 19,
-      "surs_hot_v6_primary_age": 19,
+      "surs_hot_v6_release_age": 20,
+      "surs_hot_v6_primary_age": 20,
+      "surs_hot_v6_digital_age": null,
+      "surs_hot_v6_momentum": {
+        "signal": 0,
+        "status": "flat",
+        "source": "legacy_daily",
+        "periods": {}
+      },
+      "surs_hot_v6_rank_reason": "stability",
+      "surs_hot_editorial_penalty": 0,
+      "surs_hot_editorial_diversity_penalty": 0,
+      "surs_hot_editorial_interest_penalty": 0,
+      "surs_hot_editorial_distribution_penalty": 0
+    },
+    {
+      "id": 1567605,
+      "source": "tmdb",
+      "type": "movie",
+      "media_type": "movie",
+      "title": "Скрудж",
+      "name": "Скрудж",
+      "original_title": "Ebenezer",
+      "original_name": "",
+      "release_date": "2026-11-11",
+      "poster_path": "/mjLPW28Vqi1HXfa9JY3V0xfUdGa.jpg",
+      "backdrop_path": "/274ahmbkJSzdmcWrWSTu9DFv5rp.jpg",
+      "overview": "Эбенезер Скрудж сталкивается с видениями своего прошлого, настоящего и будущего, стремясь обрести шанс на искупление.",
+      "genre_ids": [
+        14,
+        35
+      ],
+      "popularity": 51.7556,
+      "vote_average": 7.521,
+      "vote_count": 238,
+      "surs_hot_premiere_date": "2026-11-13",
+      "surs_hot_premiere_kind": "theatrical",
+      "surs_hot_season": null,
+      "surs_hot_original_date": "2026-11-11",
+      "surs_hot_digital_date": null,
+      "surs_hot_first_us_release_date": "2026-11-13",
+      "surs_hot_digital_status": "digital_date_unconfirmed",
+      "surs_hot_discovery": [
+        "fresh_popularity.desc",
+        "recent_popularity.desc",
+        "trending_week",
+        "discover_popularity.desc"
+      ],
+      "surs_hot_trend_day": null,
+      "surs_hot_trend_week": 32,
+      "surs_hot_imdb_id": "tt38773219",
+      "surs_hot_current_popularity_observed": true,
+      "surs_hot_current_vote_count_observed": true,
+      "surs_hot_discovery_pass": 1,
+      "surs_hot_ratings": {
+        "kp": {
+          "value": 7.6,
+          "votes": 1727,
+          "via": "kinopoisk_unofficial",
+          "kinopoisk_id": 9834156
+        },
+        "imdb": {
+          "value": 7.2,
+          "votes": 11842,
+          "via": "kinopoisk_unofficial"
+        }
+      },
+      "surs_hot_kinopoisk_popularity_rank": 19,
+      "surs_hot_quality": 7.674,
+      "surs_hot_confidence": 0.842,
+      "surs_hot_coverage": 3,
+      "surs_hot_rating_evidence": {
+        "sources": [
+          "tmdb",
+          "imdb",
+          "kp"
+        ],
+        "source_count": 3,
+        "level": "three_source",
+        "missing": []
+      },
+      "surs_hot_quality_base": 7.294,
+      "surs_hot_rating_agreement": {
+        "sources": 3,
+        "spread": 0.4,
+        "bonus": 0.38,
+        "level": "triple_high"
+      },
+      "surs_hot_adjusted_ratings": {
+        "tmdb": 7.198,
+        "imdb": 7.186,
+        "kp": 7.51
+      },
+      "surs_hot_heat": 0.326,
+      "surs_hot_attention": 0.326,
+      "surs_hot_attention_tmdb": 0.277,
+      "surs_hot_external_demand_bonus": 0.0488,
+      "surs_hot_independent_demand_floor": 0,
+      "surs_hot_kinopoisk_momentum_bonus": 0.0054,
+      "surs_hot_cross_source_interest": true,
+      "surs_hot_attention_pop_percentile": 0.747,
+      "surs_hot_attention_day": 0,
+      "surs_hot_attention_week": 0.2043,
+      "surs_hot_attention_sources": 2,
+      "surs_hot_growth": 0.478,
+      "surs_hot_growth_measured": true,
+      "surs_hot_growth_periods": {
+        "1d": 0.519,
+        "7d": 0.48,
+        "14d": 0.435
+      },
+      "surs_hot_growth_status": "flat",
+      "surs_hot_growth_signal": 0,
+      "surs_hot_growth_confirmed": true,
+      "surs_hot_age": 18,
+      "surs_hot_rank_age": 18,
+      "surs_hot_rank_date": "2026-11-13",
+      "surs_hot_age_source_verified": true,
+      "surs_hot_recency_tier": 0,
+      "surs_hot_provisional": false,
+      "surs_hot_track": "qualified",
+      "surs_hot_freshness": 0.552,
+      "surs_hot_model_scores": {
+        "baseline": 35.012,
+        "demand": 34.367,
+        "fresh": 37.153
+      },
+      "surs_hot_weights": {
+        "freshness": 0.4,
+        "attention": 0.2,
+        "growth": 0.25,
+        "quality": 0.15
+      },
+      "surs_hot_base_score": 35.483,
+      "surs_hot_interest_evidence": {
+        "rating_sources": 3,
+        "tmdb_trending": true,
+        "kinopoisk_top60": true,
+        "tmdb_trending_extended": false,
+        "kinopoisk_top100_extended": false,
+        "recent_emerging": false,
+        "measured_positive_growth": false,
+        "current_interest_observed": true,
+        "current_interest_strong": true,
+        "current_interest_confidence": "strong",
+        "one_source_eligible": true,
+        "interest_evidence": [
+          "tmdb_trending",
+          "kinopoisk_top60"
+        ]
+      },
+      "surs_hot_previous_top20_grace": true,
+      "surs_hot_external_rating_exception": true,
+      "surs_hot_availability": "theatrical_digital_unconfirmed",
+      "surs_hot_fresh_provisional": false,
+      "surs_hot_active_season_secondary": false,
+      "surs_hot_kinopoisk_rank_deltas": {
+        "1d": {
+          "delta": -9,
+          "from": 10,
+          "to": 19,
+          "days": 1
+        },
+        "14d": {
+          "delta": 44,
+          "from": 63,
+          "to": 19,
+          "days": 14
+        }
+      },
+      "surs_hot_kinopoisk_vote_growth": {
+        "1d": {
+          "delta": 0,
+          "rate": 0,
+          "from": 1727,
+          "to": 1727,
+          "days": 1
+        }
+      },
+      "surs_hot_kinopoisk_rank_as_of": "2026-12-01",
+      "surs_hot_kinopoisk_votes_as_of": "2026-12-01",
+      "surs_hot_v5_score": 34.367,
+      "surs_hot_score": 35.48,
+      "surs_hot_demand_score": 35.48,
+      "surs_hot_rank": 13,
+      "surs_hot_v6_release_age": 18,
+      "surs_hot_v6_primary_age": 18,
       "surs_hot_v6_digital_age": null,
       "surs_hot_v6_momentum": {
         "signal": 0,
@@ -2253,9 +2342,9 @@
         28,
         12
       ],
-      "popularity": 273.9761,
-      "vote_average": 8.451,
-      "vote_count": 7231,
+      "popularity": 251.0913,
+      "vote_average": 8.449,
+      "vote_count": 7238,
       "surs_hot_premiere_date": "2026-10-06",
       "surs_hot_premiere_kind": "digital",
       "surs_hot_season": null,
@@ -2270,7 +2359,7 @@
         "discover_vote_average.desc"
       ],
       "surs_hot_trend_day": 7,
-      "surs_hot_trend_week": 4,
+      "surs_hot_trend_week": 6,
       "surs_hot_imdb_id": "tt22084616",
       "surs_hot_current_popularity_observed": true,
       "surs_hot_current_vote_count_observed": true,
@@ -2288,8 +2377,8 @@
           "via": "kinopoisk_unofficial"
         }
       },
-      "surs_hot_kinopoisk_popularity_rank": 16,
-      "surs_hot_quality": 8.445,
+      "surs_hot_kinopoisk_popularity_rank": 20,
+      "surs_hot_quality": 8.444,
       "surs_hot_confidence": 0.994,
       "surs_hot_coverage": 3,
       "surs_hot_rating_evidence": {
@@ -2302,51 +2391,51 @@
         "level": "three_source",
         "missing": []
       },
-      "surs_hot_quality_base": 8.065,
+      "surs_hot_quality_base": 8.064,
       "surs_hot_rating_agreement": {
         "sources": 3,
-        "spread": 0.551,
+        "spread": 0.549,
         "bonus": 0.38,
         "level": "triple_high"
       },
       "surs_hot_adjusted_ratings": {
-        "tmdb": 8.417,
+        "tmdb": 8.415,
         "imdb": 7.899,
         "kp": 7.9
       },
-      "surs_hot_heat": 0.734,
-      "surs_hot_attention": 0.734,
-      "surs_hot_attention_tmdb": 0.682,
-      "surs_hot_external_demand_bonus": 0.0522,
+      "surs_hot_heat": 0.672,
+      "surs_hot_attention": 0.672,
+      "surs_hot_attention_tmdb": 0.631,
+      "surs_hot_external_demand_bonus": 0.0415,
       "surs_hot_independent_demand_floor": 0,
-      "surs_hot_kinopoisk_momentum_bonus": 0.0025,
+      "surs_hot_kinopoisk_momentum_bonus": 0,
       "surs_hot_cross_source_interest": true,
-      "surs_hot_attention_pop_percentile": 0.973,
+      "surs_hot_attention_pop_percentile": 0.987,
       "surs_hot_attention_day": 0.5268,
-      "surs_hot_attention_week": 0.6338,
+      "surs_hot_attention_week": 0.5572,
       "surs_hot_attention_sources": 2,
-      "surs_hot_growth": 0.587,
+      "surs_hot_growth": 0.562,
       "surs_hot_growth_measured": true,
       "surs_hot_growth_periods": {
-        "1d": 0.588,
-        "7d": 0.599,
-        "14d": 0.574
+        "1d": 0.538,
+        "7d": 0.581,
+        "14d": 0.566
       },
       "surs_hot_growth_status": "rising",
-      "surs_hot_growth_signal": 0.1881,
+      "surs_hot_growth_signal": 0.1056,
       "surs_hot_growth_confirmed": true,
-      "surs_hot_age": 55,
-      "surs_hot_rank_age": 122,
+      "surs_hot_age": 56,
+      "surs_hot_rank_age": 123,
       "surs_hot_rank_date": "2026-07-31",
       "surs_hot_age_source_verified": true,
       "surs_hot_recency_tier": 1,
       "surs_hot_provisional": false,
       "surs_hot_track": "critically_strong",
-      "surs_hot_freshness": 0.1221,
+      "surs_hot_freshness": 0.1181,
       "surs_hot_model_scores": {
-        "baseline": 63.57,
-        "demand": 63.588,
-        "fresh": 62.073
+        "baseline": 59.515,
+        "demand": 59.225,
+        "fresh": 58.006
       },
       "surs_hot_weights": {
         "freshness": 0.4,
@@ -2354,7 +2443,7 @@
         "growth": 0.25,
         "quality": 0.15
       },
-      "surs_hot_base_score": 35.868,
+      "surs_hot_base_score": 32.401,
       "surs_hot_interest_evidence": {
         "rating_sources": 3,
         "tmdb_trending": true,
@@ -2379,21 +2468,15 @@
       "surs_hot_active_season_secondary": false,
       "surs_hot_kinopoisk_rank_deltas": {
         "1d": {
-          "delta": 0,
+          "delta": -4,
           "from": 16,
-          "to": 16,
+          "to": 20,
           "days": 1
         },
-        "7d": {
-          "delta": -1,
-          "from": 15,
-          "to": 16,
-          "days": 7
-        },
         "14d": {
-          "delta": -5,
+          "delta": -9,
           "from": 11,
-          "to": 16,
+          "to": 20,
           "days": 14
         }
       },
@@ -2404,209 +2487,20 @@
           "from": 870046,
           "to": 870046,
           "days": 1
-        },
-        "7d": {
-          "delta": 261457,
-          "rate": 0.42961,
-          "from": 608589,
-          "to": 870046,
-          "days": 7
         }
       },
-      "surs_hot_kinopoisk_rank_as_of": "2026-11-30",
-      "surs_hot_kinopoisk_votes_as_of": "2026-11-30",
-      "surs_hot_v5_score": 63.588,
-      "surs_hot_score": 35.87,
-      "surs_hot_demand_score": 35.87,
-      "surs_hot_rank": 13,
-      "surs_hot_v6_release_age": 55,
-      "surs_hot_v6_primary_age": 122,
-      "surs_hot_v6_digital_age": 55,
-      "surs_hot_v6_momentum": {
-        "signal": 0.1881,
-        "status": "rising",
-        "source": "legacy_daily",
-        "periods": {}
-      },
-      "surs_hot_v6_rank_reason": "stability",
-      "surs_hot_editorial_penalty": 0,
-      "surs_hot_editorial_diversity_penalty": 0,
-      "surs_hot_editorial_interest_penalty": 0,
-      "surs_hot_editorial_distribution_penalty": 0
-    },
-    {
-      "id": 1286656,
-      "source": "tmdb",
-      "type": "movie",
-      "media_type": "movie",
-      "title": "Рокки — это я",
-      "name": "Рокки — это я",
-      "original_title": "I Play Rocky",
-      "original_name": "",
-      "release_date": "2026-11-06",
-      "poster_path": "/2N6IdO7ZGWm8sjyCOxaP36kd4ov.jpg",
-      "backdrop_path": "/1lnnjBCRLZzKRhQipK5zm61YkPe.jpg",
-      "overview": "Начинающий актер Сильвестр Сталлоне пишет сценарий про молодого боксера. Блестящую историю хочет купить крупная голливудская студия, но Сталлоне готов ее продать только при условии, что главную роль Рокки сыграет он сам. Студийные боссы не воспринимают всерьез амбиции выскочки, чье лицо частично перекошено, а речь полна дефектов. Отказавшись от предложенного гонорара, Сталлоне обрекает свою семью на годы трудностей, чтобы снять фильм своей мечты самостоятельно.",
-      "genre_ids": [
-        18,
-        36
-      ],
-      "popularity": 31.7317,
-      "vote_average": 8.348,
-      "vote_count": 102,
-      "surs_hot_premiere_date": "2026-11-06",
-      "surs_hot_premiere_kind": "theatrical",
-      "surs_hot_season": null,
-      "surs_hot_original_date": "2026-11-06",
-      "surs_hot_digital_date": null,
-      "surs_hot_first_us_release_date": "2026-11-06",
-      "surs_hot_digital_status": "digital_date_unconfirmed",
-      "surs_hot_discovery": [
-        "fresh_popularity.desc",
-        "recent_popularity.desc",
-        "trending_day",
-        "trending_week",
-        "discover_popularity.desc",
-        "discover_vote_average.desc"
-      ],
-      "surs_hot_trend_day": 31,
-      "surs_hot_trend_week": 33,
-      "surs_hot_imdb_id": "tt11995650",
-      "surs_hot_current_popularity_observed": true,
-      "surs_hot_current_vote_count_observed": true,
-      "surs_hot_discovery_pass": 1,
-      "surs_hot_ratings": {
-        "kp": {
-          "value": 8.1,
-          "votes": 2639,
-          "via": "kinopoisk_unofficial",
-          "kinopoisk_id": 5582129
-        }
-      },
-      "surs_hot_kinopoisk_popularity_rank": 4,
-      "surs_hot_quality": 7.847,
-      "surs_hot_confidence": 0.679,
-      "surs_hot_coverage": 2,
-      "surs_hot_rating_evidence": {
-        "sources": [
-          "tmdb",
-          "kp"
-        ],
-        "source_count": 2,
-        "level": "two_source",
-        "missing": [
-          "imdb"
-        ]
-      },
-      "surs_hot_quality_base": 7.687,
-      "surs_hot_rating_agreement": {
-        "sources": 2,
-        "spread": 0.248,
-        "bonus": 0.16,
-        "level": "pair_high"
-      },
-      "surs_hot_adjusted_ratings": {
-        "tmdb": 7.366,
-        "kp": 8.007
-      },
-      "surs_hot_heat": 0.377,
-      "surs_hot_attention": 0.377,
-      "surs_hot_attention_tmdb": 0.28,
-      "surs_hot_external_demand_bonus": 0.0974,
-      "surs_hot_independent_demand_floor": 0,
-      "surs_hot_kinopoisk_momentum_bonus": 0,
-      "surs_hot_cross_source_interest": true,
-      "surs_hot_attention_pop_percentile": 0.6,
-      "surs_hot_attention_day": 0.2113,
-      "surs_hot_attention_week": 0.1975,
-      "surs_hot_attention_sources": 2,
-      "surs_hot_growth": 0.537,
-      "surs_hot_growth_measured": true,
-      "surs_hot_growth_periods": {
-        "1d": 0.52,
-        "7d": 0.458,
-        "14d": 0.633
-      },
-      "surs_hot_growth_status": "flat",
-      "surs_hot_growth_signal": 0,
-      "surs_hot_growth_confirmed": true,
-      "surs_hot_age": 24,
-      "surs_hot_rank_age": 24,
-      "surs_hot_rank_date": "2026-11-06",
-      "surs_hot_age_source_verified": true,
-      "surs_hot_recency_tier": 0,
-      "surs_hot_provisional": false,
-      "surs_hot_track": "critically_strong",
-      "surs_hot_freshness": 0.4529,
-      "surs_hot_model_scores": {
-        "baseline": 39.29,
-        "demand": 38.591,
-        "fresh": 40.944
-      },
-      "surs_hot_weights": {
-        "freshness": 0.4,
-        "attention": 0.2,
-        "growth": 0.25,
-        "quality": 0.15
-      },
-      "surs_hot_base_score": 33.595,
-      "surs_hot_interest_evidence": {
-        "rating_sources": 2,
-        "tmdb_trending": true,
-        "kinopoisk_top60": true,
-        "tmdb_trending_extended": false,
-        "kinopoisk_top100_extended": false,
-        "recent_emerging": false,
-        "measured_positive_growth": false,
-        "current_interest_observed": true,
-        "current_interest_strong": true,
-        "current_interest_confidence": "strong",
-        "one_source_eligible": true,
-        "interest_evidence": [
-          "tmdb_trending",
-          "kinopoisk_top60"
-        ]
-      },
-      "surs_hot_previous_top20_grace": true,
-      "surs_hot_external_rating_exception": false,
-      "surs_hot_availability": "theatrical_digital_unconfirmed",
-      "surs_hot_fresh_provisional": false,
-      "surs_hot_active_season_secondary": false,
-      "surs_hot_kinopoisk_rank_deltas": {
-        "1d": {
-          "delta": 0,
-          "from": 4,
-          "to": 4,
-          "days": 1
-        },
-        "7d": {
-          "delta": 0,
-          "from": 4,
-          "to": 4,
-          "days": 7
-        }
-      },
-      "surs_hot_kinopoisk_vote_growth": {
-        "1d": {
-          "delta": 0,
-          "rate": 0,
-          "from": 2639,
-          "to": 2639,
-          "days": 1
-        }
-      },
-      "surs_hot_kinopoisk_rank_as_of": "2026-11-30",
-      "surs_hot_kinopoisk_votes_as_of": "2026-11-30",
-      "surs_hot_v5_score": 38.591,
-      "surs_hot_score": 33.6,
-      "surs_hot_demand_score": 33.6,
+      "surs_hot_kinopoisk_rank_as_of": "2026-12-01",
+      "surs_hot_kinopoisk_votes_as_of": "2026-12-01",
+      "surs_hot_v5_score": 59.225,
+      "surs_hot_score": 32.4,
+      "surs_hot_demand_score": 32.4,
       "surs_hot_rank": 14,
-      "surs_hot_v6_release_age": 24,
-      "surs_hot_v6_primary_age": 24,
-      "surs_hot_v6_digital_age": null,
+      "surs_hot_v6_release_age": 56,
+      "surs_hot_v6_primary_age": 123,
+      "surs_hot_v6_digital_age": 56,
       "surs_hot_v6_momentum": {
-        "signal": 0,
-        "status": "flat",
+        "signal": 0.1056,
+        "status": "rising",
         "source": "legacy_daily",
         "periods": {}
       },
@@ -2634,9 +2528,9 @@
         80,
         53
       ],
-      "popularity": 21.9055,
-      "vote_average": 7.926,
-      "vote_count": 352,
+      "popularity": 23.2814,
+      "vote_average": 7.924,
+      "vote_count": 353,
       "surs_hot_premiere_date": "2026-11-06",
       "surs_hot_premiere_kind": "theatrical",
       "surs_hot_season": null,
@@ -2647,9 +2541,10 @@
       "surs_hot_discovery": [
         "recent_popularity.desc",
         "trending_day",
+        "trending_week",
         "discover_vote_average.desc"
       ],
-      "surs_hot_trend_day": 25,
+      "surs_hot_trend_day": 30,
       "surs_hot_trend_week": null,
       "surs_hot_imdb_id": "tt15799564",
       "surs_hot_current_popularity_observed": true,
@@ -2684,48 +2579,48 @@
       "surs_hot_quality_base": 7.798,
       "surs_hot_rating_agreement": {
         "sources": 3,
-        "spread": 0.174,
+        "spread": 0.176,
         "bonus": 0.38,
         "level": "triple_high"
       },
       "surs_hot_adjusted_ratings": {
-        "tmdb": 7.563,
+        "tmdb": 7.562,
         "imdb": 8.084,
         "kp": 7.713
       },
-      "surs_hot_heat": 0.269,
-      "surs_hot_attention": 0.269,
-      "surs_hot_attention_tmdb": 0.269,
+      "surs_hot_heat": 0.253,
+      "surs_hot_attention": 0.253,
+      "surs_hot_attention_tmdb": 0.253,
       "surs_hot_external_demand_bonus": 0,
       "surs_hot_independent_demand_floor": 0,
       "surs_hot_kinopoisk_momentum_bonus": 0,
       "surs_hot_cross_source_interest": false,
-      "surs_hot_attention_pop_percentile": 0.493,
-      "surs_hot_attention_day": 0.2586,
+      "surs_hot_attention_pop_percentile": 0.557,
+      "surs_hot_attention_day": 0.2186,
       "surs_hot_attention_week": 0,
       "surs_hot_attention_sources": 1,
-      "surs_hot_growth": 0.455,
+      "surs_hot_growth": 0.466,
       "surs_hot_growth_measured": true,
       "surs_hot_growth_periods": {
-        "1d": 0.541,
-        "7d": 0.429,
-        "14d": 0.396
+        "1d": 0.531,
+        "7d": 0.442,
+        "14d": 0.426
       },
       "surs_hot_growth_status": "flat",
       "surs_hot_growth_signal": 0,
       "surs_hot_growth_confirmed": true,
-      "surs_hot_age": 24,
-      "surs_hot_rank_age": 24,
+      "surs_hot_age": 25,
+      "surs_hot_rank_age": 25,
       "surs_hot_rank_date": "2026-11-06",
       "surs_hot_age_source_verified": true,
       "surs_hot_recency_tier": 0,
       "surs_hot_provisional": false,
       "surs_hot_track": "critically_strong",
-      "surs_hot_freshness": 0.4529,
+      "surs_hot_freshness": 0.4382,
       "surs_hot_model_scores": {
-        "baseline": 38.568,
-        "demand": 36.738,
-        "fresh": 39.63
+        "baseline": 37.818,
+        "demand": 35.908,
+        "fresh": 38.851
       },
       "surs_hot_weights": {
         "freshness": 0.4,
@@ -2733,7 +2628,7 @@
         "growth": 0.25,
         "quality": 0.15
       },
-      "surs_hot_base_score": 33.462,
+      "surs_hot_base_score": 32.554,
       "surs_hot_interest_evidence": {
         "rating_sources": 3,
         "tmdb_trending": true,
@@ -2759,12 +2654,188 @@
       "surs_hot_kinopoisk_vote_growth": {},
       "surs_hot_kinopoisk_rank_as_of": null,
       "surs_hot_kinopoisk_votes_as_of": "2026-11-29",
-      "surs_hot_v5_score": 36.738,
-      "surs_hot_score": 33.46,
-      "surs_hot_demand_score": 33.46,
+      "surs_hot_v5_score": 35.908,
+      "surs_hot_score": 32.55,
+      "surs_hot_demand_score": 32.55,
       "surs_hot_rank": 15,
-      "surs_hot_v6_release_age": 24,
-      "surs_hot_v6_primary_age": 24,
+      "surs_hot_v6_release_age": 25,
+      "surs_hot_v6_primary_age": 25,
+      "surs_hot_v6_digital_age": null,
+      "surs_hot_v6_momentum": {
+        "signal": 0,
+        "status": "flat",
+        "source": "legacy_daily",
+        "periods": {}
+      },
+      "surs_hot_v6_rank_reason": "stability",
+      "surs_hot_editorial_penalty": 0,
+      "surs_hot_editorial_diversity_penalty": 0,
+      "surs_hot_editorial_interest_penalty": 0,
+      "surs_hot_editorial_distribution_penalty": 0
+    },
+    {
+      "id": 1286656,
+      "source": "tmdb",
+      "type": "movie",
+      "media_type": "movie",
+      "title": "Рокки — это я",
+      "name": "Рокки — это я",
+      "original_title": "I Play Rocky",
+      "original_name": "",
+      "release_date": "2026-11-06",
+      "poster_path": "/2N6IdO7ZGWm8sjyCOxaP36kd4ov.jpg",
+      "backdrop_path": "/1lnnjBCRLZzKRhQipK5zm61YkPe.jpg",
+      "overview": "Начинающий актер Сильвестр Сталлоне пишет сценарий про молодого боксера. Блестящую историю хочет купить крупная голливудская студия, но Сталлоне готов ее продать только при условии, что главную роль Рокки сыграет он сам. Студийные боссы не воспринимают всерьез амбиции выскочки, чье лицо частично перекошено, а речь полна дефектов. Отказавшись от предложенного гонорара, Сталлоне обрекает свою семью на годы трудностей, чтобы снять фильм своей мечты самостоятельно.",
+      "genre_ids": [
+        18,
+        36
+      ],
+      "popularity": 29.9086,
+      "vote_average": 8.4,
+      "vote_count": 104,
+      "surs_hot_premiere_date": "2026-11-06",
+      "surs_hot_premiere_kind": "theatrical",
+      "surs_hot_season": null,
+      "surs_hot_original_date": "2026-11-06",
+      "surs_hot_digital_date": null,
+      "surs_hot_first_us_release_date": "2026-11-06",
+      "surs_hot_digital_status": "digital_date_unconfirmed",
+      "surs_hot_discovery": [
+        "fresh_popularity.desc",
+        "recent_popularity.desc",
+        "trending_day",
+        "trending_week",
+        "discover_popularity.desc",
+        "discover_vote_average.desc"
+      ],
+      "surs_hot_trend_day": 35,
+      "surs_hot_trend_week": 34,
+      "surs_hot_imdb_id": "tt11995650",
+      "surs_hot_current_popularity_observed": true,
+      "surs_hot_current_vote_count_observed": true,
+      "surs_hot_discovery_pass": 1,
+      "surs_hot_ratings": {
+        "kp": {
+          "value": 8.1,
+          "votes": 2639,
+          "via": "kinopoisk_unofficial",
+          "kinopoisk_id": 5582129
+        }
+      },
+      "surs_hot_kinopoisk_popularity_rank": 30,
+      "surs_hot_quality": 7.862,
+      "surs_hot_confidence": 0.681,
+      "surs_hot_coverage": 2,
+      "surs_hot_rating_evidence": {
+        "sources": [
+          "tmdb",
+          "kp"
+        ],
+        "source_count": 2,
+        "level": "two_source",
+        "missing": [
+          "imdb"
+        ]
+      },
+      "surs_hot_quality_base": 7.702,
+      "surs_hot_rating_agreement": {
+        "sources": 2,
+        "spread": 0.3,
+        "bonus": 0.16,
+        "level": "pair_high"
+      },
+      "surs_hot_adjusted_ratings": {
+        "tmdb": 7.396,
+        "kp": 8.007
+      },
+      "surs_hot_heat": 0.294,
+      "surs_hot_attention": 0.294,
+      "surs_hot_attention_tmdb": 0.267,
+      "surs_hot_external_demand_bonus": 0.0264,
+      "surs_hot_independent_demand_floor": 0,
+      "surs_hot_kinopoisk_momentum_bonus": 0,
+      "surs_hot_cross_source_interest": true,
+      "surs_hot_attention_pop_percentile": 0.62,
+      "surs_hot_attention_day": 0.1845,
+      "surs_hot_attention_week": 0.1909,
+      "surs_hot_attention_sources": 2,
+      "surs_hot_growth": 0.519,
+      "surs_hot_growth_measured": true,
+      "surs_hot_growth_periods": {
+        "1d": 0.518,
+        "7d": 0.447,
+        "14d": 0.591
+      },
+      "surs_hot_growth_status": "flat",
+      "surs_hot_growth_signal": 0,
+      "surs_hot_growth_confirmed": true,
+      "surs_hot_age": 25,
+      "surs_hot_rank_age": 25,
+      "surs_hot_rank_date": "2026-11-06",
+      "surs_hot_age_source_verified": true,
+      "surs_hot_recency_tier": 0,
+      "surs_hot_provisional": false,
+      "surs_hot_track": "critically_strong",
+      "surs_hot_freshness": 0.4382,
+      "surs_hot_model_scores": {
+        "baseline": 35.713,
+        "demand": 34.572,
+        "fresh": 37.31
+      },
+      "surs_hot_weights": {
+        "freshness": 0.4,
+        "attention": 0.2,
+        "growth": 0.25,
+        "quality": 0.15
+      },
+      "surs_hot_base_score": 31.439,
+      "surs_hot_interest_evidence": {
+        "rating_sources": 2,
+        "tmdb_trending": true,
+        "kinopoisk_top60": true,
+        "tmdb_trending_extended": false,
+        "kinopoisk_top100_extended": false,
+        "recent_emerging": false,
+        "measured_positive_growth": false,
+        "current_interest_observed": true,
+        "current_interest_strong": true,
+        "current_interest_confidence": "strong",
+        "one_source_eligible": true,
+        "interest_evidence": [
+          "tmdb_trending",
+          "kinopoisk_top60"
+        ]
+      },
+      "surs_hot_previous_top20_grace": true,
+      "surs_hot_external_rating_exception": false,
+      "surs_hot_availability": "theatrical_digital_unconfirmed",
+      "surs_hot_fresh_provisional": false,
+      "surs_hot_active_season_secondary": false,
+      "surs_hot_kinopoisk_rank_deltas": {
+        "1d": {
+          "delta": -26,
+          "from": 4,
+          "to": 30,
+          "days": 1
+        }
+      },
+      "surs_hot_kinopoisk_vote_growth": {
+        "1d": {
+          "delta": 0,
+          "rate": 0,
+          "from": 2639,
+          "to": 2639,
+          "days": 1
+        }
+      },
+      "surs_hot_kinopoisk_rank_as_of": "2026-12-01",
+      "surs_hot_kinopoisk_votes_as_of": "2026-12-01",
+      "surs_hot_v5_score": 34.572,
+      "surs_hot_score": 31.44,
+      "surs_hot_demand_score": 31.44,
+      "surs_hot_rank": 16,
+      "surs_hot_v6_release_age": 25,
+      "surs_hot_v6_primary_age": 25,
       "surs_hot_v6_digital_age": null,
       "surs_hot_v6_momentum": {
         "signal": 0,
@@ -2796,9 +2867,9 @@
         878,
         12
       ],
-      "popularity": 156.7707,
-      "vote_average": 7.525,
-      "vote_count": 2683,
+      "popularity": 131.326,
+      "vote_average": 7.526,
+      "vote_count": 2695,
       "surs_hot_premiere_date": "2026-11-03",
       "surs_hot_premiere_kind": "digital",
       "surs_hot_season": null,
@@ -2813,7 +2884,7 @@
         "discover_popularity.desc"
       ],
       "surs_hot_trend_day": 20,
-      "surs_hot_trend_week": 18,
+      "surs_hot_trend_week": 20,
       "surs_hot_imdb_id": "tt35538033",
       "surs_hot_current_popularity_observed": true,
       "surs_hot_current_vote_count_observed": true,
@@ -2832,7 +2903,7 @@
         }
       },
       "surs_hot_kinopoisk_popularity_rank": 14,
-      "surs_hot_quality": 7.741,
+      "surs_hot_quality": 7.742,
       "surs_hot_confidence": 0.983,
       "surs_hot_coverage": 3,
       "surs_hot_rating_evidence": {
@@ -2845,51 +2916,51 @@
         "level": "three_source",
         "missing": []
       },
-      "surs_hot_quality_base": 7.361,
+      "surs_hot_quality_base": 7.362,
       "surs_hot_rating_agreement": {
         "sources": 3,
-        "spread": 0.325,
+        "spread": 0.326,
         "bonus": 0.38,
         "level": "triple_high"
       },
       "surs_hot_adjusted_ratings": {
-        "tmdb": 7.482,
+        "tmdb": 7.483,
         "imdb": 7.399,
         "kp": 7.199
       },
-      "surs_hot_heat": 0.49,
-      "surs_hot_attention": 0.49,
-      "surs_hot_attention_tmdb": 0.436,
+      "surs_hot_heat": 0.475,
+      "surs_hot_attention": 0.475,
+      "surs_hot_attention_tmdb": 0.421,
       "surs_hot_external_demand_bonus": 0.0546,
       "surs_hot_independent_demand_floor": 0,
       "surs_hot_kinopoisk_momentum_bonus": 0,
       "surs_hot_cross_source_interest": true,
-      "surs_hot_attention_pop_percentile": 0.933,
+      "surs_hot_attention_pop_percentile": 0.937,
       "surs_hot_attention_day": 0.3072,
-      "surs_hot_attention_week": 0.33,
+      "surs_hot_attention_week": 0.3072,
       "surs_hot_attention_sources": 2,
-      "surs_hot_growth": 0.483,
+      "surs_hot_growth": 0.454,
       "surs_hot_growth_measured": true,
       "surs_hot_growth_periods": {
-        "1d": 0.57,
-        "7d": 0.498,
-        "14d": 0.382
+        "1d": 0.533,
+        "7d": 0.461,
+        "14d": 0.367
       },
       "surs_hot_growth_status": "flat",
       "surs_hot_growth_signal": 0,
       "surs_hot_growth_confirmed": true,
-      "surs_hot_age": 27,
-      "surs_hot_rank_age": 73,
+      "surs_hot_age": 28,
+      "surs_hot_rank_age": 74,
       "surs_hot_rank_date": "2026-09-18",
       "surs_hot_age_source_verified": true,
       "surs_hot_recency_tier": 0,
       "surs_hot_provisional": false,
       "surs_hot_track": "qualified",
-      "surs_hot_freshness": 0.3076,
+      "surs_hot_freshness": 0.2976,
       "surs_hot_model_scores": {
-        "baseline": 41.835,
-        "demand": 41.89,
-        "fresh": 42.462
+        "baseline": 41.152,
+        "demand": 41.13,
+        "fresh": 41.757
       },
       "surs_hot_weights": {
         "freshness": 0.4,
@@ -2897,7 +2968,7 @@
         "growth": 0.25,
         "quality": 0.15
       },
-      "surs_hot_base_score": 29.397,
+      "surs_hot_base_score": 28.703,
       "surs_hot_interest_evidence": {
         "rating_sources": 3,
         "tmdb_trending": true,
@@ -2927,12 +2998,6 @@
           "to": 14,
           "days": 1
         },
-        "7d": {
-          "delta": -5,
-          "from": 9,
-          "to": 14,
-          "days": 7
-        },
         "14d": {
           "delta": -10,
           "from": 4,
@@ -2948,23 +3013,23 @@
           "to": 85527,
           "days": 1
         },
-        "7d": {
+        "14d": {
           "delta": 0,
           "rate": 0,
           "from": 85527,
           "to": 85527,
-          "days": 7
+          "days": 14
         }
       },
-      "surs_hot_kinopoisk_rank_as_of": "2026-11-30",
-      "surs_hot_kinopoisk_votes_as_of": "2026-11-30",
-      "surs_hot_v5_score": 41.89,
-      "surs_hot_score": 29.4,
-      "surs_hot_demand_score": 29.4,
-      "surs_hot_rank": 16,
-      "surs_hot_v6_release_age": 27,
-      "surs_hot_v6_primary_age": 73,
-      "surs_hot_v6_digital_age": 27,
+      "surs_hot_kinopoisk_rank_as_of": "2026-12-01",
+      "surs_hot_kinopoisk_votes_as_of": "2026-12-01",
+      "surs_hot_v5_score": 41.13,
+      "surs_hot_score": 28.7,
+      "surs_hot_demand_score": 28.7,
+      "surs_hot_rank": 17,
+      "surs_hot_v6_release_age": 28,
+      "surs_hot_v6_primary_age": 74,
+      "surs_hot_v6_digital_age": 28,
       "surs_hot_v6_momentum": {
         "signal": 0,
         "status": "flat",
@@ -2996,9 +3061,9 @@
       "origin_country": [
         "US"
       ],
-      "popularity": 1167.6663,
-      "vote_average": 7.7,
-      "vote_count": 306,
+      "popularity": 964.9928,
+      "vote_average": 7.706,
+      "vote_count": 308,
       "surs_hot_premiere_date": "2026-11-01",
       "surs_hot_premiere_kind": "season",
       "surs_hot_season": 4,
@@ -3014,7 +3079,7 @@
         "season"
       ],
       "surs_hot_trend_day": 11,
-      "surs_hot_trend_week": 30,
+      "surs_hot_trend_week": 34,
       "surs_hot_imdb_id": "tt4406178",
       "surs_hot_current_popularity_observed": true,
       "surs_hot_current_vote_count_observed": true,
@@ -3024,8 +3089,8 @@
       "surs_hot_last_regular_episode_date": "2026-11-29",
       "surs_hot_regular_episode_last14d": true,
       "surs_hot_season_rating": {
-        "value": 4.357,
-        "votes": 46,
+        "value": 4.788,
+        "votes": 50,
         "episodes_rated": 5,
         "episodes_released": 5
       },
@@ -3042,8 +3107,8 @@
           "via": "kinopoisk_unofficial"
         }
       },
-      "surs_hot_quality": 7.165,
-      "surs_hot_confidence": 0.897,
+      "surs_hot_quality": 7.22,
+      "surs_hot_confidence": 0.898,
       "surs_hot_coverage": 3,
       "surs_hot_rating_evidence": {
         "sources": [
@@ -3055,7 +3120,7 @@
         "level": "three_source",
         "missing": []
       },
-      "surs_hot_quality_base": 7.959,
+      "surs_hot_quality_base": 7.961,
       "surs_hot_rating_agreement": {
         "sources": 3,
         "bonus": 0,
@@ -3063,41 +3128,41 @@
         "level": "unconfirmed"
       },
       "surs_hot_adjusted_ratings": {
-        "tmdb": 7.37,
+        "tmdb": 7.376,
         "imdb": 8.092,
         "kp": 8.397
       },
-      "surs_hot_heat": 0.51,
-      "surs_hot_attention": 0.51,
-      "surs_hot_attention_tmdb": 0.51,
+      "surs_hot_heat": 0.506,
+      "surs_hot_attention": 0.506,
+      "surs_hot_attention_tmdb": 0.506,
       "surs_hot_external_demand_bonus": 0,
       "surs_hot_independent_demand_floor": 0,
       "surs_hot_kinopoisk_momentum_bonus": 0,
       "surs_hot_cross_source_interest": false,
       "surs_hot_attention_pop_percentile": 1,
       "surs_hot_attention_day": 0.4345,
-      "surs_hot_attention_week": 0.2186,
+      "surs_hot_attention_week": 0.1909,
       "surs_hot_attention_sources": 1,
-      "surs_hot_growth": 0.476,
+      "surs_hot_growth": 0.49,
       "surs_hot_growth_measured": true,
       "surs_hot_growth_periods": {
-        "1d": 0.476
+        "1d": 0.49
       },
       "surs_hot_growth_status": "unknown",
       "surs_hot_growth_signal": 0,
       "surs_hot_growth_confirmed": false,
-      "surs_hot_age": 29,
-      "surs_hot_rank_age": 29,
+      "surs_hot_age": 30,
+      "surs_hot_rank_age": 30,
       "surs_hot_rank_date": "2026-11-01",
       "surs_hot_age_source_verified": true,
       "surs_hot_recency_tier": 0,
       "surs_hot_provisional": false,
-      "surs_hot_track": "breakout",
-      "surs_hot_freshness": 0.384,
+      "surs_hot_track": "qualified",
+      "surs_hot_freshness": 0.3715,
       "surs_hot_model_scores": {
-        "baseline": 43.072,
-        "demand": 44.256,
-        "fresh": 46.275
+        "baseline": 43.61,
+        "demand": 44.675,
+        "fresh": 46.69
       },
       "surs_hot_weights": {
         "freshness": 0.4,
@@ -3105,7 +3170,7 @@
         "growth": 0.25,
         "quality": 0.15
       },
-      "surs_hot_base_score": 29.324,
+      "surs_hot_base_score": 29.082,
       "surs_hot_interest_evidence": {
         "rating_sources": 3,
         "tmdb_trending": true,
@@ -3131,12 +3196,12 @@
       "surs_hot_kinopoisk_vote_growth": {},
       "surs_hot_kinopoisk_rank_as_of": null,
       "surs_hot_kinopoisk_votes_as_of": "2026-11-29",
-      "surs_hot_v5_score": 44.256,
-      "surs_hot_score": 29.32,
-      "surs_hot_demand_score": 29.32,
-      "surs_hot_rank": 17,
-      "surs_hot_v6_release_age": 29,
-      "surs_hot_v6_primary_age": 29,
+      "surs_hot_v5_score": 44.675,
+      "surs_hot_score": 29.08,
+      "surs_hot_demand_score": 29.08,
+      "surs_hot_rank": 18,
+      "surs_hot_v6_release_age": 30,
+      "surs_hot_v6_primary_age": 30,
       "surs_hot_v6_digital_age": null,
       "surs_hot_v6_momentum": {
         "signal": 0,
@@ -3169,7 +3234,7 @@
       ],
       "popularity": 207.8027,
       "vote_average": 7.936,
-      "vote_count": 1336,
+      "vote_count": 1340,
       "surs_hot_premiere_date": "2026-11-10",
       "surs_hot_premiere_kind": "digital",
       "surs_hot_season": null,
@@ -3184,8 +3249,8 @@
         "discover_popularity.desc",
         "discover_vote_average.desc"
       ],
-      "surs_hot_trend_day": 26,
-      "surs_hot_trend_week": 22,
+      "surs_hot_trend_day": 38,
+      "surs_hot_trend_week": 28,
       "surs_hot_imdb_id": "tt7526136",
       "surs_hot_current_popularity_observed": true,
       "surs_hot_current_vote_count_observed": true,
@@ -3203,7 +3268,7 @@
           "via": "kinopoisk_unofficial"
         }
       },
-      "surs_hot_kinopoisk_popularity_rank": 20,
+      "surs_hot_kinopoisk_popularity_rank": 27,
       "surs_hot_quality": 7.39,
       "surs_hot_confidence": 0.966,
       "surs_hot_coverage": 3,
@@ -3229,39 +3294,39 @@
         "imdb": 7.098,
         "kp": 7.296
       },
-      "surs_hot_heat": 0.442,
-      "surs_hot_attention": 0.442,
-      "surs_hot_attention_tmdb": 0.401,
-      "surs_hot_external_demand_bonus": 0.0415,
+      "surs_hot_heat": 0.386,
+      "surs_hot_attention": 0.386,
+      "surs_hot_attention_tmdb": 0.354,
+      "surs_hot_external_demand_bonus": 0.0318,
       "surs_hot_independent_demand_floor": 0,
-      "surs_hot_kinopoisk_momentum_bonus": 0,
+      "surs_hot_kinopoisk_momentum_bonus": 0.0015,
       "surs_hot_cross_source_interest": true,
-      "surs_hot_attention_pop_percentile": 0.947,
-      "surs_hot_attention_day": 0.25,
-      "surs_hot_attention_week": 0.2865,
+      "surs_hot_attention_pop_percentile": 0.949,
+      "surs_hot_attention_day": 0.1663,
+      "surs_hot_attention_week": 0.2337,
       "surs_hot_attention_sources": 2,
-      "surs_hot_growth": 0.487,
+      "surs_hot_growth": 0.485,
       "surs_hot_growth_measured": true,
       "surs_hot_growth_periods": {
-        "1d": 0.564,
+        "1d": 0.544,
         "7d": 0.493,
-        "14d": 0.403
+        "14d": 0.419
       },
       "surs_hot_growth_status": "flat",
       "surs_hot_growth_signal": 0,
       "surs_hot_growth_confirmed": true,
-      "surs_hot_age": 20,
-      "surs_hot_rank_age": 66,
+      "surs_hot_age": 21,
+      "surs_hot_rank_age": 67,
       "surs_hot_rank_date": "2026-09-25",
       "surs_hot_age_source_verified": true,
       "surs_hot_recency_tier": 0,
       "surs_hot_provisional": false,
       "surs_hot_track": "qualified",
-      "surs_hot_freshness": 0.3876,
+      "surs_hot_freshness": 0.375,
       "surs_hot_model_scores": {
-        "baseline": 35.436,
-        "demand": 35.879,
-        "fresh": 36.84
+        "baseline": 32.895,
+        "demand": 33.057,
+        "fresh": 34.277
       },
       "surs_hot_weights": {
         "freshness": 0.4,
@@ -3269,7 +3334,7 @@
         "growth": 0.25,
         "quality": 0.15
       },
-      "surs_hot_base_score": 29.486,
+      "surs_hot_base_score": 27.863,
       "surs_hot_interest_evidence": {
         "rating_sources": 3,
         "tmdb_trending": true,
@@ -3294,21 +3359,15 @@
       "surs_hot_active_season_secondary": false,
       "surs_hot_kinopoisk_rank_deltas": {
         "1d": {
-          "delta": 0,
+          "delta": -7,
           "from": 20,
-          "to": 20,
+          "to": 27,
           "days": 1
         },
-        "7d": {
-          "delta": -7,
-          "from": 13,
-          "to": 20,
-          "days": 7
-        },
         "14d": {
-          "delta": -15,
+          "delta": -22,
           "from": 5,
-          "to": 20,
+          "to": 27,
           "days": 14
         }
       },
@@ -3320,23 +3379,23 @@
           "to": 26226,
           "days": 1
         },
-        "7d": {
-          "delta": 0,
-          "rate": 0,
-          "from": 26226,
+        "14d": {
+          "delta": 19184,
+          "rate": 2.72423,
+          "from": 7042,
           "to": 26226,
-          "days": 7
+          "days": 14
         }
       },
-      "surs_hot_kinopoisk_rank_as_of": "2026-11-30",
-      "surs_hot_kinopoisk_votes_as_of": "2026-11-30",
-      "surs_hot_v5_score": 35.879,
-      "surs_hot_score": 29.49,
-      "surs_hot_demand_score": 29.49,
-      "surs_hot_rank": 18,
-      "surs_hot_v6_release_age": 20,
-      "surs_hot_v6_primary_age": 66,
-      "surs_hot_v6_digital_age": 20,
+      "surs_hot_kinopoisk_rank_as_of": "2026-12-01",
+      "surs_hot_kinopoisk_votes_as_of": "2026-12-01",
+      "surs_hot_v5_score": 33.057,
+      "surs_hot_score": 27.86,
+      "surs_hot_demand_score": 27.86,
+      "surs_hot_rank": 19,
+      "surs_hot_v6_release_age": 21,
+      "surs_hot_v6_primary_age": 67,
+      "surs_hot_v6_digital_age": 21,
       "surs_hot_v6_momentum": {
         "signal": 0,
         "status": "flat",
@@ -3370,7 +3429,7 @@
       "origin_country": [
         "US"
       ],
-      "popularity": 255.2279,
+      "popularity": 236.5965,
       "vote_average": 8.324,
       "vote_count": 2987,
       "surs_hot_premiere_date": "2026-10-16",
@@ -3387,7 +3446,7 @@
         "trending_week",
         "season"
       ],
-      "surs_hot_trend_day": 26,
+      "surs_hot_trend_day": 29,
       "surs_hot_trend_week": 20,
       "surs_hot_imdb_id": "tt16358384",
       "surs_hot_current_popularity_observed": true,
@@ -3398,8 +3457,8 @@
       "surs_hot_last_regular_episode_date": "2026-11-27",
       "surs_hot_regular_episode_last14d": true,
       "surs_hot_season_rating": {
-        "value": 8.465,
-        "votes": 157,
+        "value": 8.462,
+        "votes": 158,
         "episodes_rated": 7,
         "episodes_released": 7
       },
@@ -3416,7 +3475,7 @@
           "via": "kinopoisk_unofficial"
         }
       },
-      "surs_hot_quality": 8.15,
+      "surs_hot_quality": 8.149,
       "surs_hot_confidence": 0.984,
       "surs_hot_coverage": 3,
       "surs_hot_rating_evidence": {
@@ -3441,39 +3500,39 @@
         "imdb": 7.897,
         "kp": 7.598
       },
-      "surs_hot_heat": 0.406,
-      "surs_hot_attention": 0.406,
-      "surs_hot_attention_tmdb": 0.406,
+      "surs_hot_heat": 0.403,
+      "surs_hot_attention": 0.403,
+      "surs_hot_attention_tmdb": 0.403,
       "surs_hot_external_demand_bonus": 0,
       "surs_hot_independent_demand_floor": 0,
       "surs_hot_kinopoisk_momentum_bonus": 0,
       "surs_hot_cross_source_interest": false,
-      "surs_hot_attention_pop_percentile": 0.894,
-      "surs_hot_attention_day": 0.25,
+      "surs_hot_attention_pop_percentile": 0.897,
+      "surs_hot_attention_day": 0.226,
       "surs_hot_attention_week": 0.3072,
       "surs_hot_attention_sources": 1,
-      "surs_hot_growth": 0.54,
+      "surs_hot_growth": 0.522,
       "surs_hot_growth_measured": true,
       "surs_hot_growth_periods": {
-        "1d": 0.505,
-        "7d": 0.527,
-        "14d": 0.588
+        "1d": 0.484,
+        "7d": 0.511,
+        "14d": 0.571
       },
       "surs_hot_growth_status": "flat",
       "surs_hot_growth_signal": 0,
       "surs_hot_growth_confirmed": true,
-      "surs_hot_age": 45,
-      "surs_hot_rank_age": 45,
+      "surs_hot_age": 46,
+      "surs_hot_rank_age": 46,
       "surs_hot_rank_date": "2026-10-16",
       "surs_hot_age_source_verified": true,
       "surs_hot_recency_tier": 1,
       "surs_hot_provisional": false,
       "surs_hot_track": "critically_strong",
-      "surs_hot_freshness": 0.2264,
+      "surs_hot_freshness": 0.2191,
       "surs_hot_model_scores": {
-        "baseline": 43.811,
-        "demand": 42.716,
-        "fresh": 44.352
+        "baseline": 43.638,
+        "demand": 42.53,
+        "fresh": 44.156
       },
       "surs_hot_weights": {
         "freshness": 0.4,
@@ -3481,7 +3540,7 @@
         "growth": 0.25,
         "quality": 0.15
       },
-      "surs_hot_base_score": 26.973,
+      "surs_hot_base_score": 26.613,
       "surs_hot_interest_evidence": {
         "rating_sources": 3,
         "tmdb_trending": true,
@@ -3507,12 +3566,12 @@
       "surs_hot_kinopoisk_vote_growth": {},
       "surs_hot_kinopoisk_rank_as_of": null,
       "surs_hot_kinopoisk_votes_as_of": "2026-11-29",
-      "surs_hot_v5_score": 42.716,
-      "surs_hot_score": 26.97,
-      "surs_hot_demand_score": 26.97,
-      "surs_hot_rank": 19,
-      "surs_hot_v6_release_age": 45,
-      "surs_hot_v6_primary_age": 45,
+      "surs_hot_v5_score": 42.53,
+      "surs_hot_score": 26.61,
+      "surs_hot_demand_score": 26.61,
+      "surs_hot_rank": 20,
+      "surs_hot_v6_release_age": 46,
+      "surs_hot_v6_primary_age": 46,
       "surs_hot_v6_digital_age": null,
       "surs_hot_v6_momentum": {
         "signal": 0,
@@ -3546,7 +3605,7 @@
       "origin_country": [
         "US"
       ],
-      "popularity": 80.253,
+      "popularity": 73.0545,
       "vote_average": 8.2,
       "vote_count": 610,
       "surs_hot_premiere_date": "2026-10-13",
@@ -3565,8 +3624,8 @@
         "discover_popularity.desc",
         "discover_vote_average.desc"
       ],
-      "surs_hot_trend_day": 8,
-      "surs_hot_trend_week": 7,
+      "surs_hot_trend_day": 9,
+      "surs_hot_trend_week": 10,
       "surs_hot_imdb_id": "tt23112594",
       "surs_hot_current_popularity_observed": true,
       "surs_hot_current_vote_count_observed": true,
@@ -3609,39 +3668,39 @@
         "imdb": 7.692,
         "kp": 6.992
       },
-      "surs_hot_heat": 0.556,
-      "surs_hot_attention": 0.556,
-      "surs_hot_attention_tmdb": 0.556,
+      "surs_hot_heat": 0.513,
+      "surs_hot_attention": 0.513,
+      "surs_hot_attention_tmdb": 0.513,
       "surs_hot_external_demand_bonus": 0,
       "surs_hot_independent_demand_floor": 0,
       "surs_hot_kinopoisk_momentum_bonus": 0,
       "surs_hot_cross_source_interest": false,
-      "surs_hot_attention_pop_percentile": 0.708,
-      "surs_hot_attention_day": 0.5,
-      "surs_hot_attention_week": 0.5268,
+      "surs_hot_attention_pop_percentile": 0.698,
+      "surs_hot_attention_day": 0.476,
+      "surs_hot_attention_week": 0.4543,
       "surs_hot_attention_sources": 1,
-      "surs_hot_growth": 0.454,
+      "surs_hot_growth": 0.431,
       "surs_hot_growth_measured": true,
       "surs_hot_growth_periods": {
-        "1d": 0.523,
-        "7d": 0.495,
-        "14d": 0.344
+        "1d": 0.481,
+        "7d": 0.475,
+        "14d": 0.338
       },
-      "surs_hot_growth_status": "flat",
+      "surs_hot_growth_status": "falling",
       "surs_hot_growth_signal": 0,
       "surs_hot_growth_confirmed": true,
-      "surs_hot_age": 48,
-      "surs_hot_rank_age": 48,
+      "surs_hot_age": 49,
+      "surs_hot_rank_age": 49,
       "surs_hot_rank_date": "2026-10-13",
       "surs_hot_age_source_verified": true,
       "surs_hot_recency_tier": 1,
       "surs_hot_provisional": false,
       "surs_hot_track": "qualified",
-      "surs_hot_freshness": 0.2051,
+      "surs_hot_freshness": 0.1984,
       "surs_hot_model_scores": {
-        "baseline": 42.836,
-        "demand": 43.584,
-        "fresh": 44.395
+        "baseline": 40.876,
+        "demand": 41.409,
+        "fresh": 42.41
       },
       "surs_hot_weights": {
         "freshness": 0.4,
@@ -3649,7 +3708,7 @@
         "growth": 0.25,
         "quality": 0.15
       },
-      "surs_hot_base_score": 25.372,
+      "surs_hot_base_score": 24.246,
       "surs_hot_interest_evidence": {
         "rating_sources": 3,
         "tmdb_trending": true,
@@ -3675,16 +3734,16 @@
       "surs_hot_kinopoisk_vote_growth": {},
       "surs_hot_kinopoisk_rank_as_of": null,
       "surs_hot_kinopoisk_votes_as_of": "2026-11-29",
-      "surs_hot_v5_score": 43.584,
-      "surs_hot_score": 25.37,
-      "surs_hot_demand_score": 25.37,
-      "surs_hot_rank": 20,
-      "surs_hot_v6_release_age": 48,
-      "surs_hot_v6_primary_age": 48,
+      "surs_hot_v5_score": 41.409,
+      "surs_hot_score": 24.25,
+      "surs_hot_demand_score": 24.25,
+      "surs_hot_rank": 21,
+      "surs_hot_v6_release_age": 49,
+      "surs_hot_v6_primary_age": 49,
       "surs_hot_v6_digital_age": null,
       "surs_hot_v6_momentum": {
         "signal": 0,
-        "status": "flat",
+        "status": "falling",
         "source": "legacy_daily",
         "periods": {}
       },
@@ -3714,9 +3773,9 @@
       "origin_country": [
         "US"
       ],
-      "popularity": 45.9205,
-      "vote_average": 7.347,
-      "vote_count": 154,
+      "popularity": 43.4316,
+      "vote_average": 7.358,
+      "vote_count": 155,
       "surs_hot_premiere_date": "2026-11-03",
       "surs_hot_premiere_kind": "season",
       "surs_hot_season": 2,
@@ -3734,14 +3793,14 @@
       "surs_hot_current_vote_count_observed": true,
       "surs_hot_discovery_pass": 1,
       "surs_hot_season_verified": true,
-      "surs_hot_episodes_released": 5,
-      "surs_hot_last_regular_episode_date": "2026-11-24",
+      "surs_hot_episodes_released": 6,
+      "surs_hot_last_regular_episode_date": "2026-12-01",
       "surs_hot_regular_episode_last14d": true,
       "surs_hot_season_rating": {
-        "value": 9.306,
-        "votes": 31,
+        "value": 9.266,
+        "votes": 32,
         "episodes_rated": 5,
-        "episodes_released": 5
+        "episodes_released": 6
       },
       "surs_hot_ratings": {
         "kp": {
@@ -3756,7 +3815,7 @@
           "via": "kinopoisk_unofficial"
         }
       },
-      "surs_hot_quality": 7.494,
+      "surs_hot_quality": 7.497,
       "surs_hot_confidence": 0.825,
       "surs_hot_coverage": 3,
       "surs_hot_rating_evidence": {
@@ -3769,7 +3828,7 @@
         "level": "three_source",
         "missing": []
       },
-      "surs_hot_quality_base": 7.134,
+      "surs_hot_quality_base": 7.136,
       "surs_hot_rating_agreement": {
         "sources": 3,
         "bonus": 0,
@@ -3777,43 +3836,43 @@
         "level": "unconfirmed"
       },
       "surs_hot_adjusted_ratings": {
-        "tmdb": 7.015,
+        "tmdb": 7.022,
         "imdb": 7.291,
         "kp": 7.075
       },
-      "surs_hot_heat": 0.162,
-      "surs_hot_attention": 0.162,
-      "surs_hot_attention_tmdb": 0.162,
+      "surs_hot_heat": 0.164,
+      "surs_hot_attention": 0.164,
+      "surs_hot_attention_tmdb": 0.164,
       "surs_hot_external_demand_bonus": 0,
       "surs_hot_independent_demand_floor": 0,
       "surs_hot_kinopoisk_momentum_bonus": 0,
       "surs_hot_cross_source_interest": false,
-      "surs_hot_attention_pop_percentile": 0.646,
+      "surs_hot_attention_pop_percentile": 0.655,
       "surs_hot_attention_day": 0,
       "surs_hot_attention_week": 0,
       "surs_hot_attention_sources": 0,
-      "surs_hot_growth": 0.526,
+      "surs_hot_growth": 0.524,
       "surs_hot_growth_measured": true,
       "surs_hot_growth_periods": {
-        "1d": 0.502,
+        "1d": 0.507,
         "7d": 0.524,
-        "14d": 0.551
+        "14d": 0.542
       },
       "surs_hot_growth_status": "flat",
       "surs_hot_growth_signal": 0,
       "surs_hot_growth_confirmed": true,
-      "surs_hot_age": 27,
-      "surs_hot_rank_age": 27,
+      "surs_hot_age": 28,
+      "surs_hot_rank_age": 28,
       "surs_hot_rank_date": "2026-11-03",
       "surs_hot_age_source_verified": true,
       "surs_hot_recency_tier": 0,
       "surs_hot_provisional": false,
       "surs_hot_track": "qualified",
-      "surs_hot_freshness": 0.4102,
+      "surs_hot_freshness": 0.3969,
       "surs_hot_model_scores": {
-        "baseline": 25.115,
-        "demand": 23.972,
-        "fresh": 27.312
+        "baseline": 25.214,
+        "demand": 24.076,
+        "fresh": 27.378
       },
       "surs_hot_weights": {
         "freshness": 0.4,
@@ -3821,7 +3880,7 @@
         "growth": 0.25,
         "quality": 0.15
       },
-      "surs_hot_base_score": 25.426,
+      "surs_hot_base_score": 24.952,
       "surs_hot_interest_evidence": {
         "rating_sources": 3,
         "tmdb_trending": false,
@@ -3845,12 +3904,12 @@
       "surs_hot_kinopoisk_vote_growth": {},
       "surs_hot_kinopoisk_rank_as_of": null,
       "surs_hot_kinopoisk_votes_as_of": "2026-11-29",
-      "surs_hot_v5_score": 23.972,
-      "surs_hot_score": 25.43,
-      "surs_hot_demand_score": 25.43,
-      "surs_hot_rank": 21,
-      "surs_hot_v6_release_age": 27,
-      "surs_hot_v6_primary_age": 27,
+      "surs_hot_v5_score": 24.076,
+      "surs_hot_score": 24.95,
+      "surs_hot_demand_score": 24.95,
+      "surs_hot_rank": 22,
+      "surs_hot_v6_release_age": 28,
+      "surs_hot_v6_primary_age": 28,
       "surs_hot_v6_digital_age": null,
       "surs_hot_v6_momentum": {
         "signal": 0,
@@ -3865,44 +3924,46 @@
       "surs_hot_editorial_distribution_penalty": 0
     },
     {
-      "id": 211288,
+      "id": 290856,
       "source": "tmdb",
       "type": "tv",
       "media_type": "tv",
-      "title": "Следопыт",
-      "name": "Следопыт",
+      "title": "Йеллоустоун: Маршалы",
+      "name": "Йеллоустоун: Маршалы",
       "original_title": "",
-      "original_name": "Tracker",
-      "first_air_date": "2024-02-11",
-      "poster_path": "/llSXoIf2KfsQ77MQDyZowGnBPxq.jpg",
-      "backdrop_path": "/5C5cMYUlmX6BU5YxBqhp7ZpSd3Q.jpg",
-      "overview": "Колтер Шоу путешествует по стране на своем старом фургоне, чтобы помочь полиции и частным лицам раскрывать преступления и находить пропавших без вести людей, пока его последнее дело не меняет все.",
+      "original_name": "Marshals",
+      "first_air_date": "2026-03-01",
+      "poster_path": "/faJYIqgKoMDqDhdlvKYkbthkN5B.jpg",
+      "backdrop_path": "/yGJGwt7DdIWTUXuahLfhcH1gi7G.jpg",
+      "overview": "Кейси Даттон, бывший «морской котик», решает оставить ранчо Йеллоустоун и начать службу в рядах маршалов США. Его военная закалка и ковбойская выдержка оказываются незаменимыми в бескрайних просторах Монтаны, где закон часто проверяется на прочность суровой реальностью. Каждая операция напоминает Кейси о цене службы, а психологическое давление лишь усиливает внутренний конфликт.",
       "genre_ids": [
         18,
-        80
+        80,
+        10759
       ],
       "origin_country": [
         "US"
       ],
-      "popularity": 88.0624,
-      "vote_average": 7.595,
-      "vote_count": 359,
+      "popularity": 73.4218,
+      "vote_average": 8,
+      "vote_count": 451,
       "surs_hot_premiere_date": "2026-10-04",
       "surs_hot_premiere_kind": "season",
-      "surs_hot_season": 4,
-      "surs_hot_original_date": "2024-02-11",
+      "surs_hot_season": 2,
+      "surs_hot_original_date": "2026-03-01",
       "surs_hot_digital_date": null,
       "surs_hot_first_us_release_date": null,
       "surs_hot_digital_status": null,
       "surs_hot_discovery": [
-        "fresh_season",
         "recent_season",
         "trending_day",
-        "trending_week"
+        "trending_week",
+        "discover_popularity.desc",
+        "discover_vote_average.desc"
       ],
-      "surs_hot_trend_day": 40,
-      "surs_hot_trend_week": 31,
-      "surs_hot_imdb_id": "tt13875494",
+      "surs_hot_trend_day": 23,
+      "surs_hot_trend_week": null,
+      "surs_hot_imdb_id": "tt36849871",
       "surs_hot_current_popularity_observed": true,
       "surs_hot_current_vote_count_observed": true,
       "surs_hot_discovery_pass": 1,
@@ -3911,26 +3972,26 @@
       "surs_hot_last_regular_episode_date": "2026-11-29",
       "surs_hot_regular_episode_last14d": true,
       "surs_hot_season_rating": {
-        "value": 9.15,
-        "votes": 54,
-        "episodes_rated": 7,
+        "value": 8.398,
+        "votes": 67,
+        "episodes_rated": 8,
         "episodes_released": 8
       },
       "surs_hot_ratings": {
         "kp": {
-          "value": 6.8,
-          "votes": 6956,
+          "value": 6.4,
+          "votes": 7084,
           "via": "kinopoisk_unofficial",
-          "kinopoisk_id": 5139215
+          "kinopoisk_id": 8251367
         },
         "imdb": {
-          "value": 7.2,
-          "votes": 32375,
+          "value": 6.2,
+          "votes": 21057,
           "via": "kinopoisk_unofficial"
         }
       },
-      "surs_hot_quality": 7.611,
-      "surs_hot_confidence": 0.899,
+      "surs_hot_quality": 7.207,
+      "surs_hot_confidence": 0.911,
       "surs_hot_coverage": 3,
       "surs_hot_rating_evidence": {
         "sources": [
@@ -3942,7 +4003,7 @@
         "level": "three_source",
         "missing": []
       },
-      "surs_hot_quality_base": 7.111,
+      "surs_hot_quality_base": 6.742,
       "surs_hot_rating_agreement": {
         "sources": 3,
         "bonus": 0,
@@ -3950,42 +4011,43 @@
         "level": "unconfirmed"
       },
       "surs_hot_adjusted_ratings": {
-        "tmdb": 7.33,
-        "imdb": 7.195,
-        "kp": 6.796
+        "tmdb": 7.68,
+        "imdb": 6.206,
+        "kp": 6.406
       },
-      "surs_hot_heat": 0.297,
-      "surs_hot_attention": 0.297,
-      "surs_hot_attention_tmdb": 0.297,
+      "surs_hot_heat": 0.32,
+      "surs_hot_attention": 0.32,
+      "surs_hot_attention_tmdb": 0.32,
       "surs_hot_external_demand_bonus": 0,
       "surs_hot_independent_demand_floor": 0,
       "surs_hot_kinopoisk_momentum_bonus": 0,
       "surs_hot_cross_source_interest": false,
-      "surs_hot_attention_pop_percentile": 0.726,
-      "surs_hot_attention_day": 0.1549,
-      "surs_hot_attention_week": 0.2113,
+      "surs_hot_attention_pop_percentile": 0.707,
+      "surs_hot_attention_day": 0.2768,
+      "surs_hot_attention_week": 0,
       "surs_hot_attention_sources": 1,
-      "surs_hot_growth": 0.544,
+      "surs_hot_growth": 0.521,
       "surs_hot_growth_measured": true,
       "surs_hot_growth_periods": {
-        "1d": 0.521,
-        "7d": 0.566
+        "1d": 0.506,
+        "7d": 0.524,
+        "14d": 0.532
       },
       "surs_hot_growth_status": "flat",
       "surs_hot_growth_signal": 0,
       "surs_hot_growth_confirmed": true,
-      "surs_hot_age": 57,
-      "surs_hot_rank_age": 57,
+      "surs_hot_age": 58,
+      "surs_hot_rank_age": 58,
       "surs_hot_rank_date": "2026-10-04",
       "surs_hot_age_source_verified": true,
       "surs_hot_recency_tier": 1,
       "surs_hot_provisional": false,
       "surs_hot_track": "qualified",
-      "surs_hot_freshness": 0.1524,
+      "surs_hot_freshness": 0.1474,
       "surs_hot_model_scores": {
-        "baseline": 31.877,
-        "demand": 31.2,
-        "fresh": 33.09
+        "baseline": 27.839,
+        "demand": 27.998,
+        "fresh": 29.749
       },
       "surs_hot_weights": {
         "freshness": 0.4,
@@ -3993,7 +4055,7 @@
         "growth": 0.25,
         "quality": 0.15
       },
-      "surs_hot_base_score": 18.531,
+      "surs_hot_base_score": 16.32,
       "surs_hot_interest_evidence": {
         "rating_sources": 3,
         "tmdb_trending": true,
@@ -4019,12 +4081,12 @@
       "surs_hot_kinopoisk_vote_growth": {},
       "surs_hot_kinopoisk_rank_as_of": null,
       "surs_hot_kinopoisk_votes_as_of": "2026-11-29",
-      "surs_hot_v5_score": 31.2,
-      "surs_hot_score": 18.53,
-      "surs_hot_demand_score": 18.53,
-      "surs_hot_rank": 22,
-      "surs_hot_v6_release_age": 57,
-      "surs_hot_v6_primary_age": 57,
+      "surs_hot_v5_score": 27.998,
+      "surs_hot_score": 16.32,
+      "surs_hot_demand_score": 16.32,
+      "surs_hot_rank": 23,
+      "surs_hot_v6_release_age": 58,
+      "surs_hot_v6_primary_age": 58,
       "surs_hot_v6_digital_age": null,
       "surs_hot_v6_momentum": {
         "signal": 0,
@@ -4032,7 +4094,7 @@
         "source": "legacy_daily",
         "periods": {}
       },
-      "surs_hot_v6_rank_reason": "stability",
+      "surs_hot_v6_rank_reason": "score",
       "surs_hot_editorial_penalty": 0,
       "surs_hot_editorial_diversity_penalty": 0,
       "surs_hot_editorial_interest_penalty": 0,
@@ -4040,58 +4102,59 @@
     }
   ],
   "diagnostics": {
-    "tmdb_calls": 78,
+    "tmdb_calls": 436,
     "tmdb_failures": 0,
-    "tmdb_detail_cache_hits": 320,
-    "tmdb_detail_cache_misses": 0,
-    "tmdb_season_cache_hits": 38,
-    "tmdb_season_cache_misses": 0,
+    "tmdb_detail_cache_hits": 0,
+    "tmdb_detail_cache_misses": 320,
+    "tmdb_season_cache_hits": 0,
+    "tmdb_season_cache_misses": 38,
     "tmdb_cached_popularity_unobserved": 0,
     "tmdb_cached_vote_count_unobserved": 0,
     "mdblist_calls": 0,
     "mdblist_failures": 0,
-    "kp_calls": 3,
+    "kp_calls": 45,
     "kp_failures": 0,
-    "kp_matched": 71,
-    "kp_search_calls": 3,
-    "kp_detail_calls": 0,
-    "kp_cache_hits": 160,
-    "kp_search_empty": 3,
-    "kp_detail_unrated": 0,
-    "kp_no_imdb": 27,
-    "kp_popularity_calls": 0,
+    "kp_matched": 69,
+    "kp_search_calls": 24,
+    "kp_detail_calls": 7,
+    "kp_cache_hits": 87,
+    "kp_search_empty": 17,
+    "kp_detail_unrated": 7,
+    "kp_no_imdb": 30,
+    "kp_popularity_calls": 5,
     "kp_popularity_failures": 0,
-    "kp_popularity_cache_hit": true,
-    "kp_popularity_matched": 21,
-    "kp_vote_refresh_calls": 0,
+    "kp_popularity_cache_hit": false,
+    "kp_popularity_matched": 16,
+    "kp_vote_refresh_calls": 9,
     "kp_vote_refresh_failures": 0,
-    "kp_votes_recorded": 12,
-    "season_calls": 0,
-    "discovered": 558,
-    "us_verified": 190,
-    "eligible": 22,
+    "kp_votes_recorded": 9,
+    "season_calls": 38,
+    "discovered": 572,
+    "us_verified": 197,
+    "eligible": 23,
     "first_pass_details": 260,
     "second_pass_details": 60,
-    "second_pass_verified": 36,
+    "second_pass_verified": 33,
     "fresh_first_pass_details": 177,
-    "kp_daily_carried": 113,
-    "kp_pacing_slot": 6,
-    "kp_pacing_ceiling": 183,
+    "kp_daily_carried": 0,
+    "kp_pacing_slot": 1,
+    "kp_pacing_ceiling": 52,
     "kp_pacing_run_allowance": 45,
-    "kp_preview_ranked_from_cache": 21,
-    "kp_preview_ratings_from_cache": 84,
-    "kp_daily_used": 116,
-    "kp_pacing_unused": 42,
-    "kp_daily_remaining": 94,
-    "kp_run_remaining": 42,
+    "kp_preview_ranked_from_cache": 20,
+    "kp_preview_ratings_from_cache": 78,
+    "kp_rating_budget_deferred": 56,
+    "kp_daily_used": 45,
+    "kp_pacing_unused": 0,
+    "kp_daily_remaining": 165,
+    "kp_run_remaining": 0,
     "second_pass_eligible": 0,
     "second_pass_selected": 0,
-    "selected": 22,
+    "selected": 23,
     "quality_floor": 7.2,
     "min_votes": 100,
     "primary_window_days": 90,
     "selected_by_recency": {
-      "0-30": 16,
+      "0-30": 17,
       "31-60": 5,
       "61-90": 1,
       "91+": 0
@@ -4107,65 +4170,65 @@
     "ranking_model": "release-first-quality-gated-v6.0",
     "comparison_v6": {
       "control": {
-        "count": 22,
-        "age3": 46,
-        "age10": 27.7,
-        "quality10": 7.988,
+        "count": 23,
+        "age3": 47,
+        "age10": 28.7,
+        "quality10": 8.011,
         "growth10": 0,
         "below72": 1,
         "films3": 2,
         "top3": [
           {
-            "id": 247718,
-            "type": "tv",
-            "title": "Гангстерленд",
-            "age": 73
+            "id": 1300968,
+            "type": "movie",
+            "title": "Голодные игры: Рассвет жатвы",
+            "age": 11
           },
           {
             "id": 969681,
             "type": "movie",
             "title": "Человек-паук: Новый день",
-            "age": 55
+            "age": 56
           },
           {
-            "id": 1300968,
-            "type": "movie",
-            "title": "Голодные игры: Рассвет жатвы",
-            "age": 10
+            "id": 247718,
+            "type": "tv",
+            "title": "Гангстерленд",
+            "age": 74
           }
         ]
       },
       "candidate": {
-        "count": 22,
-        "age3": 7,
-        "age10": 22.5,
-        "quality10": 7.92,
-        "growth10": 0.233,
+        "count": 23,
+        "age3": 8,
+        "age10": 22.4,
+        "quality10": 7.903,
+        "growth10": 0.18,
         "below72": 1,
         "films3": 3,
         "top3": [
           {
-            "id": 1400336,
-            "type": "movie",
-            "title": "Знакомство с Факерами: Новая глава",
-            "age": 5
-          },
-          {
             "id": 1195803,
             "type": "movie",
             "title": "Плетёный муж",
+            "age": 7
+          },
+          {
+            "id": 1400336,
+            "type": "movie",
+            "title": "Знакомство с Факерами: Новая глава",
             "age": 6
           },
           {
             "id": 1300968,
             "type": "movie",
             "title": "Голодные игры: Рассвет жатвы",
-            "age": 10
+            "age": 11
           }
         ]
       },
-      "age_reduction": 0.848,
-      "quality_loss": 0.068,
+      "age_reduction": 0.83,
+      "quality_loss": 0.108,
       "validated": true
     },
     "comparison_v6_tuning": {
@@ -4182,11 +4245,11 @@
         "quality": 15
       },
       "control": {
-        "count": 22,
-        "age3": 7,
-        "age10": 26.3,
-        "quality10": 7.997,
-        "growth10": 0.252,
+        "count": 23,
+        "age3": 8,
+        "age10": 22.4,
+        "quality10": 7.903,
+        "growth10": 0.18,
         "below72": 1,
         "films3": 3,
         "top3": [
@@ -4194,53 +4257,53 @@
             "id": 1300968,
             "type": "movie",
             "title": "Голодные игры: Рассвет жатвы",
-            "age": 10
-          },
-          {
-            "id": 1400336,
-            "type": "movie",
-            "title": "Знакомство с Факерами: Новая глава",
-            "age": 5
+            "age": 11
           },
           {
             "id": 1195803,
             "type": "movie",
             "title": "Плетёный муж",
+            "age": 7
+          },
+          {
+            "id": 1400336,
+            "type": "movie",
+            "title": "Знакомство с Факерами: Новая глава",
             "age": 6
           }
         ]
       },
       "candidate": {
-        "count": 22,
-        "age3": 7,
-        "age10": 22.5,
-        "quality10": 7.92,
-        "growth10": 0.233,
+        "count": 23,
+        "age3": 8,
+        "age10": 22.4,
+        "quality10": 7.903,
+        "growth10": 0.18,
         "below72": 1,
         "films3": 3,
         "top3": [
           {
-            "id": 1400336,
-            "type": "movie",
-            "title": "Знакомство с Факерами: Новая глава",
-            "age": 5
-          },
-          {
             "id": 1195803,
             "type": "movie",
             "title": "Плетёный муж",
+            "age": 7
+          },
+          {
+            "id": 1400336,
+            "type": "movie",
+            "title": "Знакомство с Факерами: Новая глава",
             "age": 6
           },
           {
             "id": 1300968,
             "type": "movie",
             "title": "Голодные игры: Рассвет жатвы",
-            "age": 10
+            "age": 11
           }
         ]
       },
-      "quality_loss": 0.077,
-      "age10_delta": -3.8,
+      "quality_loss": 0,
+      "age10_delta": 0,
       "validated": true
     },
     "history_intraday_count": 1,
@@ -4249,24 +4312,24 @@
       "fresh_provisional": 6,
       "active_season_secondary": 5
     },
-    "selected_fresh_provisional": 2,
+    "selected_fresh_provisional": 1,
     "selected_active_season_secondary": 0,
     "interest_evidence": {
-      "selected": 22,
-      "single_source_selected": 2,
-      "single_source_with_interest": 2,
+      "selected": 23,
+      "single_source_selected": 3,
+      "single_source_with_interest": 3,
       "one_source_held": 0,
       "top20_interest_evidenced": 20,
-      "all_selected_interest_evidenced": 21,
+      "all_selected_interest_evidenced": 22,
       "top20_interest_strong": 20,
       "top20_interest_extended_only": 0,
       "interest_signals": {
-        "tmdb_trending": 21,
-        "kinopoisk_top60": 9,
+        "tmdb_trending": 22,
+        "kinopoisk_top60": 10,
         "tmdb_trending_extended": 0,
         "kinopoisk_top100_extended": 0,
         "recent_emerging": 4,
-        "measured_positive_growth": 3
+        "measured_positive_growth": 2
       }
     },
     "signal_expansion_comparison": {
@@ -4276,33 +4339,33 @@
         "uplift": 0
       },
       "control": {
-        "selected": 22,
-        "top10_overlap_previous": 9,
+        "selected": 23,
+        "top10_overlap_previous": 8,
         "top10_overlap_control": 10,
         "top20_observed_interest": 20,
         "top20_strong_interest": 20,
         "top20_extended_only": 0,
         "top20_trending": 20,
-        "top20_independent_kp": 9,
+        "top20_independent_kp": 10,
         "top20_one_rating": 2,
         "top20_three_ratings": 17,
-        "mean_shared_rank_move": 4.18,
-        "max_shared_rank_move": 18,
+        "mean_shared_rank_move": 4.57,
+        "max_shared_rank_move": 20,
         "interest_penalties": 0
       },
       "expanded": {
-        "selected": 23,
-        "top10_overlap_previous": 9,
+        "selected": 24,
+        "top10_overlap_previous": 8,
         "top10_overlap_control": 10,
         "top20_observed_interest": 20,
         "top20_strong_interest": 20,
         "top20_extended_only": 0,
         "top20_trending": 20,
-        "top20_independent_kp": 9,
+        "top20_independent_kp": 10,
         "top20_one_rating": 2,
         "top20_three_ratings": 17,
-        "mean_shared_rank_move": 4.23,
-        "max_shared_rank_move": 18,
+        "mean_shared_rank_move": 4.32,
+        "max_shared_rank_move": 20,
         "interest_penalties": 0
       }
     },
@@ -4313,66 +4376,66 @@
     "editorial_interest_strength": 0,
     "editorial_interest_selection_reason": "no_safe_observed_gain",
     "editorial_interest_comparison": {
-      "candidate_count": 22,
+      "candidate_count": 23,
       "variants": {
         "zero": {
-          "selected": 22,
-          "top10_overlap_previous": 9,
+          "selected": 23,
+          "top10_overlap_previous": 8,
           "top10_overlap_control": 10,
           "top20_observed_interest": 20,
           "top20_strong_interest": 20,
           "top20_extended_only": 0,
           "top20_trending": 20,
-          "top20_independent_kp": 9,
+          "top20_independent_kp": 10,
           "top20_one_rating": 2,
           "top20_three_ratings": 17,
-          "mean_shared_rank_move": 4.18,
-          "max_shared_rank_move": 18,
+          "mean_shared_rank_move": 4.57,
+          "max_shared_rank_move": 20,
           "interest_penalties": 0
         },
         "light": {
-          "selected": 22,
-          "top10_overlap_previous": 9,
+          "selected": 23,
+          "top10_overlap_previous": 8,
           "top10_overlap_control": 10,
           "top20_observed_interest": 20,
           "top20_strong_interest": 20,
           "top20_extended_only": 0,
           "top20_trending": 20,
-          "top20_independent_kp": 9,
+          "top20_independent_kp": 10,
           "top20_one_rating": 2,
           "top20_three_ratings": 17,
-          "mean_shared_rank_move": 4.18,
-          "max_shared_rank_move": 18,
+          "mean_shared_rank_move": 4.57,
+          "max_shared_rank_move": 20,
           "interest_penalties": 0
         },
         "balanced": {
-          "selected": 22,
-          "top10_overlap_previous": 9,
+          "selected": 23,
+          "top10_overlap_previous": 8,
           "top10_overlap_control": 10,
           "top20_observed_interest": 20,
           "top20_strong_interest": 20,
           "top20_extended_only": 0,
           "top20_trending": 20,
-          "top20_independent_kp": 9,
+          "top20_independent_kp": 10,
           "top20_one_rating": 2,
           "top20_three_ratings": 17,
-          "mean_shared_rank_move": 4.18,
-          "max_shared_rank_move": 18,
+          "mean_shared_rank_move": 4.57,
+          "max_shared_rank_move": 20,
           "interest_penalties": 0
         },
         "strong": {
-          "selected": 22,
-          "top10_overlap_previous": 9,
+          "selected": 23,
+          "top10_overlap_previous": 8,
           "top10_overlap_control": 10,
           "top20_observed_interest": 20,
           "top20_strong_interest": 20,
           "top20_extended_only": 0,
           "top20_trending": 20,
-          "top20_independent_kp": 9,
+          "top20_independent_kp": 10,
           "top20_one_rating": 2,
           "top20_three_ratings": 17,
-          "mean_shared_rank_move": 4.18,
-          "max_shared_rank_move": 18,
+          "mean_shared_rank_move": 4.57,
+          "max_shared_rank_move": 20,
           "interest_penalties": 0
         }
       },
@@ -4385,26 +4448,26 @@
       }
     },
     "rating_evidence": {
-      "selected": 22,
+      "selected": 23,
       "high": 19,
       "medium": 1,
-      "limited": 2,
-      "top10_high": 8,
-      "top20_high": 17,
-      "missing_imdb": 3,
-      "missing_kp": 2,
-      "missing_both": 2,
+      "limited": 3,
+      "top10_high": 7,
+      "top20_high": 16,
+      "missing_imdb": 4,
+      "missing_kp": 3,
+      "missing_both": 3,
       "unavailable_imdb_source": true,
       "unverified_kinopoisk_id": 0,
-      "kp_unrated_or_not_found": 2,
+      "kp_unrated_or_not_found": 3,
       "kp_not_checked_or_stale": 0,
       "no_valid_imdb_id": 0
     },
     "recommendation_v5": {
-      "ranked": 22,
+      "ranked": 23,
       "external_ratings_recovered": 7,
-      "external_ratings_recovered_top10": 4,
-      "independent_kp_chart_top10": 5,
+      "external_ratings_recovered_top10": 3,
+      "independent_kp_chart_top10": 4,
       "interest_unobserved": 1,
       "theatrical_without_verified_digital": 6,
       "eligible_without_current_interest": 1
@@ -4412,55 +4475,13 @@
     "active_model": "release-first",
     "comparison": {
       "previous_count": 22,
-      "new_count": 22,
-      "retained": 22,
-      "added": 0,
-      "removed": 0,
+      "new_count": 23,
+      "retained": 21,
+      "added": 2,
+      "removed": 1,
       "top10_retained": 9,
       "largest_rank_change": 3,
       "top10_before": [
-        {
-          "id": "movie:1300968",
-          "title": "Голодные игры: Рассвет жатвы"
-        },
-        {
-          "id": "movie:1400336",
-          "title": "Знакомство с Факерами: Новая глава"
-        },
-        {
-          "id": "movie:1195803",
-          "title": "Плетёный муж"
-        },
-        {
-          "id": "movie:1368337",
-          "title": "Одиссея"
-        },
-        {
-          "id": "tv:85077",
-          "title": "Избранные"
-        },
-        {
-          "id": "movie:1400940",
-          "title": "Клэйфейс"
-        },
-        {
-          "id": "tv:259909",
-          "title": "Декстер: Воскрешение"
-        },
-        {
-          "id": "tv:247718",
-          "title": "Гангстерленд"
-        },
-        {
-          "id": "tv:291507",
-          "title": "Тело"
-        },
-        {
-          "id": "movie:969681",
-          "title": "Человек-паук: Новый день"
-        }
-      ],
-      "top10_after": [
         {
           "id": "movie:1400336",
           "title": "Знакомство с Факерами: Новая глава"
@@ -4501,64 +4522,106 @@
           "id": "movie:1567605",
           "title": "Скрудж"
         }
+      ],
+      "top10_after": [
+        {
+          "id": "movie:1195803",
+          "title": "Плетёный муж"
+        },
+        {
+          "id": "movie:1400336",
+          "title": "Знакомство с Факерами: Новая глава"
+        },
+        {
+          "id": "movie:1300968",
+          "title": "Голодные игры: Рассвет жатвы"
+        },
+        {
+          "id": "tv:85077",
+          "title": "Избранные"
+        },
+        {
+          "id": "movie:1280115",
+          "title": "Путь воина-пацана"
+        },
+        {
+          "id": "movie:1368337",
+          "title": "Одиссея"
+        },
+        {
+          "id": "movie:1400940",
+          "title": "Клэйфейс"
+        },
+        {
+          "id": "tv:259909",
+          "title": "Декстер: Воскрешение"
+        },
+        {
+          "id": "tv:291507",
+          "title": "Тело"
+        },
+        {
+          "id": "tv:247718",
+          "title": "Гангстерленд"
+        }
       ]
     },
     "model_comparison": {
-      "candidate_count": 22,
+      "candidate_count": 23,
       "models": {
         "baseline": {
           "top10": [
             "tv:247718",
+            "movie:1300968",
             "movie:969681",
             "movie:1368337",
-            "movie:1300968",
             "tv:259909",
             "tv:85077",
             "movie:1400940",
-            "tv:291507",
             "movie:1195803",
-            "tv:213375"
+            "tv:291507",
+            "movie:1280115"
           ],
           "top10_overlap_baseline": 10,
-          "top10_mean_age": 52.8,
+          "top10_mean_age": 49.6,
           "top10_tmdb_trending": 10,
           "top10_kp_popular": 5,
           "top10_both": 5
         },
         "demand": {
           "top10": [
-            "tv:247718",
-            "movie:969681",
             "movie:1300968",
+            "movie:969681",
+            "tv:247718",
             "movie:1368337",
             "tv:259909",
             "movie:1400940",
             "tv:85077",
-            "tv:291507",
-            "tv:84773",
-            "movie:1195803"
-          ],
-          "top10_overlap_baseline": 9,
-          "top10_mean_age": 49.9,
-          "top10_tmdb_trending": 10,
-          "top10_kp_popular": 5,
-          "top10_both": 5
-        },
-        "fresh": {
-          "top10": [
-            "tv:247718",
-            "movie:1300968",
-            "movie:969681",
-            "movie:1368337",
-            "tv:259909",
-            "tv:85077",
-            "movie:1400940",
-            "tv:291507",
             "movie:1195803",
+            "tv:291507",
             "tv:84773"
           ],
           "top10_overlap_baseline": 9,
-          "top10_mean_age": 49.9,
+          "top10_mean_age": 50.9,
+          "top10_tmdb_trending": 10,
+          "top10_kp_popular": 6,
+          "top10_both": 6
+        },
+        "fresh": {
+          "top10": [
+            "movie:1300968",
+            "tv:247718",
+            "movie:969681",
+            "tv:259909",
+            "movie:1368337",
+            "tv:85077",
+            "movie:1400940",
+            "movie:1195803",
+            "tv:291507",
+            "movie:1280115"
+          ],
+          "top10_overlap_baseline": 10,
+          "top10_mean_age": 49.6,
           "top10_tmdb_trending": 10,
           "top10_kp_popular": 5,
           "top10_both": 5
@@ -4568,18 +4631,17 @@
     },
     "external_demand": {
       "source": "kinopoisk_unofficial_TOP_POPULAR_ALL",
-      "refreshed_at": "2026-11-30T00:24:07.386Z",
+      "refreshed_at": "2026-12-01T05:51:21.241Z",
       "available": true,
-      "compared_candidates": 21,
-      "selected_matching": 9,
-      "selected_cross_confirmed": 9,
+      "compared_candidates": 16,
+      "selected_matching": 10,
+      "selected_cross_confirmed": 10,
       "max_attention_bonus": 0.16,
       "independent_kp_attention_floor_active": true,
       "momentum_rank_measured": 12,
       "momentum_votes_measured": 10,
       "momentum_positive": 6,
       "history_dates": [
-        "2026-11-16",
         "2026-11-17",
         "2026-11-18",
         "2026-11-19",
@@ -4588,10 +4650,10 @@
         "2026-11-22",
         "2026-11-23",
         "2026-11-29",
-        "2026-11-30"
+        "2026-11-30",
+        "2026-12-01"
       ],
       "rating_history_dates": [
-        "2026-11-16",
         "2026-11-17",
         "2026-11-18",
         "2026-11-19",
@@ -4600,7 +4662,8 @@
         "2026-11-22",
         "2026-11-23",
         "2026-11-29",
-        "2026-11-30"
+        "2026-11-30",
+        "2026-12-01"
       ],
       "not_stream_count": true
     },
@@ -4617,66 +4680,66 @@
       "quality": 15
     },
     "rating_coverage": {
-      "tmdb": 22,
+      "tmdb": 23,
       "imdb": 19,
       "kinopoisk": 20,
-      "triple": 18,
-      "triple_agreement": 7,
-      "double_agreement": 2,
+      "triple": 19,
+      "triple_agreement": 8,
+      "double_agreement": 1,
       "growth_confirmed": 21
     },
     "selected_by_kind": {
-      "movie": 11,
+      "movie": 12,
       "new_tv": 2,
       "returning_tv": 9
     },
     "selected_by_track": {
-      "qualified": 10,
+      "qualified": 12,
       "critically_strong": 8,
-      "breakout": 4
+      "breakout": 3
     },
     "returning_top10": 3,
     "returning_top20": 7,
     "breakouts_top10": 1,
     "rejections": {
-      "quality_below_floor": 65,
-      "buzz_not_confirmed": 7,
-      "hot_61_90_without_positive_growth": 11,
-      "insufficient_votes": 36,
-      "hot_31_60_without_current_interest": 28,
+      "quality_below_floor": 73,
+      "hot_61_90_without_positive_growth": 13,
+      "buzz_not_confirmed": 5,
+      "insufficient_votes": 35,
+      "hot_31_60_without_current_interest": 27,
       "hot_premiere_older_than_90d": 19,
       "season_rating_unconfirmed": 2
     },
-    "provisional": 3,
-    "measured_growth": 22,
+    "provisional": 2,
+    "measured_growth": 23,
     "positive_growth": 8,
-    "falling_growth": 0,
-    "flat_growth": 13,
-    "unknown_growth": 1,
+    "falling_growth": 1,
+    "flat_growth": 12,
+    "unknown_growth": 2,
     "digital_status": {
-      "verified": 5,
+      "verified": 6,
       "unknown": 6
     },
     "top10": [
-      {
-        "id": 1400336,
-        "type": "movie",
-        "title": "Знакомство с Факерами: Новая глава",
-        "premiere": "2026-11-25",
-        "kind": "theatrical",
-        "score": 54.05,
-        "quality": 6.81,
-        "heat": 0.428
-      },
       {
         "id": 1195803,
         "type": "movie",
         "title": "Плетёный муж",
         "premiere": "2026-11-24",
         "kind": "digital",
-        "score": 51.97,
-        "quality": 7.52,
-        "heat": 0.477
+        "score": 51.53,
+        "quality": 7.749,
+        "heat": 0.495
+      },
+      {
+        "id": 1400336,
+        "type": "movie",
+        "title": "Знакомство с Факерами: Новая глава",
+        "premiere": "2026-11-25",
+        "kind": "theatrical",
+        "score": 51.21,
+        "quality": 6.833,
+        "heat": 0.429
       },
       {
         "id": 1300968,
@@ -4684,9 +4747,9 @@
         "title": "Голодные игры: Рассвет жатвы",
         "premiere": "2026-11-20",
         "kind": "theatrical",
-        "score": 58.61,
-        "quality": 7.731,
-        "heat": 0.888
+        "score": 54.99,
+        "quality": 7.727,
+        "heat": 0.891
       },
       {
         "id": 85077,
@@ -4694,9 +4757,19 @@
         "title": "Избранные",
         "premiere": "2026-11-15",
         "kind": "season",
-        "score": 50.08,
+        "score": 47.96,
         "quality": 8.726,
-        "heat": 0.421
+        "heat": 0.445
+      },
+      {
+        "id": 1280115,
+        "type": "movie",
+        "title": "Путь воина-пацана",
+        "premiere": "2026-11-24",
+        "kind": "digital",
+        "score": 45.8,
+        "quality": 7.244,
+        "heat": 0.49
       },
       {
         "id": 1368337,
@@ -4704,9 +4777,9 @@
         "title": "Одиссея",
         "premiere": "2026-11-17",
         "kind": "digital",
-        "score": 46.16,
+        "score": 44.57,
         "quality": 8.524,
-        "heat": 0.727
+        "heat": 0.679
       },
       {
         "id": 1400940,
@@ -4714,9 +4787,9 @@
         "title": "Клэйфейс",
         "premiere": "2026-10-23",
         "kind": "theatrical",
-        "score": 44.04,
-        "quality": 7.754,
-        "heat": 0.64
+        "score": 42.72,
+        "quality": 7.753,
+        "heat": 0.63
       },
       {
         "id": 259909,
@@ -4724,19 +4797,9 @@
         "title": "Декстер: Воскрешение",
         "premiere": "2026-11-01",
         "kind": "season",
-        "score": 42.17,
-        "quality": 8.48,
-        "heat": 0.601
-      },
-      {
-        "id": 247718,
-        "type": "tv",
-        "title": "Гангстерленд",
-        "premiere": "2026-09-18",
-        "kind": "season",
-        "score": 41.16,
-        "quality": 8.585,
-        "heat": 0.645
+        "score": 40.12,
+        "quality": 8.485,
+        "heat": 0.576
       },
       {
         "id": 291507,
@@ -4744,19 +4807,19 @@
         "title": "Тело",
         "premiere": "2026-11-11",
         "kind": "series",
-        "score": 39.42,
-        "quality": 7.395,
-        "heat": 0.644
+        "score": 38.81,
+        "quality": 7.396,
+        "heat": 0.648
       },
       {
-        "id": 1567605,
-        "type": "movie",
-        "title": "Скрудж",
-        "premiere": "2026-11-13",
-        "kind": "theatrical",
-        "score": 37.36,
-        "quality": 7.676,
-        "heat": 0.382
+        "id": 247718,
+        "type": "tv",
+        "title": "Гангстерленд",
+        "premiere": "2026-09-18",
+        "kind": "season",
+        "score": 35.24,
+        "quality": 8.589,
+        "heat": 0.543
       }
     ],
     "feed_integrity": {
@@ -4766,14 +4829,14 @@
       "warnings": [],
       "drift": {
         "prior_count": 22,
-        "current_count": 22,
-        "retained": 22,
-        "added": 0,
-        "removed": 0,
+        "current_count": 23,
+        "retained": 21,
+        "added": 2,
+        "removed": 1,
         "top10_overlap": 9,
-        "top20_overlap": 20,
+        "top20_overlap": 19,
         "largest_shared_rank_move": 3,
-        "mean_shared_rank_move": 0.73,
+        "mean_shared_rank_move": 0.9,
         "prev_top10_tmdb_trending": 10,
         "current_top10_tmdb_trending": 10,
         "large_churn": false,
