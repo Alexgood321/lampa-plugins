@@ -2554,6 +2554,11 @@ test('three independent screen profiles have the expected factory defaults', () 
 });
 test('Russian screen displays cinema and series although both are hidden on main', () => {
     const app=boot();
+    app.Lampa.Reguest=function(){this.silent=(url,ok)=>{
+        const feed=streamFixture('russian',8);feed.kind='premieres';
+        feed.items.forEach(c=>{c.stream_country_ru=true;});
+        ok(feed);
+    };};
     const main=app.getMain('SURS');
     const russian=app.getMain('SURS RUS');
     const mainTitles=main.map(x=>x.title);
