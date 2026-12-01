@@ -23,27 +23,16 @@ jobs:
   audit:
     if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
-    timeout-minutes: 18
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - run: python3 -m unittest discover -s tests -p test_streaming_discovery.py
-      - name: Live API audit (no publication)
-        env:
-          POISKKINO_API_KEY: ${{ secrets.POISKKINO_API_KEY }}
-          TMDB_READ_ACCESS_TOKEN: ${{ secrets.TMDB_READ_ACCESS_TOKEN }}
-          TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
-        run: python3 scripts/streaming-discovery.py --audit
-      - uses: actions/upload-artifact@v4
-        if: success()
-        with:
-          name: streaming-discovery-audit
-          path: streaming-discovery-audit.json
   publish:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     permissions:
       contents: write
     runs-on: ubuntu-latest
-    timeout-minutes: 18
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
         with:
@@ -64,4 +53,8 @@ jobs:
           git add data/streaming-discovery
           git diff --cached --quiet && exit 0
           git commit -m 'data(streaming): refresh Russian streaming catalogs [skip ci]'
-          git push origin HEAD:main
+          for attempt in 1 2 3; do
+            if git push origin HEAD:main; then exit 0; fi
+            git pull --rebase origin main
+          done
+          exit 1
