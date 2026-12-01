@@ -1516,13 +1516,13 @@ test('national fallback uses Russian digital release and actual online TV provid
 function streamFixture(slug='wink',count=41){
     const cards=Array.from({length:count},(_,i)=>({id:i+1,source:'tmdb',type:i%2?'tv':'movie',media_type:i%2?'tv':'movie',
         title:'Карточка '+i,poster_path:'/p.jpg',stream_runtime:100,stream_sources:['poiskkino'],stream_observed_at:new Date().toISOString(),
-        stream_platform:slug,stream_platform_evidence:['poiskkino_watchability'],stream_new_evidence:'poiskkino_digital',stream_date:new Date().toISOString().slice(0,10)}));
+        stream_platform:slug,stream_platform_evidence:['poiskkino_watchability'],stream_country_ru:true,stream_country_evidence:'poiskkino_production_country',stream_new_evidence:'poiskkino_digital',stream_date:new Date().toISOString().slice(0,10)}));
     const sections={};
     for(const media of ['all','movie','tv']){
         const keys=cards.filter(c=>media==='all'||c.type===media).map(c=>c.type+':'+c.id);
         sections[media]={new:keys,popular:keys,rating:keys,votes:keys,seasons:keys.filter(k=>k.startsWith('tv:'))};
     }
-    return {schema:1,quality_version:2,kind:'vod',service:slug,generated_at:new Date().toISOString(),items:cards,sections,source_updates:{}};
+    return {schema:1,quality_version:3,kind:'vod',service:slug,generated_at:new Date().toISOString(),items:cards,sections,source_updates:{}};
 }
 test('national premieres share one server feed, preserve both shelves and native pagination',()=>{
     const app=boot({saved:[{id:'rus_movies',enabled:true},{id:'rus_tv',enabled:true}]});
@@ -1604,6 +1604,40 @@ test('Russian hybrid rejects a network-only feed and uses verified TMDB provider
     assert.equal(result.results.length,1);assert.equal(result.results[0].type,'movie');
     assert.equal(calls.length,1);assert.ok(calls[0].includes('with_watch_providers=11'));assert.ok(calls[0].includes('with_runtime.gte=40'));
     assert.ok(!calls[0].includes('with_networks='));
+});
+test('all Russian streaming sections reject licensed foreign content and old unfiltered feeds',()=>{
+    for(const lane of ['new','popular','rating','votes','seasons']){
+        const app=boot();
+        app.Lampa.Reguest=function(){this.silent=(url,ok)=>{
+            const f=streamFixture('wink');f.items[0].stream_country_ru=false;ok(f);
+        };};
+        app.Lampa.TMDB={api:s=>s,key:()=> 'key'};
+        app.Lampa.Network={silent:(url,ok)=>ok({results:[{provider_id:11,provider_name:'Wink'}]})};
+        const calls=[],date=new Date().toISOString().slice(0,10);
+        app.Lampa.Api.sources.SURS.get=(url,p,ok)=>{calls.push(url);ok({results:[
+            {id:81,title:'Импорт',origin_country:['US'],poster_path:'/p',release_date:date,first_air_date:date},
+            {id:82,title:'Совместное производство',origin_country:['RU','KZ'],poster_path:'/p',release_date:date,first_air_date:date},
+            {id:83,title:'Российский',origin_country:['RU'],poster_path:'/p',release_date:date,first_air_date:date}
+        ]});};
+        let result;app.Lampa.Api.sources.SURS.list({url:'surs_stream_feed/wink/movie/'+lane,page:1},x=>result=x,()=>{throw Error('catalog failed');});
+        assert.ok(result);
+        assert.ok(result.results.every(c=>c.id!==81));
+        if(lane!=='seasons'){
+            assert.equal(result.results.length,2);
+            assert.ok(calls.every(x=>x.includes('with_origin_country=RU')));
+            assert.ok(result.results.every(c=>c.stream_country_ru===true));
+        }
+    }
+});
+test('legacy Russian streaming route rejects foreign origin but international route stays unrestricted',()=>{
+    for(const id of [5806,213]){
+        const app=boot(),calls=[];
+        app.Lampa.Api.sources.SURS.get=(url,p,ok)=>{calls.push(url);ok({results:[{id:1,origin_country:['US']},{id:2,origin_country:['RU','KZ']}]});};
+        let result;
+        app.Lampa.Api.sources.SURS.list({url:'surs_stream_discover/tv?network='+id+'&sort=popularity.desc',page:1},x=>result=x,()=>{throw Error('legacy failed');});
+        assert.equal(calls[0].includes('with_origin_country=RU'),id===5806);
+        assert.deepEqual(Array.from(result.results,c=>c.id),id===5806?[2]:[1,2]);
+    }
 });
 test('Russian hybrid route cannot load an unknown service',()=>{
     const app=boot();let fails=0;

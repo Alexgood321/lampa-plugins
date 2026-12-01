@@ -37,7 +37,7 @@ FIELDS = ("id","name","alternativeName","enName","year","type","isSeries",
           "genres","poster","description","shortDescription","countries")
 CAP = 60
 KP_DAILY = 150
-QUALITY_VERSION = 2
+QUALITY_VERSION = 3
 TM_RUN = 1600
 UTC = dt.timezone.utc
 
@@ -179,6 +179,28 @@ class API:
             args.append(("api_key",self.tm_key))
         return self.request(TM_BASE,path,args,headers,"tm")
 
+def tm_country_codes(card):
+    return {str(x).upper() for x in (card.get("origin_country") or []) if isinstance(x,str)} | {
+        str(x["iso_3166_1"]).upper() for x in (card.get("production_countries") or [])
+        if isinstance(x,dict) and x.get("iso_3166_1")}
+
+def russian_origin(card,filtered=False,kp=None):
+    """Country of production, not licensing territory or original language."""
+    codes=tm_country_codes(card)
+    if codes and "RU" not in codes:
+        return None
+    if kp is not None:
+        if not russian_country(kp):
+            return None
+        return "poiskkino_production_country"
+    if "RU" in codes:
+        return "tmdb_production_country"
+    return "tmdb_origin_filter" if filtered else None
+
+def origin_verified(card):
+    return card.get("stream_country_ru") is True and card.get("stream_country_evidence") in (
+        "poiskkino_production_country","tmdb_production_country","tmdb_origin_filter")
+
 def normalize(card,media,kp=None,source="tmdb_provider"):
     date=card.get("release_date" if media=="movie" else "first_air_date") or ""
     if not card.get("id") or not str(card.get("poster_path") or "").startswith("/") or not day(date):
@@ -197,6 +219,9 @@ def normalize(card,media,kp=None,source="tmdb_provider"):
                 "stream_sources":[source],"stream_date":date,"stream_date_kind":"first_release",
                 "stream_runtime":runtime or None})
     if kp:
+        evidence=russian_origin(card,kp=kp)
+        if evidence:
+            out.update(stream_country_ru=True,stream_country_evidence=evidence)
         rating=kp.get("rating") or {}
         votes=kp.get("votes") or {}
         digital=day((kp.get("premiere") or {}).get("digital"))
@@ -267,7 +292,7 @@ def resolve(api,row,cache):
         card=api.tm(f"/tv/{card['id']}") or card
     if not card or not valid_candidate(row,card,media):
         return None
-    keep={k:card[k] for k in ("id","title","name","original_title","original_name","release_date","first_air_date","poster_path","backdrop_path","overview","popularity","vote_average","vote_count","genres","genre_ids","runtime","seasons") if k in card}
+    keep={k:card[k] for k in ("id","title","name","original_title","original_name","release_date","first_air_date","poster_path","backdrop_path","overview","popularity","vote_average","vote_count","genres","genre_ids","runtime","seasons","origin_country","production_countries") if k in card}
     if "seasons" in keep:
         keep["seasons"]=[{k:s.get(k) for k in ("season_number","air_date")} for s in keep["seasons"] if isinstance(s,dict)]
     cache[key]={"at":api.now.timestamp(),"card":keep}
@@ -407,6 +432,7 @@ def collect_tm(api,service,providers,wide):
         if category!="vod" and media=="movie":
             continue
         base=[("watch_region","RU"),("with_watch_providers",str(provider["provider_id"])),("with_watch_monetization_types","flatrate|free|ads")] if provider else [("with_networks",str(network))]
+        base.append(("with_origin_country","RU"))
         field="release_date" if media=="movie" else "first_air_date"
         date_filters=[(field+".gte",str(now-dt.timedelta(days=120))),(field+".lte",str(now)),("sort_by",field+".desc")]
         if media=="movie":
@@ -427,11 +453,17 @@ def collect_tm(api,service,providers,wide):
                 continue
             result[label]=[]
             for hit in data.get("results",[])[:20]:
+                if not russian_origin(hit,filtered=True):
+                    continue
                 card=hit
                 if lane=="seasons":
                     card=api.tm("/tv/"+str(hit["id"])) or {}
+                evidence=russian_origin(card,filtered=True)
+                if not evidence:
+                    continue
                 entry=normalize(card,media,source="tmdb_provider" if provider else ("tmdb_archive" if category=="archive" else "tmdb_network"))
                 if entry:
+                    entry.update(stream_country_ru=True,stream_country_evidence=evidence)
                     if lane=="new" and media=="movie":
                         entry["stream_digital_date"]=entry["stream_date"]
                         entry["stream_date_kind"]="tmdb_ru_digital"
@@ -450,6 +482,8 @@ def validate_payload(payload):
             raise ValueError("Invalid or duplicate card")
         if payload["kind"]=="vod" and not set(c["stream_sources"]) & {"poiskkino","tmdb_provider"}:
             raise ValueError("Network-only content in VOD catalog")
+        if payload.get("quality_version")==QUALITY_VERSION and slug in SERVICES and not origin_verified(c):
+            raise ValueError("Unverified Russian production country")
         if payload.get("quality_version")==QUALITY_VERSION and payload["kind"]=="vod":
             if c.get("stream_platform")!=slug or not c.get("stream_platform_evidence"):
                 raise ValueError("Missing platform provenance")
@@ -717,6 +751,12 @@ def main():
         state.pop("national_slot",None)
         state.pop("slot",None)
         state.pop("national_lanes",None)
+        state.pop("wide_slot",None)
+        state.pop("sts_date",None)
+        # Do not re-publish licensed imports from the previous unfiltered lanes.
+        for lanes in state.get("lanes",{}).values():
+            for lane in lanes.values():
+                lane["cards"]=[c for c in lane.get("cards",[]) if origin_verified(c)]
         state["quality_version"]=QUALITY_VERSION
     national=build_russian_premieres(api,state,slot,args.audit)
     if not args.audit and state.get("slot")==slot:
@@ -766,11 +806,11 @@ def main():
                 queries.append((slug,tag+"_"+lane,[("isSeries",is_series)]+filters))
     for slug,lane,query in queries:
         name=SERVICES[slug][2]
-        raw=api.kp(name,query)
+        raw=api.kp(name,[("countries.name","Россия")]+query)
         if not raw or not isinstance(raw.get("docs"),list):
             print("KP_LANE",slug,lane,"error")
             continue
-        candidates=[r for r in raw["docs"] if r.get("id") and exact_watch(r,name) and kind(r) and not short(r)]
+        candidates=[r for r in raw["docs"] if r.get("id") and exact_watch(r,name) and russian_country(r) and kind(r) and not short(r)]
         all_kp[(slug,lane)]=candidates
         print("KP_LANE",slug,lane,"returned",len(raw["docs"]),"eligible",len(candidates))
     # TMDB provider/network lanes first, with a bounded request budget.
@@ -803,7 +843,7 @@ def main():
             return key,None
     with cf.ThreadPoolExecutor(max_workers=8) as pool:
         for key,card in pool.map(work,tasks.items()):
-            if card:
+            if card and origin_verified(card):
                 resolved[key]=card
     for (slug,lane),rows in all_kp.items():
         cards=[resolved[k] for r in rows if (k:=str(r["id"])+":"+kind(r)) in resolved]
@@ -833,7 +873,7 @@ def main():
             if cards or not previous:
                 prior[label]={"at":now.isoformat(),"cards":cards}
         usable=[dict(x,stream_observed_at=lane["at"]) for lane in prior.values() if now.timestamp()-dt.datetime.fromisoformat(lane["at"]).timestamp()<=48*3600 for x in lane.get("cards",[])]
-        merged=merge_cards(usable)
+        merged=merge_cards([c for c in usable if origin_verified(c)])
         previous_file=read(OUT/(slug+".json"),{})
         previous_items={(x.get("media_type"),x.get("id")):x for x in previous_file.get("items",[])}
         for card in merged:
@@ -873,8 +913,8 @@ def main():
             "new_evidence":evidence_counts,"latest_new_date":max((c["stream_date"] for c in new_cards),default=None),
             "platform_addition_dates_available":False}
         print("SERVICE",slug,json.dumps(manifest["services"][slug],ensure_ascii=False))
+        validate_payload(payload)
         if not args.audit:
-            validate_payload(payload)
             write(OUT/(slug+".json"),payload)
     state["matches"]={k:v for k,v in sorted(cache.items(),key=lambda x:x[1]["at"],reverse=True)[:3500]}
     state["slot"]=slot

@@ -65,6 +65,43 @@ class Streaming(unittest.TestCase):
         info={"watch/providers":{"results":{"RU":{"flatrate":[{"provider_id":12}]}}}}
         self.assertTrue(sd.national_tm_card(tv,"tv",today,info)["stream_country_ru"])
 
+    def test_russian_origin_excludes_licensed_imports_and_allows_coproduction(self):
+        kp={"countries":[{"name":"Россия"},{"name":"Казахстан"}]}
+        self.assertEqual(sd.russian_origin({},kp=kp),"poiskkino_production_country")
+        self.assertIsNone(sd.russian_origin({"origin_country":["US"]},filtered=True))
+        self.assertIsNone(sd.russian_origin({},kp={"countries":[{"name":"США"}]}))
+        self.assertIsNone(sd.russian_origin({}))
+        self.assertEqual(sd.russian_origin({"origin_country":["RU","KZ"]}),"tmdb_production_country")
+        self.assertEqual(sd.russian_origin({},filtered=True),"tmdb_origin_filter")
+        self.assertIsNone(sd.russian_origin({"origin_country":["US"]},kp=kp))
+
+    def test_all_ten_service_queries_use_production_country(self):
+        class Fake:
+            now=dt.datetime(2026,12,1,tzinfo=dt.timezone.utc)
+            def __init__(self):self.calls=[]
+            def tm(self,path,params=()):
+                self.calls.append((path,params))
+                if not path.startswith("/discover/"):
+                    return {"id":2,"name":"Русский сериал","first_air_date":"2026-11-01","poster_path":"/p","origin_country":["RU"]}
+                base={"title":"Проект","name":"Проект","first_air_date":"2026-11-01","release_date":"2026-11-01","poster_path":"/p"}
+                return {"results":[dict(base,id=1,origin_country=["US"]),dict(base,id=2,origin_country=["RU","KZ"])]}
+        for slug,service in sd.SERVICES.items():
+            api=Fake()
+            providers={media:[{"provider_id":1,"provider_name":service[3][0]}] for media in ("movie","tv")}
+            lanes,health=sd.collect_tm(api,service,providers,True)
+            self.assertTrue(lanes,slug)
+            self.assertTrue(all(("with_origin_country","RU") in args for path,args in api.calls if path.startswith("/discover/")),slug)
+            for cards in lanes.values():
+                self.assertTrue(all(c["id"]==2 and sd.origin_verified(c) for c in cards),slug)
+
+    def test_quality_v3_rejects_unproven_origins(self):
+        card=sd.normalize({"id":8,"name":"Сериал","first_air_date":"2026-10-01","poster_path":"/p"},"tv")
+        card.update(stream_platform="wink",stream_platform_evidence=["tmdb_ru_provider"])
+        payload={"schema":1,"quality_version":sd.QUALITY_VERSION,"service":"wink","kind":"vod","items":[card],"sections":sd.sections([card],dt.date(2026,12,1))}
+        with self.assertRaises(ValueError):sd.validate_payload(payload)
+        card.update(stream_country_ru=True,stream_country_evidence="tmdb_origin_filter")
+        self.assertTrue(sd.validate_payload(payload))
+
     def test_match(self):
         row={"name":"Тест","year":2026,"isSeries":False}
         self.assertTrue(sd.valid_candidate(row,{"id":1,"title":"Тест","release_date":"2026-03-01"},"movie"))
