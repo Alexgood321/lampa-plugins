@@ -25,7 +25,7 @@ class Streaming(unittest.TestCase):
         state={}
         api=sd.API(state,dt.datetime(2026,12,1,tzinfo=dt.timezone.utc))
         self.assertEqual(state["budget"]["calls"],128)
-        state["budget"]["calls"]=180
+        state["budget"]["calls"]=150
         self.assertIsNone(api.request("https://example.invalid","/",[],{},"kp"))
         self.assertEqual(api.kp_calls,0)
 
@@ -34,19 +34,36 @@ class Streaming(unittest.TestCase):
         row={"countries":[{"name":"Россия"}],"premiere":{"russia":"2026-10-01","digital":"2026-12-20"}}
         self.assertTrue(sd.russian_country(row))
         self.assertFalse(sd.russian_country({"countries":[{"name":"США"}]}))
-        self.assertEqual(sd.recent_premiere(row,today),(dt.date(2026,10,1),"russia"))
+        self.assertEqual(sd.recent_premiere(row,today),(None,None))
         base={"id":1,"title":"Кино","release_date":"2026-11-01","poster_path":"/p.jpg"}
         self.assertIsNone(sd.national_tm_card(dict(base,runtime=20),"movie",today))
         self.assertIsNone(sd.national_tm_card(dict(base,origin_country=["US"]),"movie",today))
         card=sd.national_tm_card(base,"movie",today)
         self.assertIsNone(card["stream_runtime"])
         self.assertEqual(card["stream_runtime_evidence"],"tmdb_discover_filter")
-        kp=dict(card,stream_sources=["poiskkino"],stream_runtime=80,stream_date="2026-10-01",stream_date_kind="russian_russia")
+        kp=dict(card,stream_sources=["poiskkino"],stream_runtime=80,stream_date="2026-10-01",stream_date_kind="russian_digital",stream_new_evidence="poiskkino_digital")
         merged=sd.national_merge([card,kp],today)
         self.assertEqual(len(merged),1)
         self.assertEqual(merged[0]["stream_date"],"2026-10-01")
         self.assertEqual(set(merged[0]["stream_sources"]),{"poiskkino","tmdb_country"})
         self.assertEqual(sd.national_merge([dict(card,stream_date="2026-12-02")],today),[])
+
+    def test_digital_only_and_platform_evidence(self):
+        today=dt.date(2026,12,1)
+        base={"id":1,"title":"Кино","release_date":"2026-11-01","poster_path":"/p.jpg","runtime":80}
+        card=sd.normalize(base,"movie",source="tmdb_provider")
+        v=sd.verify_vod(card,sd.SERVICES["wink"],today)
+        self.assertFalse(sd.evidence_for_new(v,"vod",today))
+        v.update(stream_new_evidence="tmdb_ru_digital",stream_digital_date="2026-11-01")
+        self.assertTrue(sd.evidence_for_new(v,"vod",today))
+        bad=sd.normalize(base,"movie",{"id":2,"watchability":{"items":[{"name":"Okko"}]}},"poiskkino")
+        self.assertIsNone(sd.verify_vod(bad,sd.SERVICES["wink"],today))
+        detail={"release_dates":{"results":[{"iso_3166_1":"RU","release_dates":[{"type":3,"release_date":"2026-11-01"},{"type":4,"release_date":"2026-12-20"}]}]}}
+        self.assertIsNone(sd.national_tm_card(base,"movie",today,detail))
+        tv={"id":9,"name":"Сериал","first_air_date":"2026-11-15","poster_path":"/p"}
+        self.assertIsNone(sd.national_tm_card(tv,"tv",today))
+        info={"watch/providers":{"results":{"RU":{"flatrate":[{"provider_id":12}]}}}}
+        self.assertTrue(sd.national_tm_card(tv,"tv",today,info)["stream_country_ru"])
 
     def test_match(self):
         row={"name":"Тест","year":2026,"isSeries":False}

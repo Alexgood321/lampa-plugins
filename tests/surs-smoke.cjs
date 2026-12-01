@@ -1342,37 +1342,34 @@ test('invalid virtual streaming URL cannot invoke arbitrary TMDB endpoints',()=>
     },()=>{throw Error('invalid route must fail');},()=>{failed++;});
     assert.equal(failed,1);
 });
-test('new Russian film and TV shelves use 120-day bounds and exclude future dates',()=>{
+test('national fallback uses Russian digital release and actual online TV providers',()=>{
     const app=boot({saved:[{id:'rus_movies',enabled:true},{id:'rus_tv',enabled:true}]});
-    const queries=[];
-    app.Lampa.Api.sources.SURS.get=(url,params,ok)=>{
+    app.Lampa.TMDB={api:s=>s,key:()=> 'key'};
+    app.Lampa.Network={silent:(url,ok)=>ok({results:[{provider_id:22,provider_name:'Wink'}]})};
+    const queries=[],date=new Date().toISOString().slice(0,10);
+    app.Lampa.Api.sources.SURS.get=(url,p,ok)=>{
         queries.push(url);
-        ok({results:url.includes('with_runtime.lte=0')?[]:[{id:1,title:'Премьера'}]});
+        ok({results:[{id:p.page,title:'Премьера',poster_path:'/p.jpg',release_date:date,first_air_date:date}]});
     };
     const rows=app.getMain();
     assert.equal(rows.length,2);
-    assert.equal(queries.length,3);
-    const min=new Date();min.setUTCDate(min.getUTCDate()-120);
-    const expected=min.toISOString().slice(0,10);
-    for(const url of queries){
-        assert.match(url,/with_origin_country=RU/);
-        assert.ok(url.includes('.gte='+expected),'RU premieres should not use the former 2y window');
-        assert.match(url,/\.lte=\d{4}-\d{2}-\d{2}/);
-        assert.doesNotMatch(url,/sort_by=popularity.desc/);
-    }
-    assert.match(queries[0],/with_runtime.gte=40&vote_count.gte=1$/);
-    assert.match(queries[1],/with_runtime.lte=0&vote_count.gte=1$/);
-    assert.match(queries[2],/vote_count.gte=0$/);
+    const movies=queries.filter(x=>x.includes('discover/movie'));
+    const tv=queries.filter(x=>x.includes('discover/tv'));
+    assert.equal(movies.length,3);assert.equal(tv.length,3);
+    assert.ok(movies.every(x=>x.includes('region=RU')&&x.includes('with_release_type=4')&&x.includes('with_runtime.gte=40')));
+    assert.ok(tv.every(x=>x.includes('with_watch_providers=22')&&x.includes('watch_region=RU')));
+    assert.ok(queries.every(x=>x.includes('with_origin_country=RU')));
 });
 function streamFixture(slug='wink',count=41){
     const cards=Array.from({length:count},(_,i)=>({id:i+1,source:'tmdb',type:i%2?'tv':'movie',media_type:i%2?'tv':'movie',
-        title:'Карточка '+i,poster_path:'/p.jpg',stream_runtime:100,stream_sources:['poiskkino'],stream_observed_at:new Date().toISOString()}));
+        title:'Карточка '+i,poster_path:'/p.jpg',stream_runtime:100,stream_sources:['poiskkino'],stream_observed_at:new Date().toISOString(),
+        stream_platform:slug,stream_platform_evidence:['poiskkino_watchability'],stream_new_evidence:'poiskkino_digital',stream_date:new Date().toISOString().slice(0,10)}));
     const sections={};
     for(const media of ['all','movie','tv']){
         const keys=cards.filter(c=>media==='all'||c.type===media).map(c=>c.type+':'+c.id);
         sections[media]={new:keys,popular:keys,rating:keys,votes:keys,seasons:keys.filter(k=>k.startsWith('tv:'))};
     }
-    return {schema:1,kind:'vod',service:slug,generated_at:new Date().toISOString(),items:cards,sections,source_updates:{}};
+    return {schema:1,quality_version:2,kind:'vod',service:slug,generated_at:new Date().toISOString(),items:cards,sections,source_updates:{}};
 }
 test('national premieres share one server feed, preserve both shelves and native pagination',()=>{
     const app=boot({saved:[{id:'rus_movies',enabled:true},{id:'rus_tv',enabled:true}]});
@@ -1401,13 +1398,21 @@ test('national premieres share one server feed, preserve both shelves and native
     }
     assert.equal(requests,1);
 });
-test('national premieres reject unverified origin and preserve original TMDB fallback',()=>{
+test('national rejects old and unverified feeds, falls back only to digital release discovery',()=>{
     const app=boot({saved:[{id:'rus_movies',enabled:true}]});
-    app.Lampa.Reguest=function(){this.silent=(url,ok)=>{const feed=streamFixture('russian');feed.kind='premieres';ok(feed);};};
-    app.Lampa.Api.sources.SURS.get=(url,p,ok)=>ok({results:url.includes('with_runtime.lte=0')?[]:[{id:11,title:'Фильм'}],total_pages:1});
+    app.Lampa.Reguest=function(){this.silent=(url,ok)=>{const feed=streamFixture('russian');feed.kind='premieres';feed.quality_version=1;ok(feed);};};
+    const calls=[],date=new Date().toISOString().slice(0,10);
+    app.Lampa.Api.sources.SURS.get=(url,p,ok)=>{calls.push(url);ok({results:[{id:11,title:'Фильм',poster_path:'/p.jpg',release_date:date}],total_pages:1});};
     const row=app.getMain()[0];
-    assert.equal(row.url,'surs_rus_movies_40');
+    assert.equal(row.url,'surs_stream_feed/russian/movie/new');
     assert.equal(row.results[0].id,11);
+    assert.ok(calls.every(x=>x.includes('with_release_type=4')));
+});
+test('national empty validated catalog does not resurrect theatrical releases',()=>{
+    const app=boot({saved:[{id:'rus_movies',enabled:true}]});
+    app.Lampa.Reguest=function(){this.silent=(url,ok)=>{const f=streamFixture('russian',0);f.kind='premieres';ok(f);};};
+    let calls=0;app.Lampa.Api.sources.SURS.get=()=>{calls++;};
+    assert.equal(app.getMain().length,0);assert.equal(calls,0);
 });
 test('Russian hybrid catalogs filter media, paginate a stable session and share the preview feed',()=>{
     const app=boot({saved:[{id:'stream_wink',enabled:true}]});
@@ -1441,7 +1446,7 @@ test('Russian hybrid rejects a network-only feed and uses verified TMDB provider
     app.Lampa.TMDB={api:s=>s,key:()=> 'key'};
     app.Lampa.Network={silent:(url,ok)=>ok({results:[{provider_id:11,provider_name:'Wink'}]})};
     let calls=[],result;
-    app.Lampa.Api.sources.SURS.get=(url,p,ok)=>{calls.push(url);ok({results:[{id:80,title:'Релиз',poster_path:'/p.jpg',release_date:'2026-10-01'}]});};
+    app.Lampa.Api.sources.SURS.get=(url,p,ok)=>{calls.push(url);ok({results:[{id:80,title:'Релиз',poster_path:'/p.jpg',release_date:new Date().toISOString().slice(0,10)}]});};
     app.Lampa.Api.sources.SURS.list({url:'surs_stream_feed/wink/movie/new',page:1},x=>result=x,()=>{throw Error('provider fallback failed');});
     assert.equal(result.results.length,1);assert.equal(result.results[0].type,'movie');
     assert.equal(calls.length,1);assert.ok(calls[0].includes('with_watch_providers=11'));assert.ok(calls[0].includes('with_runtime.gte=40'));
@@ -2549,6 +2554,11 @@ test('three independent screen profiles have the expected factory defaults', () 
 });
 test('Russian screen displays cinema and series although both are hidden on main', () => {
     const app=boot();
+    app.Lampa.Reguest=function(){this.silent=(url,ok)=>{
+        const feed=streamFixture('russian',8);feed.kind='premieres';
+        feed.items.forEach(c=>{c.stream_country_ru=true;});
+        ok(feed);
+    };};
     const main=app.getMain('SURS');
     const russian=app.getMain('SURS RUS');
     const mainTitles=main.map(x=>x.title);
@@ -2869,66 +2879,22 @@ test('all three decades rotate independently across a day without full-order rep
 });
 
 
-test('Russian premieres combine three pages, deduplicate, keep date order, cap and reuse cache',()=>{
-    const app=boot({saved:[{id:'rus_movies',enabled:true},{id:'rus_tv',enabled:true}]});
-    const requests=[];
+test('national digital fallback deduplicates, excludes future and foreign results and keeps the native URL',()=>{
+    const app=boot({saved:[{id:'rus_movies',enabled:true}]});
     const day=i=>new Date(Date.now()-i*86400000).toISOString().slice(0,10);
-    app.Lampa.Api.sources.SURS.get=(url,params,ok)=>{
-        const movie=url.includes('discover/movie?'),page=params.page;
-        requests.push({movie,page,url});
-        if(url.includes('with_runtime.lte=0'))return ok({page:1,total_pages:0,results:[]});
-        const list=Array.from({length:20},(_,i)=>{
-            const n=(page-1)*19+i;
-            return {id:n+1,title:'Премьера '+n,[movie?'release_date':'first_air_date']:day(n)};
-        });
-        if(page===2)list.push({id:900,title:'Будущая премьера',[movie?'release_date':'first_air_date']:day(-1)});
-        ok({page,total_pages:4,total_results:80,source:'tmdb',url,results:list});
+    let calls=0;
+    app.Lampa.Api.sources.SURS.get=(url,p,ok)=>{
+        calls++;assert.ok(url.includes('with_release_type=4'));
+        ok({results:[{id:1,title:'Кино',poster_path:'/p',release_date:day(1)},
+            {id:2,title:'Скоро',poster_path:'/p',release_date:day(-1)},
+            {id:3,title:'Иностранный',poster_path:'/p',release_date:day(0),origin_country:['US']},
+            {id:4,title:'Короткий',poster_path:'/p',release_date:day(0),runtime:20},
+            {id:5,title:'Документальный',poster_path:'/p',release_date:day(0),runtime:60}]});
     };
-    const first=app.getMain();
-    assert.equal(first.length,2);
-    for(const row of first){
-        assert.equal(row.results.length,40);
-        assert.equal(new Set(row.results.map(x=>x.id)).size,40);
-        assert.deepEqual(Array.from(row.results,x=>x.id),Array.from({length:40},(_,i)=>i+1));
-        assert.equal(row.source,row.title.includes('фильмы')?'SURS':'tmdb');
-    }
-    assert.deepEqual(requests.map(x=>x.page),[1,2,3,1,1,2,3]);
-    const second=app.getMain();
-    assert.equal(requests.length,7);
-    assert.deepEqual(second,first);
+    const row=app.getMain()[0];assert.equal(calls,3);
+    assert.deepEqual(Array.from(row.results,c=>c.id),[5,1]);
+    assert.equal(row.url,'surs_stream_feed/russian/movie/new');
 });
-test('Russian premieres preserve partial results and continue after an empty filtered first page',()=>{
-    const app=boot({saved:[{id:'rus_movies',enabled:true}]});
-    const requests=[];
-    app.Lampa.Api.sources.SURS.get=(url,params,ok,fail)=>{
-        if(url.includes('with_runtime.lte=0'))return ok({results:[]});
-        requests.push(params.page);
-        if(params.page===2)return fail();
-        ok({page:params.page,total_pages:3,source:'tmdb',results:params.page===1?[]:[{id:7,title:'Фильм'}]});
-    };
-    const result=app.getMain();
-    assert.deepEqual(requests,[1,2,3]);
-    assert.deepEqual(Array.from(result[0].results,x=>x.id),[7]);
-});
-test('Russian premiere timeout preserves loaded page and ignores late completion',()=>{
-    const app=boot({saved:[{id:'rus_movies',enabled:true}]});
-    let late,delivered=[];
-    app.Lampa.Api.sources.SURS.get=(url,params,ok)=>{
-        if(url.includes('with_runtime.lte=0'))return ok({results:[]});
-        if(params.page===1)ok({page:1,total_pages:3,source:'tmdb',results:[{id:1,title:'Фильм'}]});
-        else late=ok;
-    };
-    app.Lampa.Api.sources.SURS.main({source:'SURS'},x=>delivered.push(x),()=>{});
-    const deadline=app.timers.find(x=>x.ms===4500);
-    assert.ok(deadline);
-    deadline.fn();
-    // Native partNext test stub is synchronous, so use the captured shelf status
-    // to confirm the loader settled before the outer 5s watchdog.
-    assert.equal(app.window.SURS_SHELF_STATUS.rus_movies.state,'ready');
-    late({results:[{id:2,title:'Другой фильм'}]});
-    assert.equal(app.window.SURS_SHELF_STATUS.rus_movies.state,'ready');
-});
-
 test('SURS-labelled native fallback recovers only if actual loader was not invoked',()=>{
     const app=boot({saved:[{id:'nav_buttons',enabled:true}]});
     const old={component:'main',source:'SURS',activity:{}};
@@ -2986,33 +2952,16 @@ test('duplicate evaluation while waiting does not register duplicate controllers
     vm.runInNewContext(mainSource,app.ctx,{filename:'surs.js'});
     assert.equal(app.timers.length,count);
 });
-test('Russian movies reject shorts and foreign-only cards, retain documentary and standup, check unknown durations',()=>{
-    const app=boot({saved:[{id:'rus_movies',enabled:true}]});
-    const api=app.Lampa.Api.sources.SURS, calls=[];
-    const ru=[{iso_3166_1:'RU'}];
-    api.get=(url,p,ok,fail)=>{
+test('legacy Russian movie URL retains runtime checks but uses digital discovery',()=>{
+    const app=boot();
+    let calls=[];
+    app.Lampa.Api.sources.SURS.get=(url,p,ok)=>{
         calls.push(url);
-        if(url.includes('with_runtime.gte=40'))return ok({page:p.page,total_pages:2,results:[
-            {id:1,title:'Короткий фильм',runtime:39},{id:2,title:'Стендап',runtime:40,genre_ids:[35]},
-            {id:3,title:'Документальный',runtime:90,genre_ids:[99]},
-            {id:4,title:'Иностранный',production_countries:[{iso_3166_1:'KZ'}]},
-            {id:5,title:'Совместный',production_countries:[{iso_3166_1:'KZ'},...ru]}
-        ]});
-        if(url.includes('with_runtime.lte=0'))return ok({results:[6,7,8,9,10].map(id=>({id,title:'Фильм '+id}))});
-        const id=Number(url.split('/')[1]);
-        if(id===9)return fail();
-        ok({id,runtime:id===6?15:id===7?85:0,production_countries:ru});
+        if(url.includes('with_runtime.lte=0'))return ok({results:[]});
+        ok({page:p.page,total_pages:1,results:[{id:1,title:'Короткий фильм',runtime:39},{id:2,title:'Стендап',runtime:40},{id:3,title:'Документальный',runtime:90},{id:4,title:'Иностранный',origin_country:['KZ']}]});
     };
-    const row=app.getMain()[0];
-    assert.deepEqual(Array.from(row.results,c=>c.id),[2,3,5,7,8]);
-    assert.equal(row.source,'SURS');assert.equal(row.url,'surs_rus_movies_40');
-    assert.ok(row.results.every(c=>c.source==='tmdb'));
-    assert.equal(calls.filter(x=>/^movie\//.test(x)).length,4);
-    let list;
-    api.list({url:row.url,page:1},x=>list=x,()=>{});
-    assert.deepEqual(Array.from(list.results,c=>c.id),[2,3,5,7,8]);
-    let second;api.list({url:row.url,page:2},x=>second=x,()=>{});
-    assert.deepEqual(Array.from(second.results,c=>c.id),[2,3,5]);
-    assert.equal(calls.filter(x=>x.includes('with_runtime.lte=0')).length,1);
+    let list;app.Lampa.Api.sources.SURS.list({url:'surs_rus_movies_40',page:1},x=>list=x,()=>{throw Error('legacy failed');});
+    assert.deepEqual(Array.from(list.results,c=>c.id),[2,3]);
+    assert.ok(calls.every(x=>x.includes('with_release_type=4')));
 });
 console.log('\nSURS smoke tests: ' + passed + ' passed.');
