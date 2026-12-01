@@ -294,7 +294,10 @@ def merge_cards(rows):
         old["stream_sources"]=sources
         if old.get("stream_digital_date"):
             old["stream_date"]=old["stream_digital_date"]
-            old["stream_date_kind"]="digital_premiere"
+            if old.get("stream_new_evidence")=="tmdb_ru_digital":
+                old["stream_date_kind"]="tmdb_ru_digital"
+            else:
+                old["stream_date_kind"]="digital_premiere"
         by[key]=old
     return list(by.values())
 
@@ -329,6 +332,8 @@ def evidence_for_new(card,category,today):
         return False
     if category=="network":
         return card["media_type"]=="tv" and bool(card.get("stream_platform_evidence"))
+    if card["media_type"]=="tv" and day(card.get("first_air_date")) and day(card["first_air_date"])>today:
+        return False
     if not card.get("stream_platform_evidence"):
         return False
     if card["media_type"]=="movie":
@@ -350,6 +355,9 @@ def verify_vod(card,service,today):
         return None
     c["stream_platform_evidence"]=evidence
     c["stream_platform"]=next(k for k,v in SERVICES.items() if v==service)
+    if c["media_type"]=="tv" and day(c.get("first_air_date")) and day(c["first_air_date"])>today:
+        c.pop("stream_new_evidence",None)
+        return c
     if c.get("stream_digital_date") and in_window(c["stream_digital_date"],today):
         c["stream_date"]=c["stream_digital_date"]
         c["stream_new_evidence"]=c.get("stream_new_evidence") or "poiskkino_digital"
@@ -442,6 +450,9 @@ def validate_payload(payload):
             raise ValueError("Invalid or duplicate card")
         if payload["kind"]=="vod" and not set(c["stream_sources"]) & {"poiskkino","tmdb_provider"}:
             raise ValueError("Network-only content in VOD catalog")
+        if payload.get("quality_version")==QUALITY_VERSION and payload["kind"]=="vod":
+            if c.get("stream_platform")!=slug or not c.get("stream_platform_evidence"):
+                raise ValueError("Missing platform provenance")
         if payload["kind"]=="premieres":
             if c.get("stream_country_ru") is not True or not day(c.get("stream_date")):
                 raise ValueError("Unverified Russian premiere")
@@ -560,18 +571,17 @@ def build_russian_premieres(api,state,slot,audit=False):
     fields=[("digital","movie"),("digital","tv")] if field=="digital" or not stored else [("digital","movie"),("russia","tv")]
     candidates={}
     for field,media in fields:
-        if True:
-            lane="kp_"+field+"_"+media
-            filters=[("countries.name","Россия"),("isSeries","true" if media=="tv" else "false"),
-                     ("premiere."+field,span),("sortField","premiere."+field),("sortType","-1")]
-            raw=api.kp(None,filters,limit=250)
-            if not raw or not isinstance(raw.get("docs"),list):
-                diagnostics[lane]={"status":"unavailable"}
-                continue
-            rows=[r for r in raw["docs"] if r.get("id") and russian_country(r) and kind(r)==media and not short(r)
-                  and recent_premiere(r,today)[0]]
-            candidates[lane]=rows
-            diagnostics[lane]={"status":"ok","returned":len(raw["docs"]),"eligible":len(rows),"has_next":bool(raw.get("hasNext"))}
+        lane="kp_"+field+"_"+media
+        filters=[("countries.name","Россия"),("isSeries","true" if media=="tv" else "false"),
+                 ("premiere."+field,span),("sortField","premiere."+field),("sortType","-1")]
+        raw=api.kp(None,filters,limit=60)
+        if not raw or not isinstance(raw.get("docs"),list):
+            diagnostics[lane]={"status":"unavailable"}
+            continue
+        rows=[r for r in raw["docs"] if r.get("id") and russian_country(r) and kind(r)==media and not short(r)
+              and recent_premiere(r,today)[0]]
+        candidates[lane]=rows
+        diagnostics[lane]={"status":"ok","returned":len(raw["docs"]),"eligible":len(rows),"has_next":bool(raw.get("hasNext"))}
     tasks={}
     for lane,rows in candidates.items():
         for r in rows:
@@ -628,6 +638,46 @@ def build_russian_premieres(api,state,slot,audit=False):
         diagnostics[lane]={"status":"ok" if complete else "partial","matched":len(cards)}
     usable=[dict(c,stream_observed_at=value["at"]) for value in stored.values()
             if api.now.timestamp()-dt.datetime.fromisoformat(value["at"]).timestamp()<=48*3600 for c in value.get("cards",[])]
+    # Reuse recently observed platform lanes without another PoiskKino call.
+    # This recovers Russian online premieres even if the country endpoint
+    # fails. Origin is independently checked via TMDB details.
+    platform_cards={}
+    for slug,lanes in state.get("lanes",{}).items():
+        service=SERVICES.get(slug)
+        if not service or service[4]!="vod":
+            continue
+        for lane in lanes.values():
+            if api.now.timestamp()-dt.datetime.fromisoformat(lane["at"]).timestamp()>48*3600:
+                continue
+            for raw in lane.get("cards",[]):
+                c=verify_vod(raw,service,today)
+                if not c or not evidence_for_new(c,"vod",today):
+                    continue
+                key=c["media_type"]+":"+str(c["id"])
+                c["stream_observed_at"]=lane["at"]
+                if key not in platform_cards or c["stream_observed_at"]>platform_cards[key]["stream_observed_at"]:
+                    platform_cards[key]=c
+    ordered=sorted(platform_cards.values(),key=lambda c:c["stream_date"],reverse=True)
+    # Keep both media types covered; don't spend the whole budget on movies.
+    selected_platform=[c for media in ("movie","tv") for c in [x for x in ordered if x["media_type"]==media][:60]]
+    def verify_origin(c):
+        details=api.tm("/"+c["media_type"]+"/"+str(c["id"]))
+        if not details:return None
+        countries={x.get("iso_3166_1") for x in (details.get("production_countries") or []) if isinstance(x,dict)}
+        countries.update(details.get("origin_country") or [])
+        if "RU" not in countries:return None
+        result=dict(c,stream_country_ru=True)
+        if "tmdb_country" not in result["stream_sources"]:
+            result["stream_sources"]=result["stream_sources"]+["tmdb_country"]
+        if c["media_type"]=="movie":
+            runtime=number(details.get("runtime") or c.get("stream_runtime"))
+            if runtime<40:return None
+            result["stream_runtime"]=runtime
+        return result
+    with cf.ThreadPoolExecutor(max_workers=6) as pool:
+        platform_verified=[c for c in pool.map(verify_origin,selected_platform) if c]
+    diagnostics["platform_cache"]={"status":"ok","checked":len(selected_platform),"matched":len(platform_verified)}
+    usable+=platform_verified
     cards=national_merge(usable,today)
     # National feeds use a separate new-only section; cap each media type
     # independently rather than sacrificing TV to a large movie catalogue.
@@ -813,7 +863,15 @@ def main():
         payload={"schema":1,"quality_version":QUALITY_VERSION,"service":slug,"kind":service[4],"generated_at":now.isoformat(),
                  "source_updates":{k:v["at"] for k,v in prior.items()},"items":items,"sections":groups,
                  "diagnostics":{"tmdb":health,"count":len(items)}}
-        manifest["services"][slug]={"count":len(items),"kind":service[4],"new":len(groups["all"]["new"]),"seasons":len(groups["tv"]["seasons"]),"source_updates":payload["source_updates"]}
+        new_keys=set(groups["all"]["new"])
+        new_cards=[c for c in items if c["media_type"]+":"+str(c["id"]) in new_keys]
+        evidence_counts={}
+        for c in new_cards:
+            key=c.get("stream_new_evidence","network_air_date")
+            evidence_counts[key]=evidence_counts.get(key,0)+1
+        manifest["services"][slug]={"count":len(items),"kind":service[4],"new":len(new_cards),"seasons":len(groups["tv"]["seasons"]),"source_updates":payload["source_updates"],
+            "new_evidence":evidence_counts,"latest_new_date":max((c["stream_date"] for c in new_cards),default=None),
+            "platform_addition_dates_available":False}
         print("SERVICE",slug,json.dumps(manifest["services"][slug],ensure_ascii=False))
         if not args.audit:
             validate_payload(payload)
