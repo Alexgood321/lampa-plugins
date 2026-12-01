@@ -84,15 +84,15 @@ class Streaming(unittest.TestCase):
                 if not path.startswith("/discover/"):
                     return {"id":2,"name":"Русский сериал","first_air_date":"2026-11-01","poster_path":"/p","origin_country":["RU"]}
                 base={"title":"Проект","name":"Проект","first_air_date":"2026-11-01","release_date":"2026-11-01","poster_path":"/p"}
-                return {"results":[dict(base,id=1,origin_country=["US"]),dict(base,id=2,origin_country=["RU","KZ"])]}
+                return {"results":[dict(base,id=1,origin_country=["US"]),dict(base,id=2,origin_country=["RU","KZ"]),dict(base,id=3,origin_country=["RU"],genre_ids=[16])]}
         for slug,service in sd.SERVICES.items():
             api=Fake()
             providers={media:[{"provider_id":1,"provider_name":service[3][0]}] for media in ("movie","tv")}
             lanes,health=sd.collect_tm(api,service,providers,True)
             self.assertTrue(lanes,slug)
-            self.assertTrue(all(("with_origin_country","RU") in args for path,args in api.calls if path.startswith("/discover/")),slug)
+            self.assertTrue(all(("with_origin_country","RU") in args and ("without_genres","16") in args for path,args in api.calls if path.startswith("/discover/")),slug)
             for cards in lanes.values():
-                self.assertTrue(all(c["id"]==2 and sd.origin_verified(c) for c in cards),slug)
+                self.assertTrue(all(c["id"]==2 and sd.origin_verified(c) and sd.streaming_live_action(c) for c in cards),slug)
 
     def test_quality_v3_rejects_unproven_origins(self):
         card=sd.normalize({"id":8,"name":"Сериал","first_air_date":"2026-10-01","poster_path":"/p"},"tv")
@@ -101,6 +101,22 @@ class Streaming(unittest.TestCase):
         with self.assertRaises(ValueError):sd.validate_payload(payload)
         card.update(stream_country_ru=True,stream_country_evidence="tmdb_origin_filter")
         self.assertTrue(sd.validate_payload(payload))
+
+    def test_animation_types_genres_and_validation(self):
+        for row in ({"type":"cartoon"},{"type":"animated-series"},{"type":"anime"},
+                    {"genre_ids":[16]},{"genres":[{"name":"мультфильм"}]},
+                    {"genres":[{"name":"аниме"}]},{"genres":[{"id":16}]}):
+            self.assertTrue(sd.is_animation(row))
+        self.assertFalse(sd.is_animation({"type":"movie","genre_ids":[18]}))
+        movie={"id":5,"title":"Кино","release_date":"2026-10-12","poster_path":"/a.jpg","genre_ids":[16]}
+        c=sd.normalize(movie,"movie")
+        c.update(stream_platform="wink",stream_platform_evidence=["tmdb_ru_provider"],stream_country_ru=True,stream_country_evidence="tmdb_origin_filter")
+        self.assertFalse(sd.streaming_live_action(c))
+        payload={"schema":1,"quality_version":sd.QUALITY_VERSION,"service":"wink","kind":"vod","items":[c],"sections":sd.sections([c],dt.date(2026,12,1))}
+        with self.assertRaises(ValueError):sd.validate_payload(payload)
+        # Shared national premiere normalization still retains animation.
+        self.assertIsNotNone(c)
+        self.assertTrue(c["stream_is_animation"])
 
     def test_match(self):
         row={"name":"Тест","year":2026,"isSeries":False}
