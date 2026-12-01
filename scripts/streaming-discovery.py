@@ -30,14 +30,14 @@ SERVICES = {
     "wink": ("Wink", 5806, "Wink", ("Wink",), "vod"),
     "more": ("More.TV", 3882, None, ("More.TV", "More TV"), "archive"),
     "tnt": ("ТНТ", 1191, None, ("ТНТ", "TNT"), "network"),
-    "sts": ("СТС", 806, None, ("СТС", "STS"), "network"),
+    "sts": ("СТС", 806, "СТС", ("СТС", "STS"), "network"),
 }
 FIELDS = ("id","name","alternativeName","enName","year","type","isSeries",
           "externalId","rating","votes","premiere","watchability","movieLength",
           "genres","poster","description","shortDescription")
 CAP = 60
-KP_DAILY = 168
-TM_RUN = 480
+KP_DAILY = 180
+TM_RUN = 1600
 UTC = dt.timezone.utc
 
 def read(path, fallback):
@@ -109,6 +109,15 @@ class API:
         self.kp_calls=0
         self.tm_calls=0
         self.errors={}
+        self.known_by_imdb={}
+        self.kp_ratings={}
+        for item in read(ROOT/"data/hot-discovery.json",{}).get("items",[]):
+            imdb=item.get("surs_hot_imdb_id")
+            if imdb and item.get("id") and item.get("type") in ("movie","tv"):
+                self.known_by_imdb[imdb]=item
+        for imdb,entry in read(ROOT/"data/hot-discovery-kp-cache.json",{}).get("entries",{}).items():
+            if isinstance(entry,dict):
+                self.kp_ratings[imdb]=entry
         if state.get("budget",{}).get("date") != str(now.date()):
             state["budget"]={"date":str(now.date()),"calls":0}
 
@@ -194,16 +203,19 @@ def resolve(api,row,cache):
     key=str(row["id"])+":"+media
     entry=cache.get(key,{})
     cached=entry.get("card")
-    if cached and api.now.timestamp()-entry.get("at",0)<7*86400:
+    if cached and api.now.timestamp()-entry.get("at",0)<(24*3600 if media=="tv" else 7*86400):
         return normalize(cached,media,row,"poiskkino")
+    if entry.get("miss") and api.now.timestamp()-entry.get("at",0)<12*3600:
+        return None
     ext=row.get("externalId") or {}
     card=None
-    tm=ext.get("tmdb")
+    imdb=ext.get("imdb")
+    known=api.known_by_imdb.get(imdb,{})
+    tm=ext.get("tmdb") or (known.get("id") if known.get("type")==media else None)
     if str(tm).isdigit() and int(tm)>0:
         item=api.tm(f"/{media}/{tm}")
         if item and valid_candidate(row,item,media):
             card=item
-    imdb=ext.get("imdb")
     if not card and isinstance(imdb,str) and re.fullmatch(r"tt\d+",imdb):
         found=api.tm("/find/"+imdb,[("external_source","imdb_id")]) or {}
         hits=found.get("movie_results" if media=="movie" else "tv_results",[])
@@ -225,11 +237,14 @@ def resolve(api,row,cache):
             if len(hits)>1:
                 break
     if not card:
+        if api.tm_calls<TM_RUN and not api.errors:
+            cache[key]={"at":api.now.timestamp(),"miss":True}
         return None
-    # Search hits lack runtime and season details. Verify movie runtime and
-    # season metadata through details before adding a new candidate.
-    if ("runtime" if media=="movie" else "seasons") not in card:
+    # Avoid a redundant details call when KP supplied a verified movie runtime.
+    if media=="movie" and not number(row.get("movieLength")) and "runtime" not in card:
         card=api.tm(f"/{media}/{card['id']}")
+    elif media=="tv" and "seasons" not in card and number(row.get("year"))>=api.now.year-2:
+        card=api.tm(f"/tv/{card['id']}") or card
     if not card or not valid_candidate(row,card,media):
         return None
     keep={k:card[k] for k in ("id","title","name","original_title","original_name","release_date","first_air_date","poster_path","backdrop_path","overview","popularity","vote_average","vote_count","genres","genre_ids","runtime","seasons") if k in card}
@@ -276,9 +291,11 @@ def sections(cards,today):
         recent=[x for x in group if (d:=day(x.get("stream_date"))) and today-dt.timedelta(days=120)<=d<=today]
         seasons=[x for x in group if x["media_type"]=="tv" and (d:=day(x.get("stream_season_date"))) and today-dt.timedelta(days=45)<=d<=today]
         ranked=[x for x in group if votes(x)>=30 and rating(x)>0]
-        # Popularity is external demand, NOT platform views. No cross-scale addition.
+        # External demand, NOT platform views. Lifetime votes are a separate sort.
+        def popularity(x):
+            return number(x.get("popularity")) + min(30,number(x.get("stream_vote_growth"))*2)
         out[media]={"new":[x["media_type"]+":"+str(x["id"]) for x in sorted(recent,key=lambda x:(x["stream_date"],votes(x)),reverse=True)[:120]],
-          "popular":[x["media_type"]+":"+str(x["id"]) for x in sorted(group,key=lambda x:(votes(x),number(x.get("popularity"))),reverse=True)[:120]],
+          "popular":[x["media_type"]+":"+str(x["id"]) for x in sorted(group,key=lambda x:(popularity(x),votes(x)),reverse=True)[:120]],
           "rating":[x["media_type"]+":"+str(x["id"]) for x in sorted(ranked,key=lambda x:(rating(x),votes(x)),reverse=True)[:120]],
           "votes":[x["media_type"]+":"+str(x["id"]) for x in sorted(group,key=votes,reverse=True)[:120]],
           "seasons":[x["media_type"]+":"+str(x["id"]) for x in sorted(seasons,key=lambda x:x["stream_season_date"],reverse=True)[:120]]}
@@ -293,7 +310,7 @@ def tm_sources(api):
 
 def collect_tm(api,service,providers,wide):
     name,network,kp,aliases,category=service
-    result=[]
+    result={}
     health={}
     now=api.now.date()
     for media in ("movie","tv"):
@@ -309,22 +326,48 @@ def collect_tm(api,service,providers,wide):
         opts=[("new",[(field+".gte",str(now-dt.timedelta(days=120))),(field+".lte",str(now)),("sort_by",field+".desc")])]
         if media=="tv":
             opts.append(("seasons",[("air_date.gte",str(now-dt.timedelta(days=45))),("air_date.lte",str(now)),("sort_by","popularity.desc")]))
+        if category=="archive":
+            opts=[]
         if wide:
             opts += [("popular",[("sort_by","popularity.desc")]),("rating",[("sort_by","vote_average.desc"),("vote_count.gte","30")]),("votes",[("sort_by","vote_count.desc")])]
         for lane,query in opts:
             extra=[("with_runtime.gte","40")] if media=="movie" else []
             data=api.tm("/discover/"+media,base+query+extra+[("include_adult","false")])
+            label="tm_"+media+"_"+lane
             health[media+":"+lane]="ok" if data and isinstance(data.get("results"),list) else "error"
-            if not data:
+            if not data or not isinstance(data.get("results"),list):
                 continue
+            result[label]=[]
             for hit in data.get("results",[])[:20]:
                 card=hit
                 if lane=="seasons":
                     card=api.tm("/tv/"+str(hit["id"])) or {}
                 entry=normalize(card,media,source="tmdb_provider" if provider else ("tmdb_archive" if category=="archive" else "tmdb_network"))
                 if entry:
-                    result.append(entry)
+                    result[label].append(entry)
     return result,health
+
+def validate_payload(payload):
+    slug=payload.get("service")
+    if slug not in SERVICES or payload.get("schema")!=1:
+        raise ValueError("Invalid service payload")
+    keys=set()
+    for c in payload["items"]:
+        key=c["media_type"]+":"+str(c["id"])
+        if key in keys or c["media_type"] not in ("movie","tv") or c.get("source")!="tmdb" or not str(c.get("poster_path","")).startswith("/"):
+            raise ValueError("Invalid or duplicate card")
+        if payload["kind"]=="vod" and not set(c["stream_sources"]) & {"poiskkino","tmdb_provider"}:
+            raise ValueError("Network-only content in VOD catalog")
+        if c["media_type"]=="movie" and 0<number(c.get("stream_runtime"))<40:
+            raise ValueError("Short film in catalog")
+        keys.add(key)
+    for media,group in payload["sections"].items():
+        for lane,refs in group.items():
+            if len(refs)>120 or len(set(refs))!=len(refs) or not set(refs)<=keys:
+                raise ValueError("Invalid section index")
+            if media!="all" and any(not ref.startswith(media+":") for ref in refs):
+                raise ValueError("Incorrect media type")
+    return True
 
 def main():
     parser=argparse.ArgumentParser()
@@ -350,28 +393,32 @@ def main():
             data=api.kp(name,[("withCount","true")])
             print("EXTRA_PROVIDER",name,"total",data.get("total") if data else None,"sample",len(data.get("docs",[])) if data else None)
     all_kp={}
-    # Retrieve every provider's fresh lane before spending TMDB matching budget.
+    # Fetch digital premieres for EVERY service before any wide query. The
+    # remaining quota is spread across provider/section lanes fairly.
+    queries=[]
     for slug,service in SERVICES.items():
         name=service[2]
-        if not name:
+        if not name or (slug=="sts" and not args.audit and state.get("sts_date")==str(now.date())):
             continue
-        query=[("premiere.digital",start+"-"+end),("sortField","premiere.digital"),("sortType","-1")]
-        lanes=[("digital",query)]
-        if wide:
-            for is_series in ("false","true"):
-                tag="tv" if is_series=="true" else "movie"
-                common=[("isSeries",is_series)]
-                lanes += [(tag+"_recent",common+[("year",str(now.year-1)+"-"+str(now.year)),("sortField","year"),("sortType","-1")]),
-                          (tag+"_popular",common+[("sortField","votes.kp"),("sortType","-1")]),
-                          (tag+"_rating",common+[("votes.kp","30-100000000"),("sortField","rating.kp"),("sortType","-1")])]
-        for lane,query in lanes:
-            raw=api.kp(name,query)
-            if not raw or not isinstance(raw.get("docs"),list):
-                print("KP_LANE",slug,lane,"error")
-                continue
-            candidates=[r for r in raw["docs"] if exact_watch(r,name) and kind(r) and not short(r)]
-            all_kp[(slug,lane)]=candidates
-            print("KP_LANE",slug,lane,"returned",len(raw["docs"]),"eligible",len(candidates))
+        queries.append((slug,"digital",[("premiere.digital",start+"-"+end),("sortField","premiere.digital"),("sortType","-1")]))
+    for tag,is_series in (("movie","false"),("tv","true")):
+        for lane,filters in (
+            ("recent",[("year",str(now.year-1)+"-"+str(now.year)),("sortField","year"),("sortType","-1")]),
+            ("popular",[("sortField","votes.kp"),("sortType","-1")]),
+            ("rating",[("votes.kp","30-100000000"),("sortField","rating.kp"),("sortType","-1")])):
+            for slug,service in SERVICES.items():
+                if not service[2] or (slug!="sts" and not wide) or (slug=="sts" and not args.audit and state.get("sts_date")==str(now.date())):
+                    continue
+                queries.append((slug,tag+"_"+lane,[("isSeries",is_series)]+filters))
+    for slug,lane,query in queries:
+        name=SERVICES[slug][2]
+        raw=api.kp(name,query)
+        if not raw or not isinstance(raw.get("docs"),list):
+            print("KP_LANE",slug,lane,"error")
+            continue
+        candidates=[r for r in raw["docs"] if r.get("id") and exact_watch(r,name) and kind(r) and not short(r)]
+        all_kp[(slug,lane)]=candidates
+        print("KP_LANE",slug,lane,"returned",len(raw["docs"]),"eligible",len(candidates))
     # TMDB provider/network lanes first, with a bounded request budget.
     tm_data={}
     for slug,service in SERVICES.items():
@@ -379,9 +426,15 @@ def main():
         tm_data[slug]=(cards,health)
     # Round-robin across providers. Deduplicate matching tasks by KP ID.
     tasks={}
-    lane_priority=("digital","tv_recent","movie_recent","tv_popular","movie_popular","tv_rating","movie_rating")
-    for lane in lane_priority:
-        for index in range(CAP):
+    lane_priority=("tv_recent","movie_recent","tv_popular","movie_popular","tv_rating","movie_rating")
+    for index in range(CAP):
+        for slug in SERVICES:
+            rows=all_kp.get((slug,"digital"),[])
+            if index<len(rows):
+                r=rows[index]
+                tasks.setdefault(str(r["id"])+":"+kind(r),r)
+    for index in range(CAP):
+        for lane in lane_priority:
             for slug in SERVICES:
                 rows=all_kp.get((slug,lane),[])
                 if index<len(rows):
@@ -394,7 +447,7 @@ def main():
             return key,resolve(api,row,cache)
         except (TypeError,ValueError,KeyError):
             return key,None
-    with cf.ThreadPoolExecutor(max_workers=6) as pool:
+    with cf.ThreadPoolExecutor(max_workers=8) as pool:
         for key,card in pool.map(work,tasks.items()):
             if card:
                 resolved[key]=card
@@ -409,16 +462,37 @@ def main():
                 continue
             old.setdefault(slug,{})[lane]={"at":now.isoformat(),"cards":cards}
         print("MATCH",slug,lane,len(cards),"/",len(rows))
+    if all(("sts",lane) in all_kp for lane in ("digital",*lane_priority)):
+        state["sts_date"]=str(now.date())
     manifest={"schema":1,"generated_at":now.isoformat(),"services":{}}
     for slug,service in SERVICES.items():
-        cards,health=tm_data[slug]
+        tm_lanes,health=tm_data[slug]
         prior=old.setdefault(slug,{})
-        if cards:
-            if wide:
-                prior["tm_wide"]={"at":now.isoformat(),"cards":cards}
-            prior["tm_fresh"]={"at":now.isoformat(),"cards":cards}
-        usable=[x for lane in prior.values() if now.timestamp()-dt.datetime.fromisoformat(lane["at"]).timestamp()<=48*3600 for x in lane.get("cards",[])]
+        for label,cards in tm_lanes.items():
+            previous=prior.get(label,{}).get("cards",[])
+            if cards or not previous:
+                prior[label]={"at":now.isoformat(),"cards":cards}
+        usable=[dict(x,stream_observed_at=lane["at"]) for lane in prior.values() if now.timestamp()-dt.datetime.fromisoformat(lane["at"]).timestamp()<=48*3600 for x in lane.get("cards",[])]
         merged=merge_cards(usable)
+        previous_file=read(OUT/(slug+".json"),{})
+        previous_items={(x.get("media_type"),x.get("id")):x for x in previous_file.get("items",[])}
+        for card in merged:
+            prev=previous_items.get((card["media_type"],card["id"]),{})
+            ext=api.kp_ratings.get(card.get("stream_imdb_id"),{})
+            kp=ext.get("kp") or {}
+            imdb=ext.get("imdb") or {}
+            if not card.get("stream_kp_rating") and number(kp.get("value")):
+                card["stream_kp_rating"]=number(kp["value"])
+                card["stream_kp_votes"]=number(kp.get("votes"))
+                card["stream_rating_source"]="kinopoisk_unofficial_cache"
+            if not card.get("stream_imdb_rating") and number(imdb.get("value")):
+                card["stream_imdb_rating"]=number(imdb["value"])
+            hot=api.known_by_imdb.get(card.get("stream_imdb_id"),{})
+            ratings=hot.get("surs_hot_ratings") or {}
+            if ratings:
+                card["stream_external_ratings"]=ratings
+            if prev.get("stream_kp_votes") and card.get("stream_kp_votes"):
+                card["stream_vote_growth"]=max(0,number(card["stream_kp_votes"])-number(prev["stream_kp_votes"]))
         if service[4]=="vod":
             merged=[x for x in merged if any(s in ("poiskkino","tmdb_provider") for s in x["stream_sources"])]
         groups=sections(merged,now.date())
@@ -430,12 +504,13 @@ def main():
         manifest["services"][slug]={"count":len(items),"kind":service[4],"new":len(groups["all"]["new"]),"seasons":len(groups["tv"]["seasons"]),"source_updates":payload["source_updates"]}
         print("SERVICE",slug,json.dumps(manifest["services"][slug],ensure_ascii=False))
         if not args.audit and items:
+            validate_payload(payload)
             write(OUT/(slug+".json"),payload)
     state["matches"]={k:v for k,v in sorted(cache.items(),key=lambda x:x[1]["at"],reverse=True)[:3500]}
     state["slot"]=slot
     if wide:
         state["wide_slot"]=str(now.date())+":"+str(now.hour//12)
-    manifest["diagnostics"]={"kp_calls":api.kp_calls,"tmdb_calls":api.tm_calls,"errors":api.errors,"matched":len(resolved),"candidates":len(tasks)}
+    manifest["diagnostics"]={"kp_calls":api.kp_calls,"kp_daily_used":state["budget"]["calls"],"tmdb_calls":api.tm_calls,"errors":api.errors,"matched":len(resolved),"candidates":len(tasks)}
     print("DIAGNOSTICS",json.dumps(manifest["diagnostics"]))
     if args.audit:
         write(ROOT/"streaming-discovery-audit.json",manifest)
