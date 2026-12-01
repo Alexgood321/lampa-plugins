@@ -36,7 +36,8 @@ FIELDS = ("id","name","alternativeName","enName","year","type","isSeries",
           "externalId","rating","votes","premiere","watchability","movieLength",
           "genres","poster","description","shortDescription","countries")
 CAP = 60
-KP_DAILY = 150
+KP_RESERVE_PERCENT = 5
+KP_PROBE_CAP = 60
 QUALITY_VERSION = 4
 TM_RUN = 1600
 UTC = dt.timezone.utc
@@ -135,21 +136,61 @@ class API:
         for imdb,entry in read(ROOT/"data/hot-discovery-kp-cache.json",{}).get("entries",{}).items():
             if isinstance(entry,dict):
                 self.kp_ratings[imdb]=entry
-        if state.get("budget",{}).get("date") != str(now.date()):
-            state["budget"]={"date":str(now.date()),"calls":0}
-        # Account for the 128 authenticated diagnostic calls already made on
-        # launch day. Subsequent UTC dates start with a clean ledger.
-        if not probe and str(now.date())=="2026-12-01":
-            state["budget"]["calls"]=max(128,state["budget"]["calls"])
+        self.quota = None
+        self.quota_start = None
+        self.quota_status = "unchecked"
+        state["budget"] = {"date":str(now.date()),"calls":0,"status":"unchecked"}
+
+    def refresh_quota(self):
+        """Read the actual token quota without charging a movie request.
+        If unavailable or malformed, fail closed for PoiskKino only."""
+        self.quota = None
+        self.quota_status = "unavailable"
+        if not self.kp_key:
+            return False
+        try:
+            req=urllib.request.Request(KP_BASE+"/token",headers={
+                "Accept":"application/json","User-Agent":"SURS-Streaming-Discovery/1.0",
+                "X-API-KEY":self.kp_key})
+            with urllib.request.urlopen(req,timeout=12) as res:
+                data=json.load(res)
+            limit,used,remaining=(data[k] for k in ("requestsLimit","requestsUsed","requestsRemaining"))
+            if any(type(n) is not int or n<0 for n in (limit,used,remaining)):
+                raise ValueError("invalid quota counters")
+            if used>limit or remaining>limit-used:
+                raise ValueError("inconsistent quota counters")
+            reserve=(limit*KP_RESERVE_PERCENT+99)//100
+            self.quota={"limit":limit,"used":used,"remaining":remaining,
+                        "reserve":reserve,"available":max(0,remaining-reserve),
+                        "reset_at":data.get("resetAt"),"ttl":data.get("ttl")}
+            if self.quota_start is None:
+                self.quota_start=dict(self.quota)
+            self.quota_status="ok"
+            self.state["budget"]={"date":str(self.now.date()),"calls":used,
+                                  "status":"ok",**self.quota}
+            return True
+        except (urllib.error.HTTPError,OSError,ValueError,TypeError,KeyError) as e:
+            self.quota_status="error:"+str(getattr(e,"code","invalid_or_network"))
+            self.errors["kp_quota:"+self.quota_status]=1
+            self.state["budget"]["status"]=self.quota_status
+            return False
+
+    def quota_diagnostics(self):
+        return {"status":self.quota_status,"start":self.quota_start,
+                "current":self.quota,"movie_requests_attempted":self.kp_calls,
+                "blocked":self.kp_blocked}
 
     def request(self, base, path, params, headers, source):
         with self.lock:
             if source=="kp":
-                cap=60 if self.probe else KP_DAILY
-                if self.kp_blocked or self.kp_calls>=cap or self.state["budget"]["calls"]>=KP_DAILY:
+                if (self.kp_blocked or self.quota is None or self.quota["available"]<=0
+                        or (self.probe and self.kp_calls>=KP_PROBE_CAP)):
                     return None
                 self.kp_calls+=1
-                self.state["budget"]["calls"]+=1
+                self.quota["available"]-=1
+                self.quota["remaining"]-=1
+                self.quota["used"]+=1
+                self.state["budget"].update(self.quota,calls=self.quota["used"])
             else:
                 if self.tm_calls>=TM_RUN:
                     return None
@@ -764,6 +805,8 @@ def main():
     api=API(state,now,args.audit)
     if not api.kp_key or not (api.tm_key or api.tm_token):
         raise SystemExit("Required API credentials missing")
+    api.refresh_quota()
+    print("KP_QUOTA_START",json.dumps(api.quota_diagnostics(),ensure_ascii=False))
     slot=str(now.date())+":"+str(now.hour//2)
     if state.get("quality_version")!=QUALITY_VERSION:
         state.pop("national_slot",None)
@@ -781,18 +824,21 @@ def main():
         # A new national feed can be introduced without refetching streaming
         # lanes or double-spending the existing slot's API budget.
         state["matches"]={k:v for k,v in sorted(state.get("matches",{}).items(),key=lambda x:x[1]["at"],reverse=True)[:3500]}
+        api.refresh_quota()
         write(STATE,state)
         manifest=read(OUT/"manifest.json",{})
         if national:
             manifest["russian_premieres"]=national
-            write(OUT/"manifest.json",manifest)
+        manifest.setdefault("diagnostics",{})["kp_quota"]=api.quota_diagnostics()
+        write(OUT/"manifest.json",manifest)
+        print("KP_QUOTA_END",json.dumps(api.quota_diagnostics(),ensure_ascii=False))
         print("Streaming slot already processed; national feed checked")
         return
     cache=state.setdefault("matches",{})
     old=state.setdefault("lanes",{})
     wide=args.audit or state.get("wide_slot")!=str(now.date())+":"+str(now.hour//12)
     # VOD digital every four hours: 42 + 56 wide + 7 STS + 24 national
-    # = 129 daily requests in normal operation, hard cap 150.
+    # = 129 daily requests in normal operation; actual token quota governs the cap.
     rank_lane="popular" if now.hour<12 else "rating"
     start=(now.date()-dt.timedelta(days=120)).strftime("%d.%m.%Y")
     end=now.date().strftime("%d.%m.%Y")
@@ -938,7 +984,9 @@ def main():
     state["slot"]=slot
     if wide:
         state["wide_slot"]=str(now.date())+":"+str(now.hour//12)
-    manifest["diagnostics"]={"kp_calls":api.kp_calls,"kp_daily_used":state["budget"]["calls"],"tmdb_calls":api.tm_calls,"errors":api.errors,"matched":len(resolved),"candidates":len(tasks)}
+    api.refresh_quota()
+    print("KP_QUOTA_END",json.dumps(api.quota_diagnostics(),ensure_ascii=False))
+    manifest["diagnostics"]={"kp_calls":api.kp_calls,"kp_daily_used":api.quota["used"] if api.quota else None,"kp_quota":api.quota_diagnostics(),"tmdb_calls":api.tm_calls,"errors":api.errors,"matched":len(resolved),"candidates":len(tasks)}
     print("DIAGNOSTICS",json.dumps(manifest["diagnostics"]))
     if args.audit:
         write(ROOT/"streaming-discovery-audit.json",manifest)
