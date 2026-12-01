@@ -1139,9 +1139,14 @@ test('Russian showcase uses one feed and ordered native shelves, independent of 
     app.Lampa.Reguest=function(){this.silent=(url,ok)=>{calls++;ok(streamFixture());};};
     let rows,next;
     next=app.Lampa.Api.sources.SURS.main(app.navigations.at(-1),x=>rows=x,()=>{throw Error('empty showcase');});
-    assert.deepEqual(Array.from(rows,x=>x.title),['Новинки','Популярное','По рейтингу','Самые оцениваемые','Новые сезоны','Фильмы']);
+    const initial=rows.slice();
     let later;next(x=>later=x,()=>{throw Error('empty second batch');});
-    assert.equal(later[0].title,'Сериалы');assert.equal(calls,1);
+    rows=initial.concat(later);
+    const header=rows.find(x=>x.params&&x.params.sursPinned==='stream_selector');
+    assert.equal(header.results.length,11);assert.equal(header.results[0].title,'Все');
+    rows=rows.filter(x=>!(x.params&&x.params.sursPinned));
+    assert.deepEqual(Array.from(rows,x=>x.title),['Новинки','Популярное','По рейтингу','Самые оцениваемые','Новые сезоны','Фильмы','Сериалы']);
+    assert.equal(calls,1);
     assert.ok(rows.every(x=>x.results.length<=20&&x.url.startsWith('surs_stream_feed/wink/')));
     let full;app.Lampa.Api.sources.SURS.list({url:rows[0].url,page:2},x=>full=x,()=>{throw Error('more failed');});
     assert.equal(full.results[0].id,21);
@@ -1159,7 +1164,9 @@ test('international showcase combines real movie and TV provider cards in native
         ok({page:p.page,total_pages:3,results:[movie?{id:81,title:'Фильм',poster_path:'/p.jpg'}:{id:82,name:'Сериал',poster_path:'/p.jpg'}]});
     };
     let rows;const next=app.Lampa.Api.sources.SURS.main(app.navigations.at(-1),x=>rows=x,()=>{throw Error('empty');});
-    assert.deepEqual(Array.from(rows,x=>x.title),['Новинки','Популярное','По рейтингу','Самые оцениваемые','Новые сезоны','Фильмы']);
+    let later;next(x=>later=x,()=>{});
+    rows=rows.concat(later).filter(x=>!(x.params&&x.params.sursPinned));
+    assert.deepEqual(Array.from(rows,x=>x.title),['Новинки','Популярное','По рейтингу','Самые оцениваемые','Новые сезоны','Фильмы','Сериалы']);
     assert.ok(rows[0].results.some(x=>x.media_type==='movie'));
     assert.ok(rows[0].results.some(x=>x.media_type==='tv'&&x.original_name));
     assert.ok(calls.some(x=>x.includes('discover/movie?with_watch_providers=8')));
@@ -1167,7 +1174,6 @@ test('international showcase combines real movie and TV provider cards in native
     assert.equal(rows[4].results[0].stream_season,2);
     let more;app.Lampa.Api.sources.SURS.list({url:rows[0].url,page:2},x=>more=x,()=>{throw Error('more failed');});
     assert.equal(more.page,2);assert.equal(more.total_pages,3);
-    let later;next(x=>later=x,()=>{});assert.equal(later[0].title,'Сериалы');
 });
 test('modern showcase ignores late results after navigation back to main',()=>{
     const app=boot({saved:[{id:'streaming_russian',enabled:true}]});
@@ -1272,6 +1278,64 @@ test('same-mode main instances do not cancel each other and destroyed instances 
     app.emit('activity',{type:'start',component:'main',object:first});
     drainZeroTimers(app,zero);
     assert.equal(firstDone,1);assert.equal(secondDone,0);
+});
+function nativeSwitcherFixture(app,sourceId,url=''){
+    const zero=new Set(),created=[],destroyed=[],state={pushes:0,replaces:0};
+    const component={items:[],loaded:[],active:0,scroll:{immediate:()=>{}},
+        emit:(name,rows)=>{if(name==='build')append(rows);}};
+    const page={component:'main',source:sourceId,url,activity:{component,loader:()=>{}}};
+    function append(rows){
+        rows.forEach(data=>{
+            const nodes=data.results.map((c,i)=>{
+                const attrs={'data-surs-stream-id':String(c.title==='Все'?0:c.title==='Wink'?5806:c.title==='Okko'?3871:c.title==='Netflix'?213:i+100)};
+                return {getAttribute:k=>attrs[k],setAttribute:(k,v)=>attrs[k]=v,attrs};
+            });
+            const item={data,nodes,render:()=>({querySelectorAll:()=>nodes}),toggle:()=>{},destroy:()=>destroyed.push(item)};
+            component.items.push(item);created.push(item);
+        });
+    }
+    app.Lampa.Manifest={app_digital:300};app.Lampa.Activity.active=()=>page;
+    app.Lampa.Activity.push=()=>state.pushes++;app.Lampa.Activity.replace=()=>state.replaces++;
+    const tick=()=>drainZeroTimers(app,zero);
+    const start=()=>{app.Lampa.Api.sources[sourceId].main(page,append,()=>{});tick();};
+    const header=()=>component.items.find(x=>x.data.params&&x.data.params.sursPinned==='stream_selector');
+    const choose=name=>{header().data.results.find(c=>c.title===name).params.emit.onlyEnter();tick();};
+    return {page,component,created,destroyed,state,tick,start,header,choose};
+}
+test('regional switcher preserves logo row and ignores stale responses during fast switching',()=>{
+    const app=boot();
+    let replies={};
+    app.Lampa.Reguest=function(){this.silent=(url,ok)=>{const slug=url.match(/([a-z]+)\.json/)[1];replies[slug]=ok;};};
+    const v=nativeSwitcherFixture(app,'SURS RUS');
+    v.start();const header=v.header();
+    assert.ok(header);assert.equal(header.data.results[0].title,'Все');assert.equal(header.data.results.length,11);
+    v.choose('Wink');v.choose('Okko');
+    assert.equal(v.header(),header);
+    assert.equal(v.page.url,'surs_stream_home/3871');
+    assert.equal(v.state.pushes+v.state.replaces,0);
+    replies.wink(streamFixture('wink'));v.tick();
+    assert.ok(!v.component.items.some(x=>String(x.data.url).includes('/wink/')));
+    replies.okko(streamFixture('okko'));v.tick();
+    assert.ok(v.component.items.some(x=>String(x.data.url).includes('/okko/')));
+    assert.equal(header.nodes.find(x=>x.attrs['data-surs-stream-id']==='3871').attrs['aria-pressed'],'true');
+    v.choose('Все');assert.equal(v.header(),header);assert.equal(v.page.url,'');
+    assert.ok(v.destroyed.some(x=>String(x.data.url).includes('/okko/')));
+    assert.equal(v.state.pushes+v.state.replaces,0);
+    v.choose('Wink');v.tick();
+    assert.equal(v.header(),header);
+    assert.ok(v.component.items.some(x=>String(x.data.url).includes('/wink/')));
+});
+test('world switcher keeps the same native header and returns to general world shelves',()=>{
+    const app=boot();
+    app.Lampa.TMDB={api:s=>s,key:()=> 'key'};
+    app.Lampa.Network={silent:(url,ok)=>ok({results:[{provider_id:8,provider_name:'Netflix'}]})};
+    app.Lampa.Api.sources['SURS NEW'].get=(url,p,ok)=>ok({results:[{id:80,name:'Проект',poster_path:'/p.jpg'}],total_pages:1});
+    const v=nativeSwitcherFixture(app,'SURS NEW');
+    v.start();const header=v.header();assert.ok(header);assert.equal(header.data.results.length,11);
+    v.choose('Netflix');assert.equal(v.header(),header);assert.equal(v.page.url,'surs_stream_home/213');
+    assert.ok(v.component.items.some(x=>String(x.data.url).includes('surs_stream_world/213/')));
+    v.choose('Все');assert.equal(v.header(),header);assert.equal(v.page.url,'');
+    assert.equal(v.state.pushes+v.state.replaces,0);
 });
 test('Wink no provider fallback fetches fresh network TV without preventing navigation',()=>{
     const app=boot({saved:[{id:'streaming_russian',enabled:true}]});
