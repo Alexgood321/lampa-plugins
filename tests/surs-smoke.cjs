@@ -1326,11 +1326,11 @@ test('new Russian film and TV shelves use 120-day bounds and exclude future date
     const queries=[];
     app.Lampa.Api.sources.SURS.get=(url,params,ok)=>{
         queries.push(url);
-        ok({results:[{id:1,title:'Премьера'}]});
+        ok({results:url.includes('with_runtime.lte=0')?[]:[{id:1,title:'Премьера'}]});
     };
     const rows=app.getMain();
     assert.equal(rows.length,2);
-    assert.equal(queries.length,2);
+    assert.equal(queries.length,3);
     const min=new Date();min.setUTCDate(min.getUTCDate()-120);
     const expected=min.toISOString().slice(0,10);
     for(const url of queries){
@@ -1339,8 +1339,9 @@ test('new Russian film and TV shelves use 120-day bounds and exclude future date
         assert.match(url,/\.lte=\d{4}-\d{2}-\d{2}/);
         assert.doesNotMatch(url,/sort_by=popularity.desc/);
     }
-    assert.match(queries[0],/vote_count.gte=1$/);
-    assert.match(queries[1],/vote_count.gte=0$/);
+    assert.match(queries[0],/with_runtime.gte=40&vote_count.gte=1$/);
+    assert.match(queries[1],/with_runtime.lte=0&vote_count.gte=1$/);
+    assert.match(queries[2],/vote_count.gte=0$/);
 });
 test('streaming network preview explicitly shows only recently premiered originals',()=>{
     const app=boot({saved:[{id:'stream_kinopoisk',enabled:true}]});
@@ -2778,6 +2779,7 @@ test('Russian premieres combine three pages, deduplicate, keep date order, cap a
     app.Lampa.Api.sources.SURS.get=(url,params,ok)=>{
         const movie=url.includes('discover/movie?'),page=params.page;
         requests.push({movie,page,url});
+        if(url.includes('with_runtime.lte=0'))return ok({page:1,total_pages:0,results:[]});
         const list=Array.from({length:20},(_,i)=>{
             const n=(page-1)*19+i;
             return {id:n+1,title:'Премьера '+n,[movie?'release_date':'first_air_date']:day(n)};
@@ -2791,17 +2793,18 @@ test('Russian premieres combine three pages, deduplicate, keep date order, cap a
         assert.equal(row.results.length,40);
         assert.equal(new Set(row.results.map(x=>x.id)).size,40);
         assert.deepEqual(Array.from(row.results,x=>x.id),Array.from({length:40},(_,i)=>i+1));
-        assert.equal(row.source,'tmdb');
+        assert.equal(row.source,row.title.includes('фильмы')?'SURS':'tmdb');
     }
-    assert.deepEqual(requests.map(x=>x.page),[1,2,3,1,2,3]);
+    assert.deepEqual(requests.map(x=>x.page),[1,2,3,1,1,2,3]);
     const second=app.getMain();
-    assert.equal(requests.length,6);
+    assert.equal(requests.length,7);
     assert.deepEqual(second,first);
 });
 test('Russian premieres preserve partial results and continue after an empty filtered first page',()=>{
     const app=boot({saved:[{id:'rus_movies',enabled:true}]});
     const requests=[];
     app.Lampa.Api.sources.SURS.get=(url,params,ok,fail)=>{
+        if(url.includes('with_runtime.lte=0'))return ok({results:[]});
         requests.push(params.page);
         if(params.page===2)return fail();
         ok({page:params.page,total_pages:3,source:'tmdb',results:params.page===1?[]:[{id:7,title:'Фильм'}]});
@@ -2814,6 +2817,7 @@ test('Russian premiere timeout preserves loaded page and ignores late completion
     const app=boot({saved:[{id:'rus_movies',enabled:true}]});
     let late,delivered=[];
     app.Lampa.Api.sources.SURS.get=(url,params,ok)=>{
+        if(url.includes('with_runtime.lte=0'))return ok({results:[]});
         if(params.page===1)ok({page:1,total_pages:3,source:'tmdb',results:[{id:1,title:'Фильм'}]});
         else late=ok;
     };
@@ -2884,5 +2888,34 @@ test('duplicate evaluation while waiting does not register duplicate controllers
     const count=app.timers.length;
     vm.runInNewContext(mainSource,app.ctx,{filename:'surs.js'});
     assert.equal(app.timers.length,count);
+});
+test('Russian movies reject shorts and foreign-only cards, retain documentary and standup, check unknown durations',()=>{
+    const app=boot({saved:[{id:'rus_movies',enabled:true}]});
+    const api=app.Lampa.Api.sources.SURS, calls=[];
+    const ru=[{iso_3166_1:'RU'}];
+    api.get=(url,p,ok,fail)=>{
+        calls.push(url);
+        if(url.includes('with_runtime.gte=40'))return ok({page:p.page,total_pages:2,results:[
+            {id:1,title:'Короткий фильм',runtime:39},{id:2,title:'Стендап',runtime:40,genre_ids:[35]},
+            {id:3,title:'Документальный',runtime:90,genre_ids:[99]},
+            {id:4,title:'Иностранный',production_countries:[{iso_3166_1:'KZ'}]},
+            {id:5,title:'Совместный',production_countries:[{iso_3166_1:'KZ'},...ru]}
+        ]});
+        if(url.includes('with_runtime.lte=0'))return ok({results:[6,7,8,9,10].map(id=>({id,title:'Фильм '+id}))});
+        const id=Number(url.split('/')[1]);
+        if(id===9)return fail();
+        ok({id,runtime:id===6?15:id===7?85:0,production_countries:ru});
+    };
+    const row=app.getMain()[0];
+    assert.deepEqual(Array.from(row.results,c=>c.id),[2,3,5,7,8]);
+    assert.equal(row.source,'SURS');assert.equal(row.url,'surs_rus_movies_40');
+    assert.ok(row.results.every(c=>c.source==='tmdb'));
+    assert.equal(calls.filter(x=>/^movie\//.test(x)).length,4);
+    let list;
+    api.list({url:row.url,page:1},x=>list=x,()=>{});
+    assert.deepEqual(Array.from(list.results,c=>c.id),[2,3,5,7,8]);
+    let second;api.list({url:row.url,page:2},x=>second=x,()=>{});
+    assert.deepEqual(Array.from(second.results,c=>c.id),[2,3,5]);
+    assert.equal(calls.filter(x=>x.includes('with_runtime.lte=0')).length,1);
 });
 console.log('\nSURS smoke tests: ' + passed + ' passed.');
