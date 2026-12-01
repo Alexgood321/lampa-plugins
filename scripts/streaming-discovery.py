@@ -81,7 +81,7 @@ def short(row):
     if kind(row) != "movie":
         return False
     runtime = number(row.get("movieLength"))
-    genres = {norm(x.get("name")) for x in row.get("genres",[]) if isinstance(x,dict)}
+    genres = {norm(x.get("name")) for x in (row.get("genres") or []) if isinstance(x,dict)}
     return (0 < runtime < 40) or bool(genres & {"короткометражка","short","shortfilm"})
 
 def exact_watch(row, name):
@@ -109,6 +109,7 @@ class API:
         self.kp_calls=0
         self.tm_calls=0
         self.errors={}
+        self.kp_blocked=False
         self.known_by_imdb={}
         self.kp_ratings={}
         for item in read(ROOT/"data/hot-discovery.json",{}).get("items",[]):
@@ -120,12 +121,16 @@ class API:
                 self.kp_ratings[imdb]=entry
         if state.get("budget",{}).get("date") != str(now.date()):
             state["budget"]={"date":str(now.date()),"calls":0}
+        # Account for the 128 authenticated diagnostic calls already made on
+        # launch day. Subsequent UTC dates start with a clean ledger.
+        if not probe and str(now.date())=="2026-12-01":
+            state["budget"]["calls"]=max(128,state["budget"]["calls"])
 
     def request(self, base, path, params, headers, source):
         with self.lock:
             if source=="kp":
                 cap=60 if self.probe else KP_DAILY
-                if self.kp_calls>=cap or self.state["budget"]["calls"]>=KP_DAILY:
+                if self.kp_blocked or self.kp_calls>=cap or self.state["budget"]["calls"]>=KP_DAILY:
                     return None
                 self.kp_calls+=1
                 self.state["budget"]["calls"]+=1
@@ -144,6 +149,8 @@ class API:
             with self.lock:
                 label=f"{source}:{code}"
                 self.errors[label]=self.errors.get(label,0)+1
+                if source=="kp" and code in (401,403,429):
+                    self.kp_blocked=True
             return None
 
     def kp(self,name,params):
@@ -163,7 +170,7 @@ class API:
 
 def normalize(card,media,kp=None,source="tmdb_provider"):
     date=card.get("release_date" if media=="movie" else "first_air_date") or ""
-    if not card.get("id") or not card.get("poster_path") or not date:
+    if not card.get("id") or not str(card.get("poster_path") or "").startswith("/") or not day(date):
         return None
     kp=kp or {}
     title=card.get("title") or card.get("name") or kp.get("name") or ""
@@ -174,7 +181,7 @@ def normalize(card,media,kp=None,source="tmdb_provider"):
         return None
     out={k:card[k] for k in ("id","poster_path","backdrop_path","overview","original_title","original_name","popularity","vote_average","vote_count","genre_ids","release_date","first_air_date") if k in card}
     if not out.get("genre_ids"):
-        out["genre_ids"]=[x["id"] for x in card.get("genres",[]) if isinstance(x,dict) and x.get("id")]
+        out["genre_ids"]=[x["id"] for x in (card.get("genres") or []) if isinstance(x,dict) and x.get("id")]
     out.update({"source":"tmdb","type":media,"media_type":media,"title":title,"name":title,
                 "stream_sources":[source],"stream_date":date,"stream_date_kind":"first_release",
                 "stream_runtime":runtime or None})
@@ -189,7 +196,7 @@ def normalize(card,media,kp=None,source="tmdb_provider"):
             out["stream_digital_date"]=str(digital)
             out["stream_date"]=str(digital)
             out["stream_date_kind"]="digital_premiere"
-    seasons=[s for s in card.get("seasons",[]) if isinstance(s,dict) and number(s.get("season_number"))>=2 and day(s.get("air_date"))]
+    seasons=[s for s in (card.get("seasons") or []) if isinstance(s,dict) and number(s.get("season_number"))>=2 and day(s.get("air_date"))]
     if seasons:
         latest=max(seasons,key=lambda s:s["air_date"])
         out["stream_season_date"]=latest["air_date"]
