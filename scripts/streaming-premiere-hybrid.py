@@ -4,6 +4,8 @@ import copy
 import datetime as dt
 import importlib.util
 import json
+import re
+import html
 from pathlib import Path
 
 ROOT=Path(__file__).resolve().parents[1]
@@ -70,7 +72,11 @@ def refresh(state,catalogs,api,now):
             continue
         # Even existing baseline matches are recorded if already cached;
         # new lookups are reserved for missing or incomplete shelf entries.
-        if row["comparison"]=="exact_shelf_match" and not cached: continue
+        if row["comparison"]=="exact_shelf_match" and not cached:
+            base=catalogs.get(row["platform"],{})
+            hits=[c for c in base.get("items",[]) if identity.ref(c) in {row["media"]+":"+str(x["id"]) for x in row.get("catalog_matches",[])}]
+            # A recovered historical card needs independent current evidence before its historical TTL expires.
+            if not any(c.get("stream_legacy_revalidated") for c in hits): continue
         card,reason=identity.resolve(api,row,now.date())
         results.append({"title":row["title"],"platform":row["platform"],"status":reason,"id":card["id"] if card else None})
         if card:
@@ -78,7 +84,10 @@ def refresh(state,catalogs,api,now):
             if valid_record(item,now): entries[k]=item
         elif cached and (cached["row"]["date"]!=row["date"] or reason in ("ambiguous_identity","first_air_date_conflict","season_date_unconfirmed","invalid_first_release","animation","unverified_russian_origin")):
             entries.pop(k,None)
-    return entries,{"status":"ok","sources":sources,"results":results}
+    counts={}
+    for row in candidates:
+        stage=row["status"]; counts[stage]=counts.get(stage,0)+1
+    return entries,{"status":"ok","sources":sources,"candidate_stages":counts,"results":results}
 
 def validate_overlay(base,out,now):
     # Reuse strict baseline validation, then validate each additional card
