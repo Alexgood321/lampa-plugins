@@ -334,7 +334,7 @@ def resolve(api,row,cache):
     tm=ext.get("tmdb") or (known.get("id") if known.get("type")==media else None)
     if str(tm).isdigit() and int(tm)>0:
         item=api.tm(f"/{media}/{tm}")
-        if item and compatible_identity(row,item,media):
+        if item and str(item.get("id"))==str(tm) and compatible_identity(row,item,media):
             if valid_candidate(row,item,media):
                 card=item
             elif isinstance(imdb,str) and re.fullmatch(r"tt\d+",imdb):
@@ -801,6 +801,14 @@ def build_russian_premieres(api,state,slot,audit=False):
         platform_verified=[c for c in pool.map(verify_origin,selected_platform) if c]
     diagnostics["platform_cache"]={"status":"ok","checked":len(selected_platform),"matched":len(platform_verified)}
     usable+=platform_verified
+    payload,summary=national_payload(usable,today,api.now.isoformat(),{k:v["at"] for k,v in stored.items()},diagnostics)
+    print("RUSSIAN_PREMIERES",json.dumps(summary,ensure_ascii=False),flush=True)
+    if not audit:
+        write(OUT/"russian.json",payload)
+        state["national_slot"]=slot
+    return summary
+
+def national_payload(usable,today,generated,source_updates,diagnostics):
     cards=national_merge(usable,today)
     # National feeds use a separate new-only section; cap each media type
     # independently rather than sacrificing TV to a large movie catalogue.
@@ -812,19 +820,15 @@ def build_russian_premieres(api,state,slot,audit=False):
         groups[media]={"new":keys,"popular":[],"rating":[],"votes":[],"seasons":[]}
         for c,key in zip(rows,keys):
             selected[key]=c
-    payload={"schema":1,"quality_version":QUALITY_VERSION,"service":"russian","kind":"premieres","generated_at":api.now.isoformat(),
-             "source_updates":{k:v["at"] for k,v in stored.items()},
+    payload={"schema":1,"quality_version":QUALITY_VERSION,"service":"russian","kind":"premieres","generated_at":generated,
+             "source_updates":source_updates,
              "items":list(selected.values()),"sections":groups,"diagnostics":diagnostics}
     validate_payload(payload)
     summary={"films":len(groups["movie"]["new"]),"series":len(groups["tv"]["new"]),
              "poiskkino":sum("poiskkino" in c["stream_sources"] for c in selected.values()),
              "tmdb":sum("tmdb_country" in c["stream_sources"] for c in selected.values()),
              "lanes":diagnostics}
-    print("RUSSIAN_PREMIERES",json.dumps(summary,ensure_ascii=False),flush=True)
-    if not audit:
-        write(OUT/"russian.json",payload)
-        state["national_slot"]=slot
-    return summary
+    return payload,summary
 
 def main():
     parser=argparse.ArgumentParser()
@@ -849,6 +853,9 @@ def main():
             for lane in lanes.values():
                 lane["cards"]=[c for c in lane.get("cards",[]) if origin_verified(c) and streaming_live_action(c)]
         state["quality_version"]=QUALITY_VERSION
+    if state.get("coverage_revision")!=1:
+        state.pop("slot",None)
+        state["coverage_revision"]=1
     national=build_russian_premieres(api,state,slot,args.audit)
     if not args.audit and state.get("slot")==slot:
         # A new national feed can be introduced without refetching streaming
@@ -970,6 +977,7 @@ def main():
         previous_national=read(OUT/"manifest.json",{}).get("russian_premieres")
         if previous_national:
             manifest["russian_premieres"]=previous_national
+    national_platform_cards=[]
     for slug,service in SERVICES.items():
         tm_lanes,health=tm_data[slug]
         prior=old.setdefault(slug,{})
@@ -1010,6 +1018,8 @@ def main():
                  "diagnostics":{"tmdb":health,"count":len(items)}}
         new_keys=set(groups["all"]["new"])
         new_cards=[c for c in items if c["media_type"]+":"+str(c["id"]) in new_keys]
+        if service[4]=="vod":
+            national_platform_cards.extend(c for c in new_cards if "poiskkino" in c["stream_sources"] and origin_verified(c))
         evidence_counts={}
         for c in new_cards:
             key=c.get("stream_new_evidence","network_air_date")
@@ -1021,6 +1031,19 @@ def main():
         validate_payload(payload)
         if not args.audit:
             write(OUT/(slug+".json"),payload)
+    # Newly validated platform premieres must appear in the general feed
+    # during this run, not after another two-hour refresh.
+    if not args.audit and national_platform_cards:
+        prior_national=read(OUT/"russian.json",{})
+        if prior_national.get("quality_version")==QUALITY_VERSION:
+            recent=[c for c in prior_national.get("items",[]) if (at:=c.get("stream_observed_at",prior_national.get("generated_at"))) and 0<=now.timestamp()-dt.datetime.fromisoformat(at).timestamp()<=48*3600]
+            updates=dict(prior_national.get("source_updates",{}))
+            updates["platform_current"]=now.isoformat()
+            diagnostics=dict(prior_national.get("diagnostics",{}))
+            diagnostics["platform_current"]={"status":"ok","matched":len({(c["media_type"],c["id"]) for c in national_platform_cards})}
+            combined,summary=national_payload(recent+national_platform_cards,now.date(),now.isoformat(),updates,diagnostics)
+            write(OUT/"russian.json",combined)
+            manifest["russian_premieres"]=summary
     state["matches"]={k:v for k,v in sorted(cache.items(),key=lambda x:x[1]["at"],reverse=True)[:3500]}
     state["slot"]=slot
     if wide:
