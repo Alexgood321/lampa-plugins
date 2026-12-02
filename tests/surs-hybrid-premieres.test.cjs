@@ -30,3 +30,11 @@ const ordinary=feed({...card,stream_sources:['poiskkino'],stream_new_evidence:'p
 const fallback=load([null,ordinary]);
 assert.equal(fallback.requested.length,2);assert(!fallback.requested[1].includes('/hybrid/'));assert.equal(fallback.delivered[0].status,'ready');
 });
+
+test('direct official title page can corroborate an independent platform link',()=>{
+const t=card.stream_calendar_evidence[0];
+const o={source:'official_platform',platform:'wink',media:'tv',title:card.title,date:card.stream_calendar_date,verification:'explicit_platform_premiere',evidence_url:t.platform_url};
+const c={...card,stream_calendar_evidence:[t,o]};
+assert(ctx.streamFeedValid(feed(c),'wink'));
+assert(!ctx.streamFeedValid(feed({...c,stream_calendar_evidence:[t,{...o,evidence_url:'https://wink.ru/watch/other'}]}),'wink'));
+});
