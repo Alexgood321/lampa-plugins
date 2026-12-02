@@ -10,52 +10,45 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Probe public endpoints without authentication or bypass
+      - name: Verify calendar archive and platform coverage
         run: |
           python3 - <<'PY'
-          import urllib.request as u, urllib.error as e, re, json, concurrent.futures as cf
-          urls={
-          'telegram':'https://t.me/s/textortexel?before=8815',
-          'telegram_search':'https://t.me/s/textortexel?q=%23%D0%9F%D1%80%D0%B8%D0%B2%D0%B5%D1%82%D0%A1%D1%82%D1%80%D0%B8%D0%BC%D0%B8%D0%BD%D0%B3%D0%B8',
-          'sheet_link':'https://clck.ru/3LrKXS',
-          'kg_calendar':'https://kg-portal.ru/releases/tv/',
-          'kg_kinopoisk':'https://kg-portal.ru/releases/tv/kinopoisk/2026/',
-          'kinovoice':'https://kinovoice.com/streaming/',
-          'kinoryad':'https://kinoryad.ru/kalendar/noyabr-2026/',
-          'cableman':'https://www.cableman.ru/article/ot-tyazhelogo-lyuksa-do-aidy-premery-i-novinki-onlain-kinoteatrov-v-noyabre',
-          'wink_press':'https://wink.ru/press',
-          'rostelecom_press':'https://www.company.rt.ru/projects/news/d480686/',
-          'kp_media':'https://www.kinopoisk.ru/media/article/4013655/',
-          'premier':'https://premier.one/',
-          'start':'https://start.ru/main/novoe-na-start',
-          'okko':'https://okko.tv/collection/movie-new',
-          'kion':'https://kion.ru/podborka/mainNewOnKION',
-          'ivi':'https://www.ivi.ru/',
-          'wink':'https://wink.ru/collections/novinki-serialov',
-          'justwatch':'https://www.justwatch.com/ru/new'
-          }
+          import urllib.request as u, re, json, csv, io, html, concurrent.futures as cf
+          root='https://docs.google.com/spreadsheets/d/1pt2tAuJHFxNi0rkklNn6RSnroXVrB4QOVJR5pDVuyLE'
+          def fetch(url):
+              with u.urlopen(u.Request(url,headers={'User-Agent':'SURS-Premiere-Audit/1.0'}),timeout=15) as f:
+                  return f.read(2500000).decode('utf-8','replace')
+          def output(name, obj): print(name+' '+json.dumps(obj,ensure_ascii=False),flush=True)
+          def text(s): return re.sub(r'\s+',' ',html.unescape(re.sub(r'<[^>]+>',' ',s))).strip()
+          try:
+              body=fetch(root+'/htmlview')
+              tabs=re.findall(r'<(?:a|div)[^>]*(?:id=["\']sheet-button-(\d+)|href=["\'][^"\']*[?&]gid=(\d+))[^>]*>(.*?)</(?:a|div)>',body,re.S|re.I)
+              gids=set(re.findall(r'(?:[?&]|&amp;)gid=(\d+)',body))|set(re.findall(r'sheet-button-(\d+)',body))
+              output('SHEET_TABS',{'gids':sorted(gids),'tabs':[(a or b,text(c)[:120]) for a,b,c in tabs][:30],'title':re.findall(r'<title>(.*?)</title>',body)[:1]})
+              for gid in sorted(gids)[:12]:
+                  try:
+                      raw=fetch(root+'/export?format=csv&gid='+gid)
+                      rows=list(csv.reader(io.StringIO(raw)))
+                      key=lambda x:x.casefold()
+                      names=['Кинопоиск','Okko','Wink','Premier','Start','Kion','КИОН','Иви','Ivi']
+                      sample=[row[:6] for row in rows if any(t in ' '.join(row).casefold() for t in ['айда','тяжёлый люкс','тяжелый люкс','арсеньев','тайный город','сталин','очарованные','хутор','приговор'])]
+                      output('SHEET_TAB',{'gid':gid,'rows':len(rows)-1,'head':rows[:3],'tail':rows[-2:],'coverage':{n:sum(n.casefold() in ' '.join(r).casefold() for r in rows) for n in names},'samples':sample[:18]})
+                  except Exception as e: output('SHEET_ERROR',{'gid':gid,'error':str(e)})
+          except Exception as e: output('SHEET_ERROR',str(e))
+          urls={'telegram':'https://t.me/s/textortexel?q=%23%D0%9F%D1%80%D0%B8%D0%B2%D0%B5%D1%82%D0%A1%D1%82%D1%80%D0%B8%D0%BC%D0%B8%D0%BD%D0%B3%D0%B8','kinovoice_schedule':'https://kinovoice.com/schedule/','kinovoice_ru_series':'https://kinovoice.com/en/russian-series/'}
+          for slug in ['kinopoisk','okko','wink','premier','kion','start','ivi']:
+              urls['kg_'+slug]='https://kg-portal.ru/releases/tv/'+slug+'/2026/11/'
+          targets=['Айда','Тяжёлый люкс','Тяжелый люкс','Тайный город','Арсеньев','Сталин','Хутор','Очарованные','Полярный','Как приручить лису','Понаехавшие','Руки вверх','Коллекционер']
           def probe(pair):
-              key,url=pair
+              name,url=pair
               try:
-                  with u.urlopen(u.Request(url,headers={'User-Agent':'SURS-Premiere-Audit/1.0','Accept':'text/html,application/json,text/plain,*/*'}),timeout=15) as resp:
-                      body=resp.read(2500000).decode('utf-8','replace')
-                      title=re.search(r'<title[^>]*>(.*?)</title>',body,re.S|re.I)
-                      challenge=bool(re.search(r'<title[^>]*>[^<]*(?:captcha|just a moment|access denied|проверка браузера|вы не робот)|id=["\'](?:captcha|challenge-form)|smartcaptcha-container|cf-chl-',body,re.I))
-                      result={'source':key,'status':resp.status,'url':resp.url,'bytes':len(body),'title':title.group(1).strip()[:150] if title else '', 'challenge':challenge,'markers':{t:body.lower().count(t.lower()) for t in ['Тяжёлый люкс','Тяжелый люкс','Айда','Тайный город','Арсеньев','Сталин','Хутор','Очарованные','Цифровые релизы','2026','tgme_widget_message']},'content_type':resp.headers.get('Content-Type')}
-                      if key=='sheet_link' and 'docs.google.com/spreadsheets/d/' in resp.url:
-                          sheet=re.search(r'https://docs.google.com/spreadsheets/d/([^/]+)',resp.url)
-                          if sheet:
-                              csvurl='https://docs.google.com/spreadsheets/d/'+sheet.group(1)+'/export?format=csv'
-                              try:
-                                  with u.urlopen(u.Request(csvurl,headers={'User-Agent':'SURS-Premiere-Audit/1.0'}),timeout=15) as f:
-                                      raw=f.read(1500000).decode('utf-8','replace')
-                                      import csv,io
-                                      rows=list(csv.reader(io.StringIO(raw)))
-                                      result['csv']={'status':f.status,'url':csvurl,'type':f.headers.get('Content-Type'),'rows':len(rows),'first_rows':rows[:4],'last_rows':rows[-4:],'markers':{t:raw.lower().count(t.lower()) for t in ['2026','Айда','Тяжёлый люкс','Тяжелый люкс','Кинопоиск','Okko','Wink','Premier','Start','Kion','Иви']}}
-                              except Exception as ex: result['csv_error']=str(ex)
-                      return result
-              except e.HTTPError as ex: return {'source':key,'status':ex.code,'url':ex.url,'error':str(ex)}
-              except Exception as ex: return {'source':key,'error':str(ex)}
-          with cf.ThreadPoolExecutor(max_workers=5) as pool:
-              for row in pool.map(probe,urls.items()): print('PROBE '+json.dumps(row,ensure_ascii=False),flush=True)
+                  s=text(fetch(url))
+                  sample={}
+                  for t in targets:
+                      i=s.casefold().find(t.casefold())
+                      if i>=0: sample[t]=s[max(0,i-35):i+len(t)+75]
+                  return {'source':name,'matches':sample,'platforms':{n:s.casefold().count(n.casefold()) for n in ['Кинопоиск','Okko','Wink','Premier','Start','Kion','КИОН','Иви','Ivi']}}
+              except Exception as e: return {'source':name,'error':str(e)}
+          with cf.ThreadPoolExecutor(max_workers=4) as pool:
+              for row in pool.map(probe,urls.items()): output('COVERAGE',row)
           PY
