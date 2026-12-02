@@ -95,7 +95,7 @@ jobs:
       - run: node --check tests/num-series-smoke.cjs
       - run: node --check tests/surs-smoke.cjs
       - run: node tests/surs-smoke.cjs
-      - run: node --test tests/surs-adaptive-cache.test.cjs
+      - run: node --test tests/surs-adaptive-cache.test.cjs tests/surs-project-badges.test.cjs
       - run: node tests/num-series-smoke.cjs
 
       - name: Real Hot 6.0 same-input activation dry-run
