@@ -53,7 +53,8 @@ def trusted_evidence(row,today):
     evidence=[e for e in row.get("evidence",[]) if same(e)]
     t=[e for e in evidence if e.get("source")=="telegram" and e.get("platform")==slug and shadow.platform(e.get("platform_url",""))==slug]
     k=[e for e in evidence if e.get("source")=="kinovoice"]
-    return bool(t and k)
+    official=[e for e in evidence if e.get("source")=="official_platform" and e.get("platform")==slug and e.get("verification")=="explicit_platform_premiere" and any(e.get("evidence_url")==x.get("platform_url") for x in t)]
+    return bool(t and (k or official))
 
 def details_check(api,row,details,today):
     media=row["media"]; date=shadow.exact_date(row["date"]); season=row.get("season")
@@ -82,7 +83,7 @@ def details_check(api,row,details,today):
     card=sd.normalize(details,media,source="independent_calendar")
     if not card: return None,"invalid_lampa_card"
     card.update(stream_country_ru=True,stream_country_evidence="tmdb_production_country",
-                stream_platform=row["platform"],stream_platform_evidence=["telegram_platform_link","kinovoice_calendar_date"],
+                stream_platform=row["platform"],stream_platform_evidence=["telegram_platform_link"]+(["kinovoice_calendar_date"] if any(e.get("source")=="kinovoice" for e in row["evidence"]) else [])+(["official_platform_premiere"] if any(e.get("source")=="official_platform" for e in row["evidence"]) else []),
                 stream_calendar_evidence=copy.deepcopy(row["evidence"]),stream_calendar_date=row["date"],
                 stream_calendar_verification="calendar_and_tmdb_release_metadata",
                 stream_platform_availability_verified=False)
