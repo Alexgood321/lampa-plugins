@@ -846,7 +846,7 @@ def revalidate_legacy_card(card,details,slug,today):
     if card.get("stream_new_evidence")!="poiskkino_digital" or card.get("stream_date")!=card.get("stream_digital_date") or not in_window(card.get("stream_date"),today): return None
     if media=="movie" and ru_digital(details,today)!=day(card["stream_date"]): return None
     if media=="tv" and day(details[field])>day(card["stream_date"]): return None
-    result=dict(card,stream_country_ru=True,stream_country_evidence="tmdb_production_country",stream_is_animation=False)
+    result=dict(card,stream_country_ru=True,stream_country_evidence="tmdb_production_country",stream_is_animation=False,stream_legacy_revalidated=True)
     if media=="movie": result["stream_runtime"]=number(details["runtime"])
     return result
 
