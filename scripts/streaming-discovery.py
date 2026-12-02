@@ -375,7 +375,7 @@ def resolve(api,row,cache):
         card=api.tm(f"/tv/{card['id']}") or card
     if not card or not compatible_identity(row,card,media) or (not verified_external and not valid_candidate(row,card,media)):
         return None
-    keep={k:card[k] for k in ("id","title","name","original_title","original_name","release_date","first_air_date","poster_path","backdrop_path","overview","popularity","vote_average","vote_count","genres","genre_ids","runtime","seasons","origin_country","production_countries") if k in card}
+    keep={k:card[k] for k in ("id","title","name","original_title","original_name","release_date","first_air_date","poster_path","backdrop_path","overview","popularity","vote_average","vote_count","genres","genre_ids","runtime","seasons","origin_country","production_countries","production_companies","networks") if k in card}
     if "seasons" in keep:
         keep["seasons"]=[{k:s.get(k) for k in ("season_number","air_date")} for s in keep["seasons"] if isinstance(s,dict)]
     cache[key]={"at":api.now.timestamp(),"card":keep}
