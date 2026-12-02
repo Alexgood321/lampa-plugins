@@ -1518,6 +1518,8 @@ surs_new: '<svg fill="#ffffff" version="1.1" id="Capa_1" xmlns="http://www.w3.or
         try{
             var saved=Lampa.Storage.get(STREAM_FEED_STORAGE,{});
             if(saved&&saved[slug]&&streamFeedValid(saved[slug].feed,slug))return saved[slug];
+            var legacy=Lampa.Storage.get('surs_streaming_discovery_v5',{});
+            if(legacy&&legacy[slug]&&streamFeedValid(legacy[slug].feed,slug))return {at:0,feed:legacy[slug].feed};
         }catch(e){}
         return null;
     }
@@ -1542,11 +1544,11 @@ surs_new: '<svg fill="#ffffff" version="1.1" id="Capa_1" xmlns="http://www.w3.or
         if(Date.now()-(streamFeedAttempt[slug]||0)<30000)return done(old&&old.feed,'cached_or_unavailable');
         streamFeedAttempt[slug]=Date.now();streamFeedWaiting[slug]=[done];
         var hybrid=slug==='russian'||['kinopoisk','premier','start','ivi','okko','kion','wink'].indexOf(slug)!==-1;
-        var finished=false,attempt=0,timer=setTimeout(function(){finish(null,'timeout');},hybrid?6500:4200);
+        var finished=false,attempt=0,timer=setTimeout(function(){finish(null,'timeout');},4200);
         function finish(feed,status){
             if(finished)return;finished=true;clearTimeout(timer);
-            if(streamFeedValid(feed,slug)){streamFeedRemember(slug,feed);}
-            else{feed=old&&old.feed;status=feed?'stale_cache':'unavailable';}
+            if(streamFeedValid(feed,slug)&&!(old&&streamFeedValid(old.feed,slug)&&old.feed.sections.all.new.length&&!feed.sections.all.new.length)){streamFeedRemember(slug,feed);}
+            else{feed=old&&streamFeedValid(old.feed,slug)?old.feed:null;status=feed?'stale_cache':'unavailable';}
             var d=window.SURS_PERFORMANCE.streaming_discovery||(window.SURS_PERFORMANCE.streaming_discovery={});
             d[slug]={status:status,generated_at:feed&&feed.generated_at||null,count:feed?feed.items.length:0,
                 sources:feed&&feed.source_updates||{},kind:feed&&feed.kind||null};
@@ -1555,7 +1557,7 @@ surs_new: '<svg fill="#ffffff" version="1.1" id="Capa_1" xmlns="http://www.w3.or
         }
         var root='https://raw.githubusercontent.com/Alexgood321/lampa-plugins/main/data/streaming-discovery/';
         var cdn='https://cdn.jsdelivr.net/gh/Alexgood321/lampa-plugins@main/data/streaming-discovery/';
-        var routes=hybrid?[root+'hybrid/',cdn+'hybrid/',root,cdn]:[root,cdn];
+        var routes=hybrid?[root+'hybrid/',cdn]:[root,cdn];
         function request(base){
             if(finished)return;
             var network;
@@ -1774,8 +1776,8 @@ surs_new: '<svg fill="#ffffff" version="1.1" id="Capa_1" xmlns="http://www.w3.or
         var slug=match[1],media=match[2],lane=match[3],page=Math.max(1,Number(params.page)||1);
         var session=params._sursStreamSession;
         function publish(list,status){
-            if(!session||session.url!==params.url||session.quality_version!==5){
-                session={url:params.url,quality_version:5,items:list.filter(function(c){return streamLiveAction(c)&&(slug==='russian'||streamRussianVerified(c));}).slice(0,120),status:status};params._sursStreamSession=session;
+            if(!session||session.url!==params.url||session.quality_version!==6){
+                session={url:params.url,quality_version:6,items:list.filter(function(c){return streamLiveAction(c)&&(slug==='russian'||streamRussianVerified(c));}).slice(0,120),status:status};params._sursStreamSession=session;
             }
             var rows=session.items.slice((page-1)*20,page*20);
             var d=window.SURS_PERFORMANCE.streaming_discovery||(window.SURS_PERFORMANCE.streaming_discovery={});
@@ -1783,7 +1785,7 @@ surs_new: '<svg fill="#ffffff" version="1.1" id="Capa_1" xmlns="http://www.w3.or
             ok({source:'SURS',url:params.url,title:streamFeedTitle(slug,media,lane),page:page,
                 total_pages:Math.ceil(session.items.length/20),total_results:session.items.length,results:rows});
         }
-        if(session&&session.url===params.url&&session.quality_version===5)return publish(session.items,session.status);
+        if(session&&session.url===params.url&&session.quality_version===6)return publish(session.items,session.status);
         streamFeedLoad(slug,owner,function(feed,status){
             if(feed){
                 var rows=streamFeedRows(feed,media,lane);
