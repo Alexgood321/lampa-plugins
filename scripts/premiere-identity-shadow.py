@@ -5,7 +5,6 @@ import copy
 import datetime as dt
 import importlib.util
 import json
-import os
 from pathlib import Path
 
 ROOT=Path(__file__).resolve().parents[1]
@@ -175,6 +174,42 @@ def run(report,catalogs,api,today):
         summary[p]={"before":len(base["sections"]["all"]["new"]),"after":len(preview["sections"]["all"]["new"]),"seasons_before":len(base["sections"]["all"]["seasons"]),"seasons_after":len(preview["sections"]["all"]["seasons"]),"changes":changes}
     return previews,{"healthy":healthy,"production_changes":False,"results":results,"services":summary}
 
+def national_preview(base,previews,results,today):
+    """Union verified first releases only; preserve baseline on any conflict."""
+    if not base or not base.get("sections"):
+        return None,{"status":"baseline_unavailable"}
+    out=copy.deepcopy(base)
+    by={ref(c):c for c in out["items"]}
+    added=[]
+    for p,preview in sorted(previews.items()):
+        accepted={x["id"] for x in results["services"][p]["changes"] if x.get("status")=="added" and x.get("shelf")=="new"}
+        for c in preview["items"]:
+            if c["id"] not in accepted or c.get("stream_new_evidence")!="independent_calendar_release":
+                continue
+            k=ref(c)
+            if k in by:
+                continue
+            if c.get("stream_imdb_id") and any(x.get("stream_imdb_id")==c["stream_imdb_id"] and x["media_type"]==c["media_type"] for x in by.values()):
+                continue
+            lanes=[out["sections"][m]["new"] for m in ("all",c["media_type"])]
+            if any(len(lane)>=120 for lane in lanes):
+                continue
+            card=copy.deepcopy(c)
+            card["stream_calendar_platforms"]=[p]
+            card.pop("stream_platform",None)
+            by[k]=card
+            out["items"].append(card)
+            for lane in lanes:
+                lane.append(k)
+                lane.sort(key=lambda x:(by[x]["stream_date"],sd.votes(by[x])),reverse=True)
+            added.append(k)
+    for c in out["items"]:
+        if ref(c) not in added: continue
+        c["stream_calendar_platforms"]=sorted(p for p,preview in previews.items()
+             if ref(c) in preview["sections"]["all"]["new"] and any(ref(x)==ref(c) and x.get("stream_calendar_date")==c["stream_calendar_date"] for x in preview["items"]))
+    out["shadow_only"]=True
+    return out,{"before":len(base["sections"]["all"]["new"]),"after":len(out["sections"]["all"]["new"]),"added":added}
+
 def main():
     parser=argparse.ArgumentParser()
     parser.add_argument("--input",type=Path,default=Path("premiere-shadow.json"))
@@ -193,6 +228,8 @@ def main():
     catalogs={p:d for p,d in catalogs.items() if d.get("sections") and d.get("items") is not None}
     previews,summary=run(report,catalogs,api,now.date())
     summary.update(checked_at=now.isoformat(),tmdb_calls=api.api.tm_calls,poiskkino_calls=api.api.kp_calls,api_errors=api.api.errors)
+    national,summary["russian"]=national_preview(sd.read(sd.OUT/"russian.json",{}),previews,summary,now.date())
+    if national is not None: previews["russian"]=national
     out.mkdir(parents=True,exist_ok=True)
     for slug,payload in previews.items(): sd.write(out/(slug+".json"),payload)
     sd.write(out/"summary.json",summary)
