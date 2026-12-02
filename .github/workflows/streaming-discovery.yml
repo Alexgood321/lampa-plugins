@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - scripts/streaming-discovery.py
+      - data/streaming-legacy-premieres.json
       - scripts/streaming-premiere-hybrid.py
       - scripts/premiere-discovery-shadow.py
       - scripts/premiere-identity-shadow.py
@@ -15,6 +16,7 @@ on:
     branches: [main]
     paths:
       - scripts/streaming-discovery.py
+      - data/streaming-legacy-premieres.json
       - scripts/streaming-premiere-hybrid.py
       - scripts/premiere-discovery-shadow.py
       - scripts/premiere-identity-shadow.py
@@ -44,6 +46,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: python3 -m unittest discover -s tests -p 'test_streaming*.py'
+      - run: python3 -m unittest discover -s tests -p 'test_premiere*.py'
+      - name: Live hybrid verification on trusted branch
+        if: github.head_ref == 'feat/activate-hybrid-premieres-4.0.46'
+        env:
+          TMDB_READ_ACCESS_TOKEN: ${{ secrets.TMDB_READ_ACCESS_TOKEN }}
+          TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
+        run: |
+          python3 scripts/streaming-premiere-hybrid.py
+          node tests/verify-streaming-hybrid-live.cjs
   publish:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && (github.event_name != 'workflow_run' || (github.event.workflow_run.head_repository.full_name == github.repository && github.event.workflow_run.event == 'schedule'))
     permissions:
