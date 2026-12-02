@@ -14,3 +14,19 @@ assert(!ctx.streamFeedValid(feed({...card,stream_calendar_evidence:[card.stream_
 assert(!ctx.streamFeedValid({...feed(),hybrid_version:0},'wink'));
 });
 test('client selects hybrid before baseline and retains fallback',()=>{assert(src.includes("routes=hybrid?[root+'hybrid/',cdn+'hybrid/',root,cdn]"));assert(src.includes("streamIndependentEvidence(c,feed.service)"));assert(src.includes('surs_streaming_discovery_v6'))});
+
+test('actual feed loader serves hybrid and falls back to original feed',()=>{
+const begin=src.indexOf('function streamFeedLoad('),finish=src.indexOf('function streamNewEvidence(',begin);
+function load(responses){
+const requested=[],delivered=[];
+const scope=vm.createContext({streamFeedRead:()=>null,STREAM_FEED_TTL:600000,streamFeedWaiting:{},streamFeedAttempt:{},setTimeout:()=>1,clearTimeout:()=>{},streamFeedValid:(data,slug)=>ctx.streamFeedValid(data,slug),streamFeedRemember:()=>{},window:{SURS_PERFORMANCE:{}},Lampa:{Reguest:function(){this.silent=(url,ok,fail)=>{requested.push(url);const value=responses.shift();if(value)ok(value);else fail();};}}});
+vm.runInContext(src.slice(begin,finish),scope);
+scope.streamFeedLoad('wink',{},(data,status)=>delivered.push({data,status}));
+return {requested,delivered};
+}
+const good=load([feed()]);
+assert.equal(good.requested.length,1);assert(good.requested[0].includes('/hybrid/wink.json'));assert.equal(good.delivered[0].status,'hybrid_ready');
+const ordinary=feed({...card,stream_sources:['poiskkino'],stream_new_evidence:'poiskkino_digital'});delete ordinary.hybrid_version;
+const fallback=load([null,null,ordinary]);
+assert.equal(fallback.requested.length,3);assert(!fallback.requested[2].includes('/hybrid/'));assert.equal(fallback.delivered[0].status,'ready');
+});
