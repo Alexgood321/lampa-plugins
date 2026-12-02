@@ -1,0 +1,22 @@
+name: SURS 4.0.46 release verification
+on:
+  push:
+    branches: [audit/hybrid-release-4.0.46]
+    paths: ['.github/workflows/hybrid-release-audit.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: python3 -m unittest discover -s tests -p 'test_streaming*.py'
+      - run: python3 -m unittest discover -s tests -p 'test_premiere*.py'
+      - run: node scripts/build-surs.cjs --check
+      - run: node scripts/auto-release-surs-hot.cjs --check
+      - run: node --test tests/surs-hybrid-premieres.test.cjs tests/surs-project-badges.test.cjs tests/surs-adaptive-cache.test.cjs
+      - run: node tests/surs-smoke.cjs
