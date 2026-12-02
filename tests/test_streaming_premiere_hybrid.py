@@ -68,4 +68,19 @@ class Hybrid(unittest.TestCase):
         e=entry(title="Existing",id=42)
         out,_=h.build({"wink":base()},base("russian"),{"one":e},NOW)
         self.assertEqual(out["wink"]["items"],base()["items"])
+
+    def test_explicit_official_page_requires_title_type_and_exact_date(self):
+        e=entry(title="Тестовый сериал")
+        row=e["row"];url=row["evidence"][0]["platform_url"]
+        body="<h1>Тестовый сериал (сериал, 2026) смотреть онлайн</h1><p>Дата выхода премьеры — 13 ноября.</p>"
+        official=h.official_record(row,url,body)
+        self.assertIsNotNone(official)
+        row["evidence"]=[row["evidence"][0],official]
+        e["card"]["stream_calendar_evidence"]=row["evidence"]
+        self.assertTrue(h.valid_record(e,NOW))
+        self.assertIsNone(h.official_record(row,url,body.replace("13 ноября","14 ноября")))
+        self.assertIsNone(h.official_record(row,url,body.replace("Тестовый сериал (","Другой (")))
+        official["evidence_url"]="https://wink.ru/series/different"
+        self.assertFalse(h.valid_record(e,NOW))
+
 if __name__=="__main__": unittest.main()
