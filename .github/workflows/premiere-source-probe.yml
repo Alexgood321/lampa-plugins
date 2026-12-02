@@ -10,45 +10,18 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Verify calendar archive and platform coverage
+      - name: Inspect public structured premiere data
         run: |
           python3 - <<'PY'
-          import urllib.request as u, re, json, csv, io, html, concurrent.futures as cf
-          root='https://docs.google.com/spreadsheets/d/1pt2tAuJHFxNi0rkklNn6RSnroXVrB4QOVJR5pDVuyLE'
-          def fetch(url):
-              with u.urlopen(u.Request(url,headers={'User-Agent':'SURS-Premiere-Audit/1.0'}),timeout=15) as f:
-                  return f.read(2500000).decode('utf-8','replace')
-          def output(name, obj): print(name+' '+json.dumps(obj,ensure_ascii=False),flush=True)
-          def text(s): return re.sub(r'\s+',' ',html.unescape(re.sub(r'<[^>]+>',' ',s))).strip()
-          try:
-              body=fetch(root+'/htmlview')
-              tabs=re.findall(r'<(?:a|div)[^>]*(?:id=["\']sheet-button-(\d+)|href=["\'][^"\']*[?&]gid=(\d+))[^>]*>(.*?)</(?:a|div)>',body,re.S|re.I)
-              gids=set(re.findall(r'(?:[?&]|&amp;)gid=(\d+)',body))|set(re.findall(r'sheet-button-(\d+)',body))
-              output('SHEET_TABS',{'gids':sorted(gids),'tabs':[(a or b,text(c)[:120]) for a,b,c in tabs][:30],'title':re.findall(r'<title>(.*?)</title>',body)[:1]})
-              for gid in sorted(gids)[:12]:
-                  try:
-                      raw=fetch(root+'/export?format=csv&gid='+gid)
-                      rows=list(csv.reader(io.StringIO(raw)))
-                      key=lambda x:x.casefold()
-                      names=['Кинопоиск','Okko','Wink','Premier','Start','Kion','КИОН','Иви','Ivi']
-                      sample=[row[:6] for row in rows if any(t in ' '.join(row).casefold() for t in ['айда','тяжёлый люкс','тяжелый люкс','арсеньев','тайный город','сталин','очарованные','хутор','приговор'])]
-                      output('SHEET_TAB',{'gid':gid,'rows':len(rows)-1,'head':rows[:3],'tail':rows[-2:],'coverage':{n:sum(n.casefold() in ' '.join(r).casefold() for r in rows) for n in names},'samples':sample[:18]})
-                  except Exception as e: output('SHEET_ERROR',{'gid':gid,'error':str(e)})
-          except Exception as e: output('SHEET_ERROR',str(e))
-          urls={'telegram':'https://t.me/s/textortexel?q=%23%D0%9F%D1%80%D0%B8%D0%B2%D0%B5%D1%82%D0%A1%D1%82%D1%80%D0%B8%D0%BC%D0%B8%D0%BD%D0%B3%D0%B8','kinovoice_schedule':'https://kinovoice.com/schedule/','kinovoice_ru_series':'https://kinovoice.com/en/russian-series/'}
-          for slug in ['kinopoisk','okko','wink','premier','kion','start','ivi']:
-              urls['kg_'+slug]='https://kg-portal.ru/releases/tv/'+slug+'/2026/11/'
-          targets=['Айда','Тяжёлый люкс','Тяжелый люкс','Тайный город','Арсеньев','Сталин','Хутор','Очарованные','Полярный','Как приручить лису','Понаехавшие','Руки вверх','Коллекционер']
-          def probe(pair):
-              name,url=pair
+          import urllib.request as u, re, json, html
+          urls={'telegram':'https://t.me/s/textortexel?q=%23%D0%9F%D1%80%D0%B8%D0%B2%D0%B5%D1%82%D0%A1%D1%82%D1%80%D0%B8%D0%BC%D0%B8%D0%BD%D0%B3%D0%B8','kinovoice':'https://kinovoice.com/streaming/'}
+          for name,url in urls.items():
               try:
-                  s=text(fetch(url))
-                  sample={}
-                  for t in targets:
-                      i=s.casefold().find(t.casefold())
-                      if i>=0: sample[t]=s[max(0,i-35):i+len(t)+75]
-                  return {'source':name,'matches':sample,'platforms':{n:s.casefold().count(n.casefold()) for n in ['Кинопоиск','Okko','Wink','Premier','Start','Kion','КИОН','Иви','Ivi']}}
-              except Exception as e: return {'source':name,'error':str(e)}
-          with cf.ThreadPoolExecutor(max_workers=4) as pool:
-              for row in pool.map(probe,urls.items()): output('COVERAGE',row)
+                  with u.urlopen(u.Request(url,headers={'User-Agent':'SURS-Premiere-Audit/1.0'}),timeout=15) as f:
+                      body=f.read(2500000).decode('utf-8','replace')
+                      print('HTTP',name,f.status,f.url,len(body),flush=True)
+                  for marker in (['30.11','Тяжёлый люкс','Айда'] if name=='telegram' else ['Арсеньев','Тяжёлый люкс','Айда','application/ld+json']):
+                      i=body.find(marker)
+                      if i>=0: print('MARKUP',name,marker,json.dumps(body[max(0,i-1200):i+1800],ensure_ascii=False),flush=True)
+              except Exception as e: print('ERROR',name,str(e))
           PY
