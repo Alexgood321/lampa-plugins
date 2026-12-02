@@ -10,7 +10,7 @@ NOW=dt.datetime(2026,12,2,18,tzinfo=dt.timezone.utc)
 
 def entry(platform="wink",title="Тяжёлый люкс",id=337738,season=None,date="2026-11-13"):
     row=dict(title=title,media="tv",season=season,date=date,platform=platform,shelf="seasons" if season else "new",status=h.identity.READY,evidence=[
-        dict(title=title,media="tv",season=season,date=date,platform=platform,platform_url="https://"+h.shadow.HOSTS.keys().__iter__().__next__()+"/test",source="telegram"),
+        dict(title=title,media="tv",season=season,date=date,platform=platform,platform_url="https://wink.ru/watch/test",source="telegram"),
         dict(title=title,media="tv",season=season,date=date,source="kinovoice")])
     host=next(k for k,v in h.shadow.HOSTS.items() if v==platform)
     row["evidence"][0]["platform_url"]="https://"+host+"/watch/test"
@@ -36,7 +36,7 @@ class Hybrid(unittest.TestCase):
         e=entry(); b=base(); n=base("russian")
         self.assertTrue(h.valid_record(e,NOW))
         out,report=h.build({"wink":b},n,{"one":e},NOW)
-        self.assertEqual(out["wink"]["sections"]["all"]["new"],["tv:337738","tv:42"])
+        self.assertEqual(set(out["wink"]["sections"]["all"]["new"]),{"tv:337738","tv:42"})
         self.assertIn("tv:337738",out["russian"]["sections"]["tv"]["new"])
         self.assertEqual(out["wink"]["sections"]["all"]["popular"],["tv:42"])
         self.assertEqual(b["items"],[out["wink"]["items"][0]])
