@@ -91,20 +91,20 @@ def refresh(state,catalogs,api,now):
         except Exception as e:
             sources[name]={"status":"fail","error":str(e)[:200]}
     state["sources"]=sources
-    if not all(v["status"]=="ok" for v in sources.values()):
+    if sources.get("telegram",{}).get("status")!="ok":
         return entries,{"status":"source_fallback","sources":sources}
     candidates=shadow.classify(rows,now.date(),catalogs)
     # Explicit contradictory dates invalidate cached evidence; disappearance
     # from a rolling calendar alone is not proof of withdrawal.
     for row in candidates:
-        if row["status"]=="date_conflict":
+        if row["status"]=="date_conflict" and all(v["status"]=="ok" for v in sources.values()):
             entries.pop(record_key(row),None)
     # Official pages are optional, at most eight requests per cycle; back off
     # for a day on each failed platform. Never make official availability a
     # prerequisite for candidates confirmed by both independent calendars.
     official_status={};attempts=state.setdefault("official_attempts",{})
     budget=8
-    for row in candidates:
+    for row in sorted(candidates,key=lambda x:(x["status"]!=identity.READY,x["comparison"]!="missing_title")):
         if row["status"] not in (identity.READY,"single_source") or row["comparison"]=="exact_shelf_match" or row.get("season") not in (None,1): continue
         p=row["platform"]
         if budget<=0 or 0<=now.timestamp()-attempts.get(p,0)<86400: continue
@@ -146,7 +146,7 @@ def refresh(state,catalogs,api,now):
     counts={}
     for row in candidates:
         stage=row["status"]; counts[stage]=counts.get(stage,0)+1
-    return entries,{"status":"ok","sources":sources,"candidate_stages":counts,"official_sources":official_status,"official_requests":8-budget,"results":results}
+    return entries,{"status":"ok" if all(v["status"]=="ok" for v in sources.values()) else "partial_source_fallback","sources":sources,"candidate_stages":counts,"official_sources":official_status,"official_requests":8-budget,"results":results}
 
 def validate_overlay(base,out,now):
     # Reuse strict baseline validation, then validate each additional card
