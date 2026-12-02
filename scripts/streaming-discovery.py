@@ -830,6 +830,69 @@ def national_payload(usable,today,generated,source_updates,diagnostics):
              "lanes":diagnostics}
     return payload,summary
 
+def revalidate_legacy_card(card,details,slug,today):
+    """Recheck a previously observed platform premiere, not a new rights claim."""
+    if not isinstance(details,dict) or card.get("media_type") not in ("tv","movie"): return None
+    media=card["media_type"]
+    if str(card.get("id"))!=str(details.get("id")) or not card.get("id"): return None
+    old_titles={norm(card.get(k)) for k in ("title","name","original_title","original_name")} - {""}
+    new_titles={norm(details.get(k)) for k in ("title","name","original_title","original_name")} - {""}
+    field="first_air_date" if media=="tv" else "release_date"
+    if not old_titles & new_titles or not day(card.get(field)) or day(card[field])!=day(details.get(field)): return None
+    if russian_origin(details)!="tmdb_production_country" or not details.get("genres") or is_animation(details) or is_animation(card): return None
+    if media=="movie" and (number(details.get("runtime"))<40 or short(card)): return None
+    if slug not in SERVICES or SERVICES[slug][4]!="vod" or card.get("stream_platform")!=slug: return None
+    if "poiskkino" not in card.get("stream_sources",[]) or "poiskkino_watchability" not in card.get("stream_platform_evidence",[]): return None
+    if card.get("stream_new_evidence")!="poiskkino_digital" or card.get("stream_date")!=card.get("stream_digital_date") or not in_window(card.get("stream_date"),today): return None
+    if media=="movie" and ru_digital(details,today)!=day(card["stream_date"]): return None
+    if media=="tv" and day(details[field])>day(card["stream_date"]): return None
+    result=dict(card,stream_country_ru=True,stream_country_evidence="tmdb_production_country",stream_is_animation=False,stream_legacy_revalidated=True)
+    if media=="movie": result["stream_runtime"]=number(details["runtime"])
+    return result
+
+def recover_legacy_premieres(api,state,now):
+    """Bounded migration recovery; never extend historical availability TTL."""
+    report={"checked":0,"restored":0,"rejected":0,"expired":0,"pending":0,"by_service":{}}
+    pending=state.setdefault("legacy_premiere_pending",{})
+    seed=read(ROOT/"data"/"streaming-legacy-premieres.json",{})
+    if not state.get("legacy_seed_loaded"):
+        for slug,rows in seed.get("services",{}).items():
+            for c in rows:
+                if isinstance(c,dict) and c.get("id") and c.get("media_type"):
+                    pending.setdefault(slug+"|"+c["media_type"]+":"+str(c["id"]),{"slug":slug,"card":c})
+        state["legacy_seed_loaded"]=True
+    # Recover across services fairly and deduplicate TMDB detail requests.
+    checked={}
+    for k,item in sorted(list(pending.items()),key=lambda x:(x[1]["card"].get("stream_date",""),x[0]),reverse=True):
+        c=item["card"]; slug=item["slug"]
+        try: age=(now-dt.datetime.fromisoformat(c["stream_observed_at"])).total_seconds()
+        except (ValueError,TypeError,KeyError): age=10**9
+        if not 0<=age<=48*3600:
+            pending.pop(k,None);report["expired"]+=1;continue
+        if slug not in SERVICES or SERVICES[slug][4]!="vod":
+            pending.pop(k,None);report["rejected"]+=1;continue
+        identity=(c["media_type"],c["id"])
+        if identity not in checked:
+            if len(checked)>=64 or any(api.errors.get("tm:"+str(n),0) for n in (401,403,429)): continue
+            checked[identity]=api.tm("/"+identity[0]+"/"+str(identity[1]),[("append_to_response","release_dates")] if identity[0]=="movie" else [])
+        details=checked[identity]
+        if details is None: continue
+        report["checked"]+=1
+        restored=revalidate_legacy_card(c,details,slug,now.date())
+        pending.pop(k,None)
+        if not restored:
+            report["rejected"]+=1;continue
+        lanes=state.setdefault("lanes",{}).setdefault(slug,{})
+        # Separate lane per observation preserves each historical TTL.
+        at=c["stream_observed_at"]; label="legacy_revalidated:"+at
+        lane=lanes.setdefault(label,{"at":at,"cards":[]})
+        if not any(x["media_type"]==restored["media_type"] and x["id"]==restored["id"] for x in lane["cards"]):
+            lane["cards"].append(restored)
+        report["restored"]+=1
+        report["by_service"][slug]=report["by_service"].get(slug,0)+1
+    report["pending"]=len(pending)
+    return report
+
 def main():
     parser=argparse.ArgumentParser()
     parser.add_argument("--audit",action="store_true")
@@ -849,13 +912,21 @@ def main():
         state.pop("wide_slot",None)
         state.pop("sts_date",None)
         # Do not re-publish licensed imports from the previous unfiltered lanes.
-        for lanes in state.get("lanes",{}).values():
+        pending=state.setdefault("legacy_premiere_pending",{})
+        for slug,lanes in state.get("lanes",{}).items():
             for lane in lanes.values():
+                for c in lane.get("cards",[]):
+                    if not origin_verified(c) and c.get("id") and c.get("media_type"):
+                        old=dict(c,stream_observed_at=lane.get("at"))
+                        pending.setdefault(slug+"|"+c["media_type"]+":"+str(c["id"]),{"slug":slug,"card":old})
                 lane["cards"]=[c for c in lane.get("cards",[]) if origin_verified(c) and streaming_live_action(c)]
         state["quality_version"]=QUALITY_VERSION
-    if state.get("coverage_revision")!=1:
+    if state.get("coverage_revision")!=2:
         state.pop("slot",None)
-        state["coverage_revision"]=1
+        state["coverage_revision"]=2
+    recovery=recover_legacy_premieres(api,state,now) if not args.audit else {}
+    print("LEGACY_RECOVERY",json.dumps(recovery,ensure_ascii=False))
+    if recovery.get("restored"): state.pop("slot",None)
     national=build_russian_premieres(api,state,slot,args.audit)
     if not args.audit and state.get("slot")==slot:
         # A new national feed can be introduced without refetching streaming
@@ -1029,6 +1100,16 @@ def main():
             "platform_addition_dates_available":False}
         print("SERVICE",slug,json.dumps(manifest["services"][slug],ensure_ascii=False))
         validate_payload(payload)
+        # Keep a last known good nonempty snapshot on a total or new-lane failure.
+        if not args.audit and previous_file.get("quality_version")==QUALITY_VERSION:
+            try:
+                age=(now-dt.datetime.fromisoformat(previous_file["generated_at"])).total_seconds()
+                validate_payload(previous_file)
+                if 0<=age<=48*3600 and (not items and previous_file["items"] or not groups["all"]["new"] and previous_file["sections"]["all"]["new"]):
+                    print("BASELINE_FALLBACK",slug,flush=True)
+                    payload=previous_file
+                    manifest["services"][slug]=dict(manifest["services"][slug],count=len(payload["items"]),new=len(payload["sections"]["all"]["new"]),seasons=len(payload["sections"]["tv"]["seasons"]),source_updates=payload["source_updates"],baseline_fallback=True)
+            except (ValueError,TypeError,KeyError): pass
         if not args.audit:
             write(OUT/(slug+".json"),payload)
     # Newly validated platform premieres must appear in the general feed
@@ -1050,7 +1131,7 @@ def main():
         state["wide_slot"]=str(now.date())+":"+str(now.hour//12)
     api.refresh_quota()
     print("KP_QUOTA_END",json.dumps(api.quota_diagnostics(),ensure_ascii=False))
-    manifest["diagnostics"]={"kp_calls":api.kp_calls,"kp_daily_used":api.quota["used"] if api.quota else None,"kp_quota":api.quota_diagnostics(),"tmdb_calls":api.tm_calls,"errors":api.errors,"matched":len(resolved),"candidates":len(tasks),"matching_lanes":matching_lanes,"unmatched_samples":[{"kp_id":r["id"],"title":r.get("name"),"media":kind(r),"year":r.get("year"),"has_tmdb_id":bool((r.get("externalId") or {}).get("tmdb")),"has_imdb_id":bool((r.get("externalId") or {}).get("imdb"))} for k,r in tasks.items() if k not in resolved][:40]}
+    manifest["diagnostics"]={"legacy_recovery":recovery,"kp_calls":api.kp_calls,"kp_daily_used":api.quota["used"] if api.quota else None,"kp_quota":api.quota_diagnostics(),"tmdb_calls":api.tm_calls,"errors":api.errors,"matched":len(resolved),"candidates":len(tasks),"matching_lanes":matching_lanes,"unmatched_samples":[{"kp_id":r["id"],"title":r.get("name"),"media":kind(r),"year":r.get("year"),"has_tmdb_id":bool((r.get("externalId") or {}).get("tmdb")),"has_imdb_id":bool((r.get("externalId") or {}).get("imdb"))} for k,r in tasks.items() if k not in resolved][:40]}
     print("DIAGNOSTICS",json.dumps(manifest["diagnostics"]))
     if args.audit:
         write(ROOT/"streaming-discovery-audit.json",manifest)
