@@ -1,6 +1,6 @@
 /**
 * SURS Pro / Fixed & Configurable (Полный контроль над Главным экраном)
-* Версия: 4.0.43 (Hot Discovery 6.0 fresh data on upgrade)
+* Версия: 4.0.44 (Hot Discovery 6.0 fresh data on upgrade)
 * Релиз: сбалансированный рейтинг 8+ с порогами 300/150 голосов; диагностика глубины и отбора.
 *   - Нормализация карточек Trakt (извлечение show/movie/episode, замена {release_year} реальным годом, TMDB-постеры).
 *   - Прямые кнопки на строке: [ ▲ ] на 1 шаг выше, [ ▼ ] на 1 шаг ниже, [ ⤒ В топ ], [ ✓ Вкл ], [ ··· ].
@@ -229,6 +229,15 @@ function addPluginStyles() {
 if ($('#surs-fixed-styles').length) return;
 var style = $(`
             <style id="surs-fixed-styles">
+                .surs-project-badge {position:absolute;top:.42em;left:.42em;z-index:3;max-width:calc(100% - .84em);box-sizing:border-box;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border-radius:.32em;padding:.35em .5em;color:#fff;font-size:.57em;line-height:1.15;font-weight:700;letter-spacing:.015em;text-shadow:0 1px 2px #0005;pointer-events:none;box-shadow:0 1px 4px #0005;}
+                .surs-project-badge--original {background:#6b3ca6;}
+                .surs-project-badge--commissioned {background:#245d9c;}
+                .surs-project-badge--joint {background:#276b54;}
+                .surs-project-badge--exclusive {background:#8c6425;}
+                .surs-project-badge--premiere {background:#3b424d;}
+                .surs-project-badges-hidden .surs-project-badge {display:none!important;}
+                @media(max-width:600px){.surs-project-badge{font-size:.51em;padding:.35em .42em;top:.3em;left:.3em;max-width:calc(100% - .6em);}}
+
                 /* Скрытие стандартных надписей (год, заголовок) на компактных карточках */
                 .card--button-compact .card__title,
                 .card--button-compact .card__age,
@@ -1540,6 +1549,52 @@ function streamNewEvidence(c){
 var evidence=c.stream_new_evidence;
 return evidence==='poiskkino_digital'||evidence==='tmdb_ru_digital'||(c.media_type==='tv'&&evidence==='verified_tv_first_air');
 }
+
+
+var STREAM_PROJECT_EVIDENCE=[["tv:337070","ИИнга","start","original","https://start.ru/main/start-predstavlyaet-web"],["tv:318560","Айда!","start","original","https://start.ru/collection/originalnye-serialy-start"],["tv:295831","Хутор","start","original","https://start.ru/main/start-predstavlyaet-web"],["tv:299779","Олдскул","start","original","https://start.ru/collection/originalnye-serialy-start"],["tv:318354","Холод","start","original","https://start.ru/main/start-predstavlyaet-web"],["tv:318158","Красота","kion","original","https://kion.ru/podborka/mainKIONOriginals"],["tv:230568","Марик","kion","original","https://kion.ru/podborka/mainKIONOriginals"],["tv:318010","Полдень","okko","joint","https://www.kinometro.ru/news/show/name/iri_season2526_26092025"],["tv:318010","Полдень","kion","joint","https://www.kinometro.ru/news/show/name/iri_season2526_26092025"],["tv:301187","Искусство падения","okko","original","https://okko.tv/collection/series-setout"],["tv:337738","Тяжёлый люкс","wink","original","https://www.company.rt.ru/press/news/d480370/"],["tv:249720","Трудно быть богом","wink","original","https://www.company.rt.ru/press/news_project/d478993/"],["tv:321273","Горнолыжка","premier","joint","https://www.kinometro.ru/production/show/name/gornolyzhka_filming_19022026"],["tv:318558","Очарованные","kinopoisk","original","https://kinovoice.com/coming-soon/ocharovannye-serial/"],["tv:315035","Седьмой игрок","kinopoisk","original","https://www.kinobusiness.com/news/anton-lapenko-grigoriy-vernik-i-nikolay-fomenko-sygrayut-v-khokkeynom-dramedi-kinopoiska-sedmoy-igrok/"],["tv:318009","Тайный город","kinopoisk","premiere","https://www.kinopoisk.ru/media/article/4012814/"],["tv:337087","Арсеньев","okko","premiere","https://okko.tv/media/news/sostoyalas-premera-seriala-arsenev-s-evgeniem-mironovym"],["tv:301191","Полураспад","okko","premiere","https://okko.tv/media/news/v-okko-startoval-serial-poluraspad-s-annoi-mikhalkovoi-15-10-2026"],["tv:316083","Сталин","kion","premiere","https://blog.kion.ru/novosti/istoricheskaya-drama-stalin-vyjdet-na-kion-27-noyabrya"],["tv:318356","Околоточный","ivi","premiere","https://www.kinopoisk.ru/media/article/4013432/"]];
+var STREAM_PROJECT_LABELS={original:{text:'ORIGINAL',rank:5,description:'Оригинальный проект'},commissioned:{text:'ПО ЗАКАЗУ',rank:4,description:'Производство по заказу стриминга'},joint:{text:'СОВМЕСТНЫЙ',rank:3,description:'Совместное производство'},exclusive:{text:'ЭКСКЛЮЗИВ',rank:2,description:'Подтверждённая эксклюзивная премьера'},premiere:{text:'ПРЕМЬЕРА',rank:1,description:'Подтверждённая премьера на площадке'}};
+var STREAM_PROJECT_INDEX=Object.create(null);
+STREAM_PROJECT_EVIDENCE.forEach(function(e){STREAM_PROJECT_INDEX[e[0]+'@'+e[2]]=e;});
+function streamProjectNorm(s){return String(s||'').toLowerCase().replace(/ё/g,'е').replace(/[^a-zа-я0-9]/g,'');}
+function streamProjectSetting(name){
+try{var v=Lampa.Storage.get(name,true);return v!==false&&v!==0&&v!=='false'&&v!=='0';}catch(e){return true;}
+}
+function streamProjectRole(card,slug){
+if(!card||card.stream_platform!==slug)return null;
+var e=STREAM_PROJECT_INDEX[card.media_type+':'+card.id+'@'+slug];
+if(!e||!STREAM_PROJECT_LABELS[e[3]]||![card.title,card.name,card.original_name,card.original_title].some(function(t){return streamProjectNorm(t)===streamProjectNorm(e[1]);}))return null;
+return {kind:e[3],label:STREAM_PROJECT_LABELS[e[3]].text,rank:STREAM_PROJECT_LABELS[e[3]].rank,description:STREAM_PROJECT_LABELS[e[3]].description,source:e[4]};
+}
+function streamProjectBadgeVisibility(){
+try{document.documentElement.classList.toggle('surs-project-badges-hidden',!streamProjectSetting('surs_project_badges'));}catch(e){}
+}
+function streamProjectRender(instance,role){
+try{
+var node=instance&&instance.html;
+if(node&&node.jquery)node=node[0];
+if(!node||typeof node.querySelector!=='function')return;
+var view=node.querySelector('.card__view');
+if(!view)return;
+var old=view.querySelector('.surs-project-badge');
+if(!streamProjectSetting('surs_project_badges')){if(old&&old.parentNode)old.parentNode.removeChild(old);return;}
+var badge=old||document.createElement('span');
+badge.className='surs-project-badge surs-project-badge--'+role.kind;
+badge.textContent=role.label;
+badge.setAttribute('title',role.description);
+badge.setAttribute('aria-label',role.description);
+if(!old)view.appendChild(badge);
+}catch(e){}
+}
+function streamProjectDecorate(card,slug){
+var role=streamProjectRole(card,slug);
+if(!role||!streamProjectSetting('surs_project_badges'))return card;
+
+var out=Object.assign({},card),params=Object.assign({},card.params||{}),emit=Object.assign({},params.emit||{});
+var old=emit.onCreate;
+emit.onCreate=function(){if(typeof old==='function')old.apply(this,arguments);streamProjectRender(this,role);};
+params.emit=emit;out.params=params;
+return out;
+}
 function streamFeedRows(feed,media,lane){
 var cards=Object.create(null),dates=streamingDate(120);
 feed.items.forEach(function(c){
@@ -1556,11 +1611,13 @@ if(!streamNewEvidence(c))return false;
 if(c.media_type==='tv'&&c.first_air_date&&c.first_air_date>dates.end)return false;
 return true;
 }).sort(function(a,b){
-return String(b.stream_date).localeCompare(String(a.stream_date))||
+var ar=feed.kind==='vod'&&streamProjectSetting('surs_project_priority')?streamProjectRole(a,feed.service):null;
+var br=feed.kind==='vod'&&streamProjectSetting('surs_project_priority')?streamProjectRole(b,feed.service):null;
+return ((br&&br.rank>1?br.rank:0)-(ar&&ar.rank>1?ar.rank:0))||String(b.stream_date).localeCompare(String(a.stream_date))||
 (Number(b.stream_kp_votes)||Number(b.vote_count)||0)-(Number(a.stream_kp_votes)||Number(a.vote_count)||0);
 });
 }
-return rows;
+return feed.kind==='vod'?rows.map(function(c){return streamProjectDecorate(c,feed.service);}):rows;
 }
 function streamFeedTitle(slug,media,lane){
 if(slug==='russian')return media==='movie'?'Российские фильмы (Новинки)':media==='tv'?'Российские сериалы (Новинки)':'Российские новинки';
@@ -4753,7 +4810,7 @@ var baseUrl = window.__SURS_MAIN_SCRIPT_URL || '';
 var resolved = /\/surs\.js(?:[?#]|$)/.test(baseUrl);
 script.src = resolved ?
 baseUrl.replace(/\/surs\.js(?=[?#]|$)/, '/surs-editor.js') :
-'https://cdn.jsdelivr.net/gh/Alexgood321/lampa-plugins@main/surs-editor.js?v=4.0.43';
+'https://cdn.jsdelivr.net/gh/Alexgood321/lampa-plugins@main/surs-editor.js?v=4.0.44';
 script.async = true;
 var completed = false, timer;
 function done(error) {
@@ -5369,7 +5426,7 @@ var registered = {};
 ['SURS','SURS NEW','SURS RUS'].forEach(function(key) {
 registered[key] = !!sursOwnedSources && api[key] === sursOwnedSources[key];
 });
-return {version:'4.0.43', ready:!!window.plugin_surs_fixed_ready,
+return {version:'4.0.44', ready:!!window.plugin_surs_fixed_ready,
 registered:registered, selected:Lampa.Storage.get('source'),
 active:active && active.source || '', loader:record && record.source || '',
 state:record && record.state || 'NOT_OBSERVED', delivered_rows:record && record.rows || 0,
@@ -5417,6 +5474,7 @@ return;
 window.plugin_surs_fixed_starting = true;
 try {
 addPluginStyles();
+streamProjectBadgeVisibility();
 
 if (!sursEnsureSources()) throw new Error('SURS sources unavailable');
 
@@ -5511,6 +5569,17 @@ param: { type: 'title' },
 field: {
 name: 'Кнопки быстрого перехода'
 }
+});
+
+Lampa.SettingsApi.addParam({
+component:'surs',param:{name:'surs_project_badges',type:'trigger',default:true},
+field:{name:'Плашки проектов стримингов',description:'Original, по заказу, совместный проект, эксклюзив и премьера только при подтверждении'},
+onChange:function(){streamProjectBadgeVisibility();}
+});
+Lampa.SettingsApi.addParam({
+component:'surs',param:{name:'surs_project_priority',type:'trigger',default:true},
+field:{name:'Свои проекты первыми',description:'Приоритет подтверждённых проектов в новинках российских стримингов; применяется при повторном открытии'},
+onChange:function(){if(Lampa.Noty&&Lampa.Noty.show)Lampa.Noty.show('Порядок обновится при повторном открытии стриминга.');}
 });
 
 SURS_NAV_SETTINGS.forEach(function(option) {
@@ -5628,7 +5697,7 @@ window.SURS_PERFORMANCE.ready_at = Date.now();
 window.SURS_PERFORMANCE.init_ms = Date.now() - initStartedAt;
 scheduleSursBootRecovery();
 kp8PreloadEnabledSource();
-console.log('SURS Pro v4.0.43 (Hot Discovery 6.0) успешно инициализирован.');
+console.log('SURS Pro v4.0.44 (Hot Discovery 6.0) успешно инициализирован.');
 } catch(err) {
 console.error('[SURS] Ошибка запуска, повторная попытка:', err);
 if (window.surs_retry_count++ < 10) {
@@ -5660,7 +5729,7 @@ getDefaultSectionShelves: getDefaultSectionShelves,
 hotDiagnostics: function(){return window.SURS_PERFORMANCE.hot_us||{};},
 openHotDiagnostics: openHotDiagnostics,
 lifecycleDiagnostics: sursLifecycleDiagnostics,
-version: '4.0.43'
+version: '4.0.44'
 };
 
 
