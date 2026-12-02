@@ -1,6 +1,6 @@
 /**
 * SURS Pro / Fixed & Configurable (Полный контроль над Главным экраном)
-* Версия: 4.0.42 (Hot Discovery 6.0 fresh data on upgrade)
+* Версия: 4.0.43 (Hot Discovery 6.0 fresh data on upgrade)
 * Релиз: сбалансированный рейтинг 8+ с порогами 300/150 голосов; диагностика глубины и отбора.
 *   - Нормализация карточек Trakt (извлечение show/movie/episode, замена {release_year} реальным годом, TMDB-постеры).
 *   - Прямые кнопки на строке: [ ▲ ] на 1 шаг выше, [ ▼ ] на 1 шаг ниже, [ ⤒ В топ ], [ ✓ Вкл ], [ ··· ].
@@ -1420,7 +1420,7 @@ var STREAM_FEED_NAMES={kinopoisk:'Кинопоиск',premier:'Premier',start:'S
 var STREAM_FEED_SECTIONS={new:'Новинки',popular:'Популярное',rating:'По рейтингу',votes:'Самые оцениваемые',seasons:'Новые сезоны'};
 var STREAM_FEED_MEDIA={all:'Всё',movie:'Фильмы',tv:'Сериалы'};
 var STREAM_FEED_STORAGE='surs_streaming_discovery_v5',streamFeedMemory={},streamFeedWaiting={},streamFeedAttempt={};
-var STREAM_FEED_MAX_AGE=48*3600000,STREAM_FEED_TTL=30*60000;
+var STREAM_FEED_MAX_AGE=48*3600000,STREAM_FEED_TTL=10*60000;
 function streamRussianOrigin(c,filtered){
 if(!c)return null;
 var codes=(Array.isArray(c.origin_country)?c.origin_country:[]).concat(
@@ -4753,7 +4753,7 @@ var baseUrl = window.__SURS_MAIN_SCRIPT_URL || '';
 var resolved = /\/surs\.js(?:[?#]|$)/.test(baseUrl);
 script.src = resolved ?
 baseUrl.replace(/\/surs\.js(?=[?#]|$)/, '/surs-editor.js') :
-'https://cdn.jsdelivr.net/gh/Alexgood321/lampa-plugins@main/surs-editor.js?v=4.0.42';
+'https://cdn.jsdelivr.net/gh/Alexgood321/lampa-plugins@main/surs-editor.js?v=4.0.43';
 script.async = true;
 var completed = false, timer;
 function done(error) {
@@ -5369,7 +5369,7 @@ var registered = {};
 ['SURS','SURS NEW','SURS RUS'].forEach(function(key) {
 registered[key] = !!sursOwnedSources && api[key] === sursOwnedSources[key];
 });
-return {version:'4.0.42', ready:!!window.plugin_surs_fixed_ready,
+return {version:'4.0.43', ready:!!window.plugin_surs_fixed_ready,
 registered:registered, selected:Lampa.Storage.get('source'),
 active:active && active.source || '', loader:record && record.source || '',
 state:record && record.state || 'NOT_OBSERVED', delivered_rows:record && record.rows || 0,
@@ -5628,7 +5628,7 @@ window.SURS_PERFORMANCE.ready_at = Date.now();
 window.SURS_PERFORMANCE.init_ms = Date.now() - initStartedAt;
 scheduleSursBootRecovery();
 kp8PreloadEnabledSource();
-console.log('SURS Pro v4.0.42 (Hot Discovery 6.0) успешно инициализирован.');
+console.log('SURS Pro v4.0.43 (Hot Discovery 6.0) успешно инициализирован.');
 } catch(err) {
 console.error('[SURS] Ошибка запуска, повторная попытка:', err);
 if (window.surs_retry_count++ < 10) {
@@ -5660,7 +5660,7 @@ getDefaultSectionShelves: getDefaultSectionShelves,
 hotDiagnostics: function(){return window.SURS_PERFORMANCE.hot_us||{};},
 openHotDiagnostics: openHotDiagnostics,
 lifecycleDiagnostics: sursLifecycleDiagnostics,
-version: '4.0.42'
+version: '4.0.43'
 };
 
 
