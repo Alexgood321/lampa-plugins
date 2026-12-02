@@ -1,6 +1,6 @@
 /**
  * SURS Pro / Fixed & Configurable (Полный контроль над Главным экраном)
- * Версия: 4.0.44 (Hot Discovery 6.0 fresh data on upgrade)
+ * Версия: 4.0.45 (Hot Discovery 6.0 fresh data on upgrade)
  * Релиз: сбалансированный рейтинг 8+ с порогами 300/150 голосов; диагностика глубины и отбора.
  *   - Нормализация карточек Trakt (извлечение show/movie/episode, замена {release_year} реальным годом, TMDB-постеры).
  *   - Прямые кнопки на строке: [ ▲ ] на 1 шаг выше, [ ▼ ] на 1 шаг ниже, [ ⤒ В топ ], [ ✓ Вкл ], [ ··· ].
@@ -229,14 +229,15 @@
         if ($('#surs-fixed-styles').length) return;
         var style = $(`
             <style id="surs-fixed-styles">
-                .surs-project-badge {position:absolute;top:.42em;left:.42em;z-index:3;max-width:calc(100% - .84em);box-sizing:border-box;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border-radius:.32em;padding:.35em .5em;color:#fff;font-size:.57em;line-height:1.15;font-weight:700;letter-spacing:.015em;text-shadow:0 1px 2px #0005;pointer-events:none;box-shadow:0 1px 4px #0005;}
-                .surs-project-badge--original {background:#6b3ca6;}
-                .surs-project-badge--commissioned {background:#245d9c;}
-                .surs-project-badge--joint {background:#276b54;}
-                .surs-project-badge--exclusive {background:#8c6425;}
+                .surs-project-badge {position:absolute;top:.44em;right:.44em;z-index:3;max-width:76%;box-sizing:border-box;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border-radius:.28em;padding:.35em .52em;color:#fff;font-family:inherit;font-size:.80em;line-height:1.2;font-weight:600;letter-spacing:0;text-shadow:none;pointer-events:none;box-shadow:none;-webkit-transform:none;transform:none;}
+                .surs-project-badge--original {background:#62418e;}
+                .surs-project-badge--production {background:#37566b;}
+                .surs-project-badge--commissioned {background:#315c86;}
+                .surs-project-badge--joint {background:#2c6352;}
+                .surs-project-badge--exclusive {background:#80602c;}
                 .surs-project-badge--premiere {background:#3b424d;}
                 .surs-project-badges-hidden .surs-project-badge {display:none!important;}
-                @media(max-width:600px){.surs-project-badge{font-size:.51em;padding:.35em .42em;top:.3em;left:.3em;max-width:calc(100% - .6em);}}
+                @media(max-width:600px){.surs-project-badge{font-size:.72em;padding:.32em .45em;top:.38em;right:.38em;max-width:76%;}}
 
                 /* Скрытие стандартных надписей (год, заголовок) на компактных карточках */
                 .card--button-compact .card__title,
@@ -1552,7 +1553,7 @@ surs_new: '<svg fill="#ffffff" version="1.1" id="Capa_1" xmlns="http://www.w3.or
     // Streaming project badges: explicit editorial evidence, never inferred from watchability.
     // Keyed by typed TMDB identity + title + current platform. No external runtime requests.
     var STREAM_PROJECT_EVIDENCE=[["tv:337070","ИИнга","start","original","https://start.ru/main/start-predstavlyaet-web"],["tv:318560","Айда!","start","original","https://start.ru/collection/originalnye-serialy-start"],["tv:295831","Хутор","start","original","https://start.ru/main/start-predstavlyaet-web"],["tv:299779","Олдскул","start","original","https://start.ru/collection/originalnye-serialy-start"],["tv:318354","Холод","start","original","https://start.ru/main/start-predstavlyaet-web"],["tv:318158","Красота","kion","original","https://kion.ru/podborka/mainKIONOriginals"],["tv:230568","Марик","kion","original","https://kion.ru/podborka/mainKIONOriginals"],["tv:318010","Полдень","okko","joint","https://www.kinometro.ru/news/show/name/iri_season2526_26092025"],["tv:318010","Полдень","kion","joint","https://www.kinometro.ru/news/show/name/iri_season2526_26092025"],["tv:301187","Искусство падения","okko","original","https://okko.tv/collection/series-setout"],["tv:337738","Тяжёлый люкс","wink","original","https://www.company.rt.ru/press/news/d480370/"],["tv:249720","Трудно быть богом","wink","original","https://www.company.rt.ru/press/news_project/d478993/"],["tv:321273","Горнолыжка","premier","joint","https://www.kinometro.ru/production/show/name/gornolyzhka_filming_19022026"],["tv:318558","Очарованные","kinopoisk","original","https://kinovoice.com/coming-soon/ocharovannye-serial/"],["tv:315035","Седьмой игрок","kinopoisk","original","https://www.kinobusiness.com/news/anton-lapenko-grigoriy-vernik-i-nikolay-fomenko-sygrayut-v-khokkeynom-dramedi-kinopoiska-sedmoy-igrok/"],["tv:318009","Тайный город","kinopoisk","premiere","https://www.kinopoisk.ru/media/article/4012814/"],["tv:337087","Арсеньев","okko","premiere","https://okko.tv/media/news/sostoyalas-premera-seriala-arsenev-s-evgeniem-mironovym"],["tv:301191","Полураспад","okko","premiere","https://okko.tv/media/news/v-okko-startoval-serial-poluraspad-s-annoi-mikhalkovoi-15-10-2026"],["tv:316083","Сталин","kion","premiere","https://blog.kion.ru/novosti/istoricheskaya-drama-stalin-vyjdet-na-kion-27-noyabrya"],["tv:318356","Околоточный","ivi","premiere","https://www.kinopoisk.ru/media/article/4013432/"]];
-    var STREAM_PROJECT_LABELS={original:{text:'ORIGINAL',rank:5,description:'Оригинальный проект'},commissioned:{text:'ПО ЗАКАЗУ',rank:4,description:'Производство по заказу стриминга'},joint:{text:'СОВМЕСТНЫЙ',rank:3,description:'Совместное производство'},exclusive:{text:'ЭКСКЛЮЗИВ',rank:2,description:'Подтверждённая эксклюзивная премьера'},premiere:{text:'ПРЕМЬЕРА',rank:1,description:'Подтверждённая премьера на площадке'}};
+    var STREAM_PROJECT_LABELS={production:{text:'ПРОИЗВОДСТВО',rank:3,description:'Компания платформы указана среди производителей'},original:{text:'ORIGINAL',rank:5,description:'Оригинальный проект'},commissioned:{text:'ПО ЗАКАЗУ',rank:4,description:'Производство по заказу стриминга'},joint:{text:'СОВМЕСТНЫЙ',rank:3,description:'Совместное производство'},exclusive:{text:'ЭКСКЛЮЗИВ',rank:2,description:'Подтверждённая эксклюзивная премьера'},premiere:{text:'ПРЕМЬЕРА',rank:1,description:'Подтверждённая премьера на площадке'}};
     var STREAM_PROJECT_INDEX=Object.create(null);
     STREAM_PROJECT_EVIDENCE.forEach(function(e){STREAM_PROJECT_INDEX[e[0]+'@'+e[2]]=e;});
     function streamProjectNorm(s){return String(s||'').toLowerCase().replace(/ё/g,'е').replace(/[^a-zа-я0-9]/g,'');}
@@ -1561,9 +1562,20 @@ surs_new: '<svg fill="#ffffff" version="1.1" id="Capa_1" xmlns="http://www.w3.or
     }
     function streamProjectRole(card,slug){
         if(!card||card.stream_platform!==slug)return null;
-        var e=STREAM_PROJECT_INDEX[card.media_type+':'+card.id+'@'+slug];
-        if(!e||!STREAM_PROJECT_LABELS[e[3]]||![card.title,card.name,card.original_name,card.original_title].some(function(t){return streamProjectNorm(t)===streamProjectNorm(e[1]);}))return null;
-        return {kind:e[3],label:STREAM_PROJECT_LABELS[e[3]].text,rank:STREAM_PROJECT_LABELS[e[3]].rank,description:STREAM_PROJECT_LABELS[e[3]].description,source:e[4]};
+        var identity=card.media_type+':'+card.id;
+        var e=STREAM_PROJECT_INDEX[identity+'@'+slug],d=card.stream_project_role;
+        var names=[card.title,card.name,card.original_name,card.original_title];
+        var titleMatches=function(t){return !!streamProjectNorm(t)&&names.some(function(n){return streamProjectNorm(n)===streamProjectNorm(t);});};
+        var seed=e&&STREAM_PROJECT_LABELS[e[3]]&&titleMatches(e[1])?{kind:e[3],source:e[4]}:null;
+        var age=Date.now()/1000-Number(d&&d.checked_at);
+        var official=d&&d.kind==='original'&&d.evidence==='official_originals_collection'&&age<=7*86400;
+        var credits=d&&(d.kind==='production'||d.kind==='joint')&&d.evidence==='tmdb_production_credits'&&d.companies&&Array.isArray(d.companies[slug])&&d.companies[slug].length&&age<=14*86400;
+        var dynamic=d&&d.platform===slug&&d.identity===identity&&titleMatches(d.title)&&age>=-300&&typeof d.source==='string'&&d.source.indexOf('https://')===0&&(official||credits)?d:null;
+        // An explicitly verified commissioned/joint/original relationship is stronger than generic production credits.
+        var role=seed&&seed.kind!=='premiere'?seed:dynamic||seed;
+        if(!role||!STREAM_PROJECT_LABELS[role.kind])return null;
+        var label=STREAM_PROJECT_LABELS[role.kind];
+        return {kind:role.kind,label:label.text,rank:label.rank,description:label.description,source:role.source};
     }
     function streamProjectBadgeVisibility(){
         try{document.documentElement.classList.toggle('surs-project-badges-hidden',!streamProjectSetting('surs_project_badges'));}catch(e){}
@@ -1576,7 +1588,6 @@ surs_new: '<svg fill="#ffffff" version="1.1" id="Capa_1" xmlns="http://www.w3.or
             var view=node.querySelector('.card__view');
             if(!view)return;
             var old=view.querySelector('.surs-project-badge');
-            if(!streamProjectSetting('surs_project_badges')){if(old&&old.parentNode)old.parentNode.removeChild(old);return;}
             var badge=old||document.createElement('span');
             badge.className='surs-project-badge surs-project-badge--'+role.kind;
             badge.textContent=role.label;
@@ -1587,7 +1598,7 @@ surs_new: '<svg fill="#ffffff" version="1.1" id="Capa_1" xmlns="http://www.w3.or
     }
     function streamProjectDecorate(card,slug){
         var role=streamProjectRole(card,slug);
-        if(!role||!streamProjectSetting('surs_project_badges'))return card;
+        if(!role)return card;
         // Keep default Card modules, full details and playback. Clone params to avoid leaking a role to another platform.
         var out=Object.assign({},card),params=Object.assign({},card.params||{}),emit=Object.assign({},params.emit||{});
         var old=emit.onCreate;
@@ -4810,7 +4821,7 @@ surs_new: '<svg fill="#ffffff" version="1.1" id="Capa_1" xmlns="http://www.w3.or
         var resolved = /\/surs\.js(?:[?#]|$)/.test(baseUrl);
         script.src = resolved ?
             baseUrl.replace(/\/surs\.js(?=[?#]|$)/, '/surs-editor.js') :
-            'https://cdn.jsdelivr.net/gh/Alexgood321/lampa-plugins@main/surs-editor.js?v=4.0.44';
+            'https://cdn.jsdelivr.net/gh/Alexgood321/lampa-plugins@main/surs-editor.js?v=4.0.45';
         script.async = true;
         var completed = false, timer;
         function done(error) {
@@ -5426,7 +5437,7 @@ surs_new: '<svg fill="#ffffff" version="1.1" id="Capa_1" xmlns="http://www.w3.or
         ['SURS','SURS NEW','SURS RUS'].forEach(function(key) {
             registered[key] = !!sursOwnedSources && api[key] === sursOwnedSources[key];
         });
-        return {version:'4.0.44', ready:!!window.plugin_surs_fixed_ready,
+        return {version:'4.0.45', ready:!!window.plugin_surs_fixed_ready,
             registered:registered, selected:Lampa.Storage.get('source'),
             active:active && active.source || '', loader:record && record.source || '',
             state:record && record.state || 'NOT_OBSERVED', delivered_rows:record && record.rows || 0,
@@ -5573,7 +5584,7 @@ surs_new: '<svg fill="#ffffff" version="1.1" id="Capa_1" xmlns="http://www.w3.or
 
             Lampa.SettingsApi.addParam({
                 component:'surs',param:{name:'surs_project_badges',type:'trigger',default:true},
-                field:{name:'Плашки проектов стримингов',description:'Original, по заказу, совместный проект, эксклюзив и премьера только при подтверждении'},
+                field:{name:'Плашки проектов стримингов',description:'Оригинал, производство, совместный проект, заказ и премьера только при подтверждении'},
                 onChange:function(){streamProjectBadgeVisibility();}
             });
             Lampa.SettingsApi.addParam({
@@ -5697,7 +5708,7 @@ surs_new: '<svg fill="#ffffff" version="1.1" id="Capa_1" xmlns="http://www.w3.or
             window.SURS_PERFORMANCE.init_ms = Date.now() - initStartedAt;
             scheduleSursBootRecovery();
             kp8PreloadEnabledSource();
-            console.log('SURS Pro v4.0.44 (Hot Discovery 6.0) успешно инициализирован.');
+            console.log('SURS Pro v4.0.45 (Hot Discovery 6.0) успешно инициализирован.');
         } catch(err) {
             console.error('[SURS] Ошибка запуска, повторная попытка:', err);
             if (window.surs_retry_count++ < 10) {
@@ -5729,7 +5740,7 @@ surs_new: '<svg fill="#ffffff" version="1.1" id="Capa_1" xmlns="http://www.w3.or
         hotDiagnostics: function(){return window.SURS_PERFORMANCE.hot_us||{};},
         openHotDiagnostics: openHotDiagnostics,
         lifecycleDiagnostics: sursLifecycleDiagnostics,
-        version: '4.0.44'
+        version: '4.0.45'
     };
 
     // Запуск плагина с поддержкой как ранней, так и поздней загрузки
