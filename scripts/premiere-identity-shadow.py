@@ -69,11 +69,11 @@ def details_check(api,row,details,today):
             if len(listed)!=1 or sd.day(listed[0].get("air_date"))!=date: return None,"season_date_unconfirmed"
             # Exact season endpoint verifies that at least one episode has aired.
             se=api.tm(f"/tv/{details['id']}/season/{season}")
-            if not se or not any((d:=sd.day(e.get("air_date"))) and d<=today for e in se.get("episodes",[])): return None,"season_episode_unconfirmed"
+            if not se or not any((d:=sd.day(e.get("air_date"))) and date<=d<=today for e in se.get("episodes",[])): return None,"season_episode_unconfirmed"
         else:
             if original!=date: return None,"first_air_date_conflict"
             se=api.tm(f"/tv/{details['id']}/season/1")
-            if not se or not any((d:=sd.day(e.get("air_date"))) and d<=today for e in se.get("episodes",[])): return None,"first_episode_unconfirmed"
+            if not se or not any((d:=sd.day(e.get("air_date"))) and date<=d<=today for e in se.get("episodes",[])): return None,"first_episode_unconfirmed"
     else:
         if sd.number(details.get("runtime"))<40: return None,"short_or_unknown_runtime"
         # Require an actual Russian digital-release date, not just a cinema date.
@@ -148,7 +148,7 @@ def union_preview(base,additions,today):
         for lane in target:
             if k not in lane: lane.append(k)
             lane.sort(key=lambda x:(by[x].get(field) or "",sd.votes(by[x])),reverse=True)
-        result.append({"title":row["title"],"status":"added","id":card["id"],"shelf":shelf})
+        result.append({"title":row["title"],"status":"added","id":card["id"],"media":card["media_type"],"shelf":shelf})
     assert set(ref(c) for c in base["items"])<=set(by)
     for m,lanes in base["sections"].items():
         for lane,keys in lanes.items():
@@ -182,9 +182,9 @@ def national_preview(base,previews,results,today):
     by={ref(c):c for c in out["items"]}
     added=[]
     for p,preview in sorted(previews.items()):
-        accepted={x["id"] for x in results["services"][p]["changes"] if x.get("status")=="added" and x.get("shelf")=="new"}
+        accepted={(x["media"],x["id"]) for x in results["services"][p]["changes"] if x.get("status")=="added" and x.get("shelf")=="new"}
         for c in preview["items"]:
-            if c["id"] not in accepted or c.get("stream_new_evidence")!="independent_calendar_release":
+            if (c["media_type"],c["id"]) not in accepted or c.get("stream_new_evidence")!="independent_calendar_release":
                 continue
             k=ref(c)
             if k in by:
