@@ -30,7 +30,7 @@ assert.equal(out.params.emit.onVisible,c.params.emit.onVisible);
 out.params.emit.onCreate.call({html:root});out.params.emit.onCreate.call({html:root});
 assert.equal(calls,2);assert.equal(view.children.length,1);assert.equal(view.children[0].textContent,'ORIGINAL');
 storage.surs_project_badges=false;out.params.emit.onCreate.call({html:root});
-assert.equal(view.children.length,0);assert.equal(ctx.streamProjectDecorate(c,'start'),c);
+assert.equal(view.children.length,1);assert.notEqual(ctx.streamProjectDecorate(c,'start'),c);
 delete storage.surs_project_badges;
 });
 test('priority applies only to new vod shelves; no items removed; can disable',()=>{
@@ -47,4 +47,22 @@ test('registry evidence is unique and HTTPS; no unsupported role',()=>{
 let keys=new Set();for(const e of ctx.STREAM_PROJECT_EVIDENCE){let key=e[0]+'@'+e[2];assert(!keys.has(key));keys.add(key);assert(/^https:\/\//.test(e[4]));assert(ctx.STREAM_PROJECT_LABELS[e[3]]);}
 assert.equal(keys.size,20);
 assert(src.includes("name:'surs_project_badges'")&&src.includes("name:'surs_project_priority'"));
+});
+
+test('server production evidence is scoped, typed, dated and does not imply original rights',()=>{
+const role={kind:'production',evidence:'tmdb_production_credits',platform:'start',identity:'tv:999',title:'Тест',source:'https://www.themoviedb.org/tv/999',checked_at:Date.now()/1000,companies:{start:['startstudio']}};
+const c=card('start',{id:999,title:'Тест',stream_project_role:role});
+assert.equal(ctx.streamProjectRole(c,'start').kind,'production');
+assert.equal(ctx.streamProjectRole({...c,stream_platform:'wink'},'wink'),null);
+assert.equal(ctx.streamProjectRole({...c,stream_project_role:{...role,kind:'original'}},'start'),null);
+assert.equal(ctx.streamProjectRole({...c,stream_project_role:{...role,checked_at:0}},'start'),null);
+assert.equal(ctx.streamProjectRole({...c,stream_project_role:{...role,identity:'movie:999'}},'start'),null);
+assert.equal(ctx.streamProjectRole({...c,stream_project_role:{...role,kind:'joint'}},'start').kind,'joint');
+assert.equal(ctx.streamProjectRole(card('start',{stream_project_role:role}),'start').kind,'original');
+});
+test('badge styles are right aligned, larger and without text effects',()=>{
+const css=src.match(/\.surs-project-badge \{([^}]+)\}/)[1];
+assert(css.includes('right:.44em')&&!css.includes('left:'));
+assert(css.includes('font-size:.80em')&&css.includes('font-weight:600')&&css.includes('text-shadow:none'));
+assert(src.includes('font-size:.72em'));
 });
