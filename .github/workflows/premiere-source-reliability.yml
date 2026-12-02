@@ -5,12 +5,16 @@ on:
       - '.github/workflows/premiere-source-reliability.yml'
       - 'scripts/premiere-discovery-shadow.py'
       - 'tests/test_premiere_discovery_shadow.py'
+      - 'scripts/premiere-identity-shadow.py'
+      - 'tests/test_premiere_identity_shadow.py'
   push:
     branches: [main]
     paths:
       - '.github/workflows/premiere-source-reliability.yml'
       - 'scripts/premiere-discovery-shadow.py'
       - 'tests/test_premiere_discovery_shadow.py'
+      - 'scripts/premiere-identity-shadow.py'
+      - 'tests/test_premiere_identity_shadow.py'
   schedule:
     - cron: '27 3,15 * * *'
   workflow_dispatch:
@@ -22,16 +26,25 @@ concurrency:
 jobs:
   audit:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - run: python3 -m unittest discover -s tests -p test_premiere_discovery_shadow.py
+      - run: python3 -m unittest discover -s tests -p test_premiere_identity_shadow.py
       - name: Validate independent premiere sources (shadow only)
         run: python3 scripts/premiere-discovery-shadow.py --out premiere-shadow.json
+      - name: Verify release identity and generate isolated previews
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        env:
+          TMDB_READ_ACCESS_TOKEN: ${{ secrets.TMDB_READ_ACCESS_TOKEN }}
+          TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
+        run: python3 scripts/premiere-identity-shadow.py --input premiere-shadow.json --out premiere-identity-preview
       - name: Save audit result
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: premiere-shadow
-          path: premiere-shadow.json
+          path: |
+            premiere-shadow.json
+            premiere-identity-preview/
           retention-days: 30
