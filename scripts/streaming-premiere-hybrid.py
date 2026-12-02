@@ -6,6 +6,8 @@ import importlib.util
 import json
 import re
 import html
+import urllib.request
+from urllib.parse import urlparse
 from pathlib import Path
 
 ROOT=Path(__file__).resolve().parents[1]
@@ -40,6 +42,40 @@ def valid_record(entry,now):
 def record_key(row):
     return "|".join((row["platform"],row["media"],shadow.norm(row["title"]),str(row.get("season") or 1)))
 
+def official_page(row,url):
+    """Read only a directly linked official title page. No challenge bypass."""
+    if row.get("season") not in (None,1) or shadow.platform(url)!=row["platform"]:
+        return None
+    with urllib.request.urlopen(urllib.request.Request(url,headers={"User-Agent":"SURS-Premiere-Audit/1.0","Accept":"text/html"}),timeout=6) as res:
+        raw=res.read(2500001)
+        if res.status!=200 or len(raw)>2500000 or shadow.platform(res.url)!=row["platform"]:
+            raise ValueError("invalid official response")
+    body=raw.decode("utf-8","replace")
+    if re.search(r'<title[^>]*>[^<]*(?:captcha|just a moment|access denied|проверка браузера|геоблокировка)|id=["\x27](?:captcha|challenge-form)|smartcaptcha-container|cf-chl-',body,re.I):
+        raise ValueError("official challenge")
+    return official_record(row,url,body)
+
+def official_record(row,url,body):
+    """Require title/type/year and explicit dated platform-premiere text."""
+    if shadow.platform(url)!=row["platform"] or row.get("season") not in (None,1): return None
+    heading=re.search(r"<h1\b[^>]*>(.*?)</h1>",body,re.I|re.S)
+    if not heading: return None
+    h=shadow.plain(heading.group(1))
+    date=shadow.exact_date(row["date"])
+    if not date: return None
+    # The exact title must precede the first parenthesis (not appear in a recommendation).
+    title=re.split(r"\s*\(",h,maxsplit=1)[0].strip()
+    if shadow.norm(title)!=shadow.norm(row["title"]): return None
+    typeword="сериал" if row["media"]=="tv" else "фильм"
+    if not re.search(r"\b"+typeword+r"\b",h,re.I) or not re.search(r"\b"+str(date.year)+r"\b",h): return None
+    clean=re.sub(r"<(?:script|style|noscript)\b[^>]*>.*?</(?:script|style|noscript)>"," ",body,flags=re.I|re.S)
+    text=html.unescape(re.sub(r"<[^>]+>"," ",clean))
+    text=re.sub(r"\s+"," ",text).casefold().replace("ё","е")
+    # Explicit release date, not just a broadcast date in a schedule.
+    phrase=r"дата\s+(?:выхода\s+)?премьеры\s*[:—–\-]?\s*"+str(date.day)+r"\s+"+shadow.MONTHS[date.month-1]+r"\b"
+    if not re.search(phrase,text): return None
+    return {"source":"official_platform","platform":row["platform"],"title":row["title"],"media":row["media"],"season":row.get("season"),"date":row["date"],"date_kind":"official_platform_release","verification":"explicit_platform_premiere","evidence_url":url}
+
 def refresh(state,catalogs,api,now):
     entries={k:v for k,v in state.get("entries",{}).items() if valid_record(v,now)}
     if 0<=now.timestamp()-state.get("attempt",0)<INTERVAL:
@@ -63,6 +99,29 @@ def refresh(state,catalogs,api,now):
     for row in candidates:
         if row["status"]=="date_conflict":
             entries.pop(record_key(row),None)
+    # Official pages are optional, at most eight requests per cycle; back off
+    # for a day on each failed platform. Never make official availability a
+    # prerequisite for candidates confirmed by both independent calendars.
+    official_status={};attempts=state.setdefault("official_attempts",{})
+    budget=8
+    for row in candidates:
+        if row["status"] not in (identity.READY,"single_source") or row["comparison"]=="exact_shelf_match" or row.get("season") not in (None,1): continue
+        p=row["platform"]
+        if budget<=0 or 0<=now.timestamp()-attempts.get(p,0)<86400: continue
+        t=next((x for x in row["evidence"] if x.get("source")=="telegram" and x.get("platform_url")),None)
+        if not t: continue
+        budget-=1
+        try:
+            e=official_page(row,t["platform_url"])
+            if e:
+                row["evidence"].append(e)
+                row["status"]=identity.READY
+                official_status[p]="verified"
+            else:
+                official_status.setdefault(p,"no_explicit_premiere")
+        except Exception as exc:
+            attempts[p]=now.timestamp()
+            official_status[p]="unavailable:"+str(getattr(exc,"code",type(exc).__name__))
     results=[]
     for row in candidates:
         if row["status"]!=identity.READY: continue
@@ -87,7 +146,7 @@ def refresh(state,catalogs,api,now):
     counts={}
     for row in candidates:
         stage=row["status"]; counts[stage]=counts.get(stage,0)+1
-    return entries,{"status":"ok","sources":sources,"candidate_stages":counts,"results":results}
+    return entries,{"status":"ok","sources":sources,"candidate_stages":counts,"official_sources":official_status,"official_requests":8-budget,"results":results}
 
 def validate_overlay(base,out,now):
     # Reuse strict baseline validation, then validate each additional card
