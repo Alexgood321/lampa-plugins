@@ -265,5 +265,45 @@ class Streaming(unittest.TestCase):
         self.assertEqual(groups["tv"]["new"],[])
         self.assertEqual(groups["tv"]["seasons"],["tv:8"])
 
+
+class LegacyRecovery(unittest.TestCase):
+    def setUp(self):
+        self.now=dt.datetime(2026,12,2,18,tzinfo=dt.timezone.utc)
+        self.card={"id":123,"media_type":"tv","type":"tv","source":"tmdb","title":"Тестовый сериал","name":"Тестовый сериал","poster_path":"/test.jpg","first_air_date":"2026-11-13","stream_date":"2026-11-13","stream_digital_date":"2026-11-13","stream_sources":["poiskkino"],"stream_platform":"wink","stream_platform_evidence":["poiskkino_watchability"],"stream_new_evidence":"poiskkino_digital","stream_observed_at":"2026-12-01T10:00:00+00:00"}
+        self.details={"id":123,"name":"Тестовый сериал","first_air_date":"2026-11-13","origin_country":["RU"],"genres":[{"id":18}]}
+    def test_missing_country_revalidated_and_added_to_new(self):
+        c=sd.revalidate_legacy_card(self.card,self.details,"wink",self.now.date())
+        self.assertIsNotNone(c)
+        self.assertTrue(sd.origin_verified(c))
+        self.assertTrue(sd.streaming_live_action(c))
+        self.assertIn("tv:123",sd.sections([c],self.now.date(),"vod")["tv"]["new"])
+        self.assertEqual(self.card.get("stream_country_ru"),None)
+    def test_reject_foreign_animation_unknown_country_wrong_identity(self):
+        for d in (dict(self.details,origin_country=["US"]),dict(self.details,origin_country=[]),dict(self.details,genres=[{"id":16}]),dict(self.details,id=124)):
+            self.assertIsNone(sd.revalidate_legacy_card(self.card,d,"wink",self.now.date()))
+        self.assertIsNone(sd.revalidate_legacy_card(self.card,self.details,"start",self.now.date()))
+    def test_short_movie_rejected(self):
+        c=dict(self.card,media_type="movie",type="movie",release_date="2026-11-13")
+        d=dict(self.details,title=self.card["title"],release_date="2026-11-13",runtime=20)
+        self.assertIsNone(sd.revalidate_legacy_card(c,d,"wink",self.now.date()))
+    def test_recovery_preserves_original_observation_and_deduplicates(self):
+        class Fake:
+            errors={}
+            def tm(fake,path,params): return self.details
+        state={}
+        with patch.object(sd,"read",return_value={"services":{"wink":[self.card,self.card]}}):
+            report=sd.recover_legacy_premieres(Fake(),state,self.now)
+            sd.recover_legacy_premieres(Fake(),state,self.now)
+        self.assertEqual(report["restored"],1)
+        lane=next(iter(state["lanes"]["wink"].values()))
+        self.assertEqual(lane["at"],self.card["stream_observed_at"])
+        self.assertEqual(len(lane["cards"]),1)
+    def test_expired_history_does_not_restore(self):
+        state={}
+        with patch.object(sd,"read",return_value={"services":{"wink":[self.card]}}):
+            report=sd.recover_legacy_premieres(None,state,self.now+dt.timedelta(days=3))
+        self.assertEqual(report["expired"],1)
+        self.assertEqual(report["restored"],0)
+
 if __name__=="__main__":
     unittest.main()
