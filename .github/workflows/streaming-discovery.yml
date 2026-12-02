@@ -13,6 +13,11 @@ on:
       - .github/workflows/streaming-discovery.yml
   schedule:
     - cron: '43 */2 * * *'
+    - cron: '13 0-23/2 * * *'
+  workflow_run:
+    workflows: ["SURS Hot Discovery builder", "SURS Hot Documentary builder", "Verify and reconcile SURS My Store catalog"]
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
@@ -28,7 +33,7 @@ jobs:
       - uses: actions/checkout@v4
       - run: python3 -m unittest discover -s tests -p test_streaming_discovery.py
   publish:
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && (github.event_name != 'workflow_run' || (github.event.workflow_run.head_repository.full_name == github.repository && github.event.workflow_run.event == 'schedule'))
     permissions:
       contents: write
     runs-on: ubuntu-latest
@@ -37,14 +42,37 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: main
-      - run: python3 -m unittest discover -s tests -p test_streaming_discovery.py
+      - name: Check whether scheduled refresh is due
+        id: freshness
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          python3 - <<'PY'
+          import datetime as dt, json, os
+          now = dt.datetime.now(dt.timezone.utc)
+          due = True
+          if os.environ["EVENT"] in ("schedule", "workflow_run"):
+              try:
+                  with open("data/streaming-discovery/manifest.json") as f:
+                      generated = dt.datetime.fromisoformat(json.load(f)["generated_at"])
+                  due = (now - generated).total_seconds() >= 0 and (now.date(), now.hour // 2) != (generated.date(), generated.hour // 2)
+              except (OSError, ValueError, KeyError, TypeError):
+                  pass
+          with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+              print("due=" + str(due).lower(), file=out)
+          print("Streaming refresh due:", due)
+          PY
+      - if: steps.freshness.outputs.due == 'true'
+        run: python3 -m unittest discover -s tests -p test_streaming_discovery.py
       - name: Generate catalog snapshots
+        if: steps.freshness.outputs.due == 'true'
         env:
           POISKKINO_API_KEY: ${{ secrets.POISKKINO_API_KEY }}
           TMDB_READ_ACCESS_TOKEN: ${{ secrets.TMDB_READ_ACCESS_TOKEN }}
           TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
         run: python3 scripts/streaming-discovery.py
       - name: Publish only generated streaming data
+        if: steps.freshness.outputs.due == 'true'
         run: |
           set -euo pipefail
           git config user.name 'github-actions[bot]'
