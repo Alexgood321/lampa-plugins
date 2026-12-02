@@ -1,119 +1,37 @@
 name: SURS Premiere Source Reliability
 on:
   pull_request:
-    paths: ['.github/workflows/premiere-source-reliability.yml']
+    paths:
+      - '.github/workflows/premiere-source-reliability.yml'
+      - 'scripts/premiere-discovery-shadow.py'
+      - 'tests/test_premiere_discovery_shadow.py'
   push:
     branches: [main]
-    paths: ['.github/workflows/premiere-source-reliability.yml']
+    paths:
+      - '.github/workflows/premiere-source-reliability.yml'
+      - 'scripts/premiere-discovery-shadow.py'
+      - 'tests/test_premiere_discovery_shadow.py'
   schedule:
     - cron: '27 3,15 * * *'
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: premiere-source-reliability
+  group: premiere-source-reliability-${{ github.event_name == 'pull_request' && github.event.pull_request.number || 'main' }}
   cancel-in-progress: false
 jobs:
   audit:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
+      - uses: actions/checkout@v4
+      - run: python3 -m unittest discover -s tests -p test_premiere_discovery_shadow.py
       - name: Validate independent premiere sources (shadow only)
-        run: |
-          python3 - <<'PY'
-          import datetime as dt, html, json, re, time
-          import urllib.request as u
-          from urllib.parse import urlparse
-          now=dt.datetime.now(dt.timezone.utc)
-          today=now.date()
-          urls={
-              "telegram":"https://t.me/s/textortexel?q=%23%D0%9F%D1%80%D0%B8%D0%B2%D0%B5%D1%82%D0%A1%D1%82%D1%80%D0%B8%D0%BC%D0%B8%D0%BD%D0%B3%D0%B8",
-              "kinovoice":"https://kinovoice.com/streaming/"
-          }
-          hosts={"kinopoisk.ru":"kinopoisk","premier.one":"premier","start.ru":"start","ivi.ru":"ivi","okko.tv":"okko","kion.ru":"kion","wink.ru":"wink"}
-          months="января февраля марта апреля мая июня июля августа сентября октября ноября декабря".split()
-          def clean(s):
-              return html.unescape(re.sub(r"<[^>]+>","",s)).strip()
-          def norm(s):
-              return re.sub(r"\W+","",s.casefold().replace("ё","е"))
-          def platform(link):
-              host=urlparse(html.unescape(link)).hostname or ""
-              return next((v for k,v in hosts.items() if host==k or host.endswith("."+k)),None)
-          def fetch(url):
-              started=time.monotonic()
-              with u.urlopen(u.Request(url,headers={"User-Agent":"SURS-Premiere-Audit/1.0","Accept":"text/html"}),timeout=15) as f:
-                  raw=f.read(2500001)
-                  if f.status!=200 or len(raw)>2500000 or urlparse(f.url).hostname!=urlparse(url).hostname:
-                      raise ValueError("unexpected status, redirect or size")
-                  body=raw.decode("utf-8","replace")
-                  if re.search(r'<title[^>]*>[^<]*(?:captcha|just a moment|access denied|проверка браузера|геоблокировка)|id=["\x27](?:captcha|challenge-form)|smartcaptcha-container|cf-chl-',body,re.I):
-                      raise ValueError("challenge or block page")
-                  return body,round(time.monotonic()-started,2)
-          def telegram(body):
-              rows=[]; stamps=[]; posts=0
-              for m in re.finditer(r'<div class="tgme_widget_message_text[^"]*"[^>]*>(.*?)</div>',body,re.S):
-                  block=m.group(1)
-                  if "#ПриветСтриминги" not in block or "цифровые релизы" not in clean(block).casefold(): continue
-                  stamp=re.search(r'<time datetime="([^"]+)"',body[m.end():m.end()+5000])
-                  if not stamp: continue
-                  published=dt.datetime.fromisoformat(stamp.group(1)).date()
-                  stamps.append(published); posts+=1
-                  date=None
-                  for piece in re.split(r'<br\s*/?>',block,flags=re.I):
-                      txt=clean(piece)
-                      heading=re.search(r'✦\s*(\d{1,2})\s+('+"|".join(months)+r')',txt,re.I)
-                      if heading:
-                          mo=months.index(heading.group(2).lower())+1
-                          dates=[]
-                          for y in (published.year-1,published.year,published.year+1):
-                              try: dates.append(dt.date(y,mo,int(heading.group(1))))
-                              except ValueError: pass
-                          date=min(dates,key=lambda d:abs((d-published).days)) if dates else None
-                      title=re.search(r'«([^»]+)»',txt)
-                      if not date or not title or not re.search(r'\b(?:фильм|сериал)\b',txt,re.I): continue
-                      if abs((date-published).days)>14: continue
-                      for p in set(platform(x) for x in re.findall(r'href="([^"]+)"',piece))-{None}:
-                          rows.append((title.group(1),date.isoformat(),p))
-              rows=sorted(set(rows))
-              latest=max(stamps,default=None)
-              if not rows or not latest: raise ValueError("no valid calendar records")
-              age=(today-latest).days
-              if not 0<=age<=10: raise ValueError("latest calendar post stale: "+str(age))
-              return {"records":len(rows),"posts":posts,"latest_post":str(latest),"age_days":age,"platforms":{p:sum(r[2]==p for r in rows) for p in hosts.values()},"released_last_45d":sum(0<=(today-dt.date.fromisoformat(r[1])).days<=45 for r in rows),"samples":[list(r) for r in rows if norm(r[0]) in ("айда","тяжелыйлюкс","тайныйгород","хутор","очарованные")]}
-          def kinovoice(body):
-              rows=[]
-              for m in re.finditer(r'<article\b([^>]*)>(.*?)</article>',body,re.S):
-                  attrs=dict(re.findall(r'([\w-]+)="([^"]*)"',m.group(1)))
-                  if attrs.get("data-market")!="ru" or attrs.get("data-kind") not in ("tv","movie"): continue
-                  try: date=dt.date.fromisoformat(attrs.get("data-release",""))
-                  except ValueError: continue
-                  title=re.search(r'<p class="poster-title">(.*?)</p>',m.group(2),re.S)
-                  if not title: continue
-                  rows.append((clean(title.group(1)),date.isoformat(),attrs["data-kind"]))
-              rows=sorted(set(rows))
-              stamp=re.search(r'<meta property="article:modified_time" content="([^"]+)"',body)
-              if not rows or not stamp: raise ValueError("no valid structured calendar records")
-              modified=dt.datetime.fromisoformat(stamp.group(1).replace("Z","+00:00")).date()
-              age=(today-modified).days
-              if not 0<=age<=7: raise ValueError("calendar stale: "+str(age))
-              recent=[r for r in rows if 0<=(today-dt.date.fromisoformat(r[1])).days<=45]
-              if not recent: raise ValueError("no recent Russian releases")
-              return {"records":len(rows),"latest_update":str(modified),"age_days":age,"released_last_45d":len(recent),"future":sum(dt.date.fromisoformat(r[1])>today for r in rows),"samples":[list(r) for r in rows if norm(r[0]) in ("айда","тяжелыйлюкс","тайныйгород","арсеньев","сталин","очарованные")]}
-          report={"checked_at":now.isoformat(),"sources":{},"production_changes":False}
-          for name,url in urls.items():
-              try:
-                  body,seconds=fetch(url)
-                  report["sources"][name]={"status":"ok","http":200,"seconds":seconds,**globals()[name](body)}
-              except Exception as e:
-                  report["sources"][name]={"status":"fail","error":str(e)[:250]}
-              print("SOURCE",name,json.dumps(report["sources"][name],ensure_ascii=False),flush=True)
-          with open("premiere-reliability.json","w",encoding="utf-8") as f: json.dump(report,f,ensure_ascii=False,indent=2)
-          if any(v["status"]!="ok" for v in report["sources"].values()): raise SystemExit(1)
-          PY
+        run: python3 scripts/premiere-discovery-shadow.py --out premiere-shadow.json
       - name: Save audit result
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: premiere-reliability
-          path: premiere-reliability.json
+          name: premiere-shadow
+          path: premiere-shadow.json
           retention-days: 30
