@@ -199,6 +199,37 @@ class Streaming(unittest.TestCase):
             now=dt.datetime(2026,12,1,tzinfo=dt.timezone.utc)
         self.assertIsNone(sd.national_kp_card(Fake(),{"name":hybrid["title"],"countries":[{"name":"Россия"}]},{}))
 
+    def test_verified_imdb_identity_with_localized_title(self):
+        class Fake:
+            now=dt.datetime(2026,12,2,tzinfo=dt.timezone.utc)
+            known_by_imdb={}
+            tm_calls=0
+            errors={}
+            def tm(self,path,params=()):
+                if path.startswith("/find/"):
+                    return {"tv_results":[{"id":21,"name":"Другое локализованное название","first_air_date":"2026-11-06","poster_path":"/p","origin_country":["RU"]}]}
+                if path=="/tv/21":
+                    return {"id":21,"name":"Другое локализованное название","first_air_date":"2026-11-06","poster_path":"/p","origin_country":["RU"],"seasons":[]}
+                return {}
+        row={"id":123,"name":"Айда!","type":"tv-series","isSeries":True,"year":2026,"countries":[{"name":"Россия"}],"externalId":{"imdb":"tt1234567"}}
+        card=sd.resolve(Fake(),row,{})
+        self.assertIsNotNone(card)
+        self.assertEqual(card["id"],21)
+        self.assertTrue(sd.origin_verified(card))
+        self.assertFalse(sd.compatible_identity(row,{"id":21,"name":"Другое название","first_air_date":"2026-11-06","origin_country":["US"]},"tv"))
+        self.assertFalse(sd.compatible_identity(row,{"id":21,"first_air_date":"2020-11-06"},"tv"))
+        self.assertFalse(sd.compatible_identity(row,{"id":21,"first_air_date":"2026-11-06","genre_ids":[16]},"tv"))
+
+    def test_national_payload_includes_verified_platform_premiere(self):
+        today=dt.date(2026,12,2)
+        card=sd.normalize({"id":8,"name":"Новая премьера","first_air_date":"2026-11-23","poster_path":"/p","origin_country":["RU"]},"tv",{"id":42,"countries":[{"name":"Россия"}],"premiere":{"digital":"2026-11-23"}},"poiskkino")
+        self.assertTrue(sd.origin_verified(card))
+        card["stream_new_evidence"]="poiskkino_digital"
+        p,summary=sd.national_payload([card,card],today,"2026-12-02T05:40:00+00:00",{}, {})
+        self.assertEqual(summary["series"],1)
+        self.assertEqual(p["sections"]["all"]["new"],["tv:8"])
+        self.assertEqual(summary["poiskkino"],1)
+
     def test_match(self):
         row={"name":"Тест","year":2026,"isSeries":False}
         self.assertTrue(sd.valid_candidate(row,{"id":1,"title":"Тест","release_date":"2026-03-01"},"movie"))
