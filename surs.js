@@ -1,6 +1,6 @@
 /**
 * SURS Pro / Fixed & Configurable (Полный контроль над Главным экраном)
-* Версия: 4.0.45 (Hot Discovery 6.0 fresh data on upgrade)
+* Версия: 4.0.46 (Hot Discovery 6.0 fresh data on upgrade)
 * Релиз: сбалансированный рейтинг 8+ с порогами 300/150 голосов; диагностика глубины и отбора.
 *   - Нормализация карточек Trakt (извлечение show/movie/episode, замена {release_year} реальным годом, TMDB-постеры).
 *   - Прямые кнопки на строке: [ ▲ ] на 1 шаг выше, [ ▼ ] на 1 шаг ниже, [ ⤒ В топ ], [ ✓ Вкл ], [ ··· ].
@@ -1429,7 +1429,7 @@ var STREAM_FEED_SLUGS={3827:'kinopoisk',2859:'premier',2493:'start',3923:'ivi',3
 var STREAM_FEED_NAMES={kinopoisk:'Кинопоиск',premier:'Premier',start:'Start',ivi:'Иви',okko:'Okko',kion:'KION',wink:'Wink',more:'More.TV (Архив)',tnt:'ТНТ (Сеть)',sts:'СТС (Сеть)',russian:'Российские новинки'};
 var STREAM_FEED_SECTIONS={new:'Новинки',popular:'Популярное',rating:'По рейтингу',votes:'Самые оцениваемые',seasons:'Новые сезоны'};
 var STREAM_FEED_MEDIA={all:'Всё',movie:'Фильмы',tv:'Сериалы'};
-var STREAM_FEED_STORAGE='surs_streaming_discovery_v5',streamFeedMemory={},streamFeedWaiting={},streamFeedAttempt={};
+var STREAM_FEED_STORAGE='surs_streaming_discovery_v6',streamFeedMemory={},streamFeedWaiting={},streamFeedAttempt={};
 var STREAM_FEED_MAX_AGE=48*3600000,STREAM_FEED_TTL=10*60000;
 function streamRussianOrigin(c,filtered){
 if(!c)return null;
@@ -1456,6 +1456,30 @@ function streamLiveAction(c){return !!c&&c.stream_is_animation===false&&!streamI
 function streamRussianVerified(c){
 return !!c&&c.stream_country_ru===true&&['poiskkino_production_country','tmdb_production_country','tmdb_origin_filter'].indexOf(c.stream_country_evidence)!==-1&&!!streamRussianOrigin(c,true);
 }
+function streamIndependentEvidence(c,slug){
+if(!c||!Array.isArray(c.stream_sources)||c.stream_sources.indexOf('independent_calendar')===-1||c.stream_calendar_verification!=='calendar_and_tmdb_release_metadata'||!streamRussianVerified(c))return false;
+var age=Date.now()/1000-Number(c.stream_calendar_verified_at);
+if(!isFinite(age)||age < -300||age>7*86400)return false;
+var rows=c.stream_calendar_evidence,date=c.stream_calendar_date;
+if(!Array.isArray(rows)||!/^\d{4}-\d{2}-\d{2}$/.test(date||''))return false;
+var dates=streamingDate(120);
+if(date<dates.start||date>dates.end)return false;
+var platforms=slug==='russian'?c.stream_calendar_platforms:[slug];
+if(!Array.isArray(platforms)||!platforms.length)return false;
+var hosts={kinopoisk:'kinopoisk.ru',premier:'premier.one',start:'start.ru',ivi:'ivi.ru',okko:'okko.tv',kion:'kion.ru',wink:'wink.ru'};
+var season=c.stream_new_evidence==='independent_calendar_release'?null:Number(c.stream_season);
+if(season===null){if(c.stream_date!==date)return false;}
+else if(!season||season<2||c.media_type!=='tv'||c.stream_season_date!==date||date<streamingDate(45).start)return false;
+if(c.media_type==='movie'&&!(Number(c.stream_runtime)>=40))return false;
+function matches(e){return e&&e.media===c.media_type&&e.date===date&&(season===null?(!e.season||e.season===1):e.season===season)&&streamProjectNorm(e.title)===streamProjectNorm(c.title);}
+var other=rows.some(function(e){return matches(e)&&e.source==='kinovoice';});
+var platform=rows.some(function(e){
+if(!matches(e)||e.source!=='telegram'||platforms.indexOf(e.platform)===-1||!hosts[e.platform])return false;
+var m=/^https:\/\/([^/]+)\/.+/.exec(e.platform_url||'');
+return !!m&&(m[1]===hosts[e.platform]||m[1].slice(-(hosts[e.platform].length+1))==='.'+hosts[e.platform]);
+});
+return other&&platform&&(slug==='russian'||c.stream_platform===slug);
+}
 function streamFeedValid(feed,slug){
 if(!feed||feed.schema!==1||feed.quality_version!==5||feed.service!==slug||!feed.sections||!Array.isArray(feed.items)||feed.items.length>1200)return false;
 var kind=slug==='russian'?'premieres':slug==='more'?'archive':(slug==='tnt'||slug==='sts'?'network':'vod');
@@ -1465,12 +1489,13 @@ if(!isFinite(age)||age < -300000||age>STREAM_FEED_MAX_AGE)return false;
 var seen=Object.create(null);
 if(!feed.items.every(function(c){
 if(!c||!c.id||!['movie','tv'].includes(c.media_type)||c.source!=='tmdb'||c.type!==c.media_type||typeof c.poster_path!=='string'||c.poster_path.charAt(0)!=='/'||!Array.isArray(c.stream_sources))return false;
-if(kind==='vod'&&(!c.stream_sources.some(function(x){return x==='poiskkino'||x==='tmdb_provider';})||c.stream_platform!==slug||!Array.isArray(c.stream_platform_evidence)||!c.stream_platform_evidence.length))return false;
+var independent=feed.hybrid_version===1&&streamIndependentEvidence(c,slug);
+if(kind==='vod'&&((!c.stream_sources.some(function(x){return x==='poiskkino'||x==='tmdb_provider';})&&!independent)||c.stream_platform!==slug||!Array.isArray(c.stream_platform_evidence)||!c.stream_platform_evidence.length))return false;
 if(!streamLiveAction(c)||(kind!=='premieres'&&!streamRussianVerified(c)))return false;
 if(kind==='premieres'){
-if(c.stream_country_ru!==true||!c.stream_sources.some(function(x){return x==='poiskkino'||x==='tmdb_country';}))return false;
+if(c.stream_country_ru!==true||(!c.stream_sources.some(function(x){return x==='poiskkino'||x==='tmdb_country';})&&!independent))return false;
 var date=Date.parse(c.stream_date||'');
-if(!isFinite(date)||!streamNewEvidence(c))return false;
+if(!isFinite(date)||(!streamNewEvidence(c)&&!independent))return false;
 if(c.media_type==='movie'&&!(Number(c.stream_runtime)>=40)&&c.stream_runtime_evidence!=='tmdb_discover_filter')return false;
 }
 if(c.media_type==='movie'&&Number(c.stream_runtime)>0&&Number(c.stream_runtime)<40)return false;
@@ -1516,7 +1541,8 @@ if(old&&Date.now()-old.at<STREAM_FEED_TTL)return done(old.feed,'cache');
 if(streamFeedWaiting[slug]){streamFeedWaiting[slug].push(done);return;}
 if(Date.now()-(streamFeedAttempt[slug]||0)<30000)return done(old&&old.feed,'cached_or_unavailable');
 streamFeedAttempt[slug]=Date.now();streamFeedWaiting[slug]=[done];
-var finished=false,second=false,timer=setTimeout(function(){finish(null,'timeout');},4200);
+var hybrid=slug==='russian'||['kinopoisk','premier','start','ivi','okko','kion','wink'].indexOf(slug)!==-1;
+var finished=false,attempt=0,timer=setTimeout(function(){finish(null,'timeout');},hybrid?6500:4200);
 function finish(feed,status){
 if(finished)return;finished=true;clearTimeout(timer);
 if(streamFeedValid(feed,slug)){streamFeedRemember(slug,feed);}
@@ -1529,6 +1555,7 @@ callbacks.forEach(function(fn){try{fn(feed,status);}catch(e){}});
 }
 var root='https://raw.githubusercontent.com/Alexgood321/lampa-plugins/main/data/streaming-discovery/';
 var cdn='https://cdn.jsdelivr.net/gh/Alexgood321/lampa-plugins@main/data/streaming-discovery/';
+var routes=hybrid?[root+'hybrid/',cdn+'hybrid/',root,cdn]:[root,cdn];
 function request(base){
 if(finished)return;
 var network;
@@ -1538,13 +1565,13 @@ if(!network||typeof network.silent!=='function')return finish(null,'network_unav
 network.silent(base+slug+'.json?v='+Math.floor(Date.now()/STREAM_FEED_TTL),function(data){
 if(finished)return;
 try{if(typeof data==='string')data=JSON.parse(data);}catch(e){data=null;}
-if(streamFeedValid(data,slug))finish(data,'ready');
+if(streamFeedValid(data,slug))finish(data,data.hybrid_version===1?'hybrid_ready':'ready');
 else retry();
 },retry);
 }catch(e){retry();}
 }
-function retry(){if(finished)return;if(second)return finish(null,'network_error');second=true;request(cdn);}
-request(root);
+function retry(){if(finished)return;if(++attempt>=routes.length)return finish(null,'network_error');request(routes[attempt]);}
+request(routes[0]);
 }
 function streamNewEvidence(c){
 var evidence=c.stream_new_evidence;
@@ -1618,7 +1645,7 @@ rows=rows.filter(function(c){
 if(!c.stream_date||c.stream_date<dates.start||c.stream_date>dates.end)return false;
 if(feed.kind==='archive')return false;
 if(feed.kind==='network')return c.media_type==='tv'&&Array.isArray(c.stream_platform_evidence)&&c.stream_platform_evidence.length;
-if(!streamNewEvidence(c))return false;
+if(!streamNewEvidence(c)&&!(feed.hybrid_version===1&&streamIndependentEvidence(c,feed.service)))return false;
 if(c.media_type==='tv'&&c.first_air_date&&c.first_air_date>dates.end)return false;
 return true;
 }).sort(function(a,b){
@@ -4821,7 +4848,7 @@ var baseUrl = window.__SURS_MAIN_SCRIPT_URL || '';
 var resolved = /\/surs\.js(?:[?#]|$)/.test(baseUrl);
 script.src = resolved ?
 baseUrl.replace(/\/surs\.js(?=[?#]|$)/, '/surs-editor.js') :
-'https://cdn.jsdelivr.net/gh/Alexgood321/lampa-plugins@main/surs-editor.js?v=4.0.45';
+'https://cdn.jsdelivr.net/gh/Alexgood321/lampa-plugins@main/surs-editor.js?v=4.0.46';
 script.async = true;
 var completed = false, timer;
 function done(error) {
@@ -5437,7 +5464,7 @@ var registered = {};
 ['SURS','SURS NEW','SURS RUS'].forEach(function(key) {
 registered[key] = !!sursOwnedSources && api[key] === sursOwnedSources[key];
 });
-return {version:'4.0.45', ready:!!window.plugin_surs_fixed_ready,
+return {version:'4.0.46', ready:!!window.plugin_surs_fixed_ready,
 registered:registered, selected:Lampa.Storage.get('source'),
 active:active && active.source || '', loader:record && record.source || '',
 state:record && record.state || 'NOT_OBSERVED', delivered_rows:record && record.rows || 0,
@@ -5708,7 +5735,7 @@ window.SURS_PERFORMANCE.ready_at = Date.now();
 window.SURS_PERFORMANCE.init_ms = Date.now() - initStartedAt;
 scheduleSursBootRecovery();
 kp8PreloadEnabledSource();
-console.log('SURS Pro v4.0.45 (Hot Discovery 6.0) успешно инициализирован.');
+console.log('SURS Pro v4.0.46 (Hot Discovery 6.0) успешно инициализирован.');
 } catch(err) {
 console.error('[SURS] Ошибка запуска, повторная попытка:', err);
 if (window.surs_retry_count++ < 10) {
@@ -5740,7 +5767,7 @@ getDefaultSectionShelves: getDefaultSectionShelves,
 hotDiagnostics: function(){return window.SURS_PERFORMANCE.hot_us||{};},
 openHotDiagnostics: openHotDiagnostics,
 lifecycleDiagnostics: sursLifecycleDiagnostics,
-version: '4.0.45'
+version: '4.0.46'
 };
 
 
