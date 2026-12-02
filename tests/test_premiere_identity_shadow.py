@@ -23,7 +23,7 @@ class Fake:
         self.d=d or details()
     def tm(self,path,params=()):
         if path.startswith("/search/"): return {"results":[self.d]}
-        if "/season/" in path: return {"episodes":[{"air_date":"2026-11-06"}]}
+        if "/season/" in path: return {"episodes":[{"air_date":"2026-11-25" if path.endswith("/2") else "2026-11-06"}]}
         if path=="/tv/123" or path=="/movie/123": return self.d
         return None
 
