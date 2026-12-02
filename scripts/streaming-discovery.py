@@ -111,6 +111,18 @@ def short(row):
 def exact_watch(row, name):
     return any(x.get("name")==name for x in (row.get("watchability") or {}).get("items",[]) if isinstance(x,dict))
 
+def compatible_identity(row, card, media):
+    if not isinstance(card,dict) or not card.get("id") or card.get("media_type") not in (None,media):
+        return False
+    if is_animation(card) or is_animation(row):
+        return False
+    codes=tm_country_codes(card)
+    if codes and "RU" not in codes:
+        return False
+    date=day(card.get("release_date") or card.get("first_air_date"))
+    year=number(row.get("year"))
+    return not year or not date or abs(date.year-year)<=1
+
 def valid_candidate(row, card, media):
     if not isinstance(card,dict) or not card.get("id"):
         return False
@@ -311,9 +323,9 @@ def resolve(api,row,cache):
     key=str(row["id"])+":"+media
     entry=cache.get(key,{})
     cached=entry.get("card")
-    if cached and api.now.timestamp()-entry.get("at",0)<(24*3600 if media=="tv" else 7*86400):
+    if cached and compatible_identity(row,cached,media) and api.now.timestamp()-entry.get("at",0)<(24*3600 if media=="tv" else 7*86400):
         return normalize(cached,media,row,"poiskkino")
-    if entry.get("miss") and api.now.timestamp()-entry.get("at",0)<12*3600:
+    if entry.get("miss") and entry.get("resolver_version")==2 and api.now.timestamp()-entry.get("at",0)<12*3600:
         return None
     ext=row.get("externalId") or {}
     card=None
@@ -322,14 +334,22 @@ def resolve(api,row,cache):
     tm=ext.get("tmdb") or (known.get("id") if known.get("type")==media else None)
     if str(tm).isdigit() and int(tm)>0:
         item=api.tm(f"/{media}/{tm}")
-        if item and valid_candidate(row,item,media):
-            card=item
+        if item and compatible_identity(row,item,media):
+            if valid_candidate(row,item,media):
+                card=item
+            elif isinstance(imdb,str) and re.fullmatch(r"tt\d+",imdb):
+                # An exact independent IMDb identifier may corroborate a
+                # renamed/localized title; never relax country or year checks.
+                ids=api.tm(f"/{media}/{tm}/external_ids") or {}
+                if ids.get("imdb_id")==imdb:
+                    card=item
     if not card and isinstance(imdb,str) and re.fullmatch(r"tt\d+",imdb):
         found=api.tm("/find/"+imdb,[("external_source","imdb_id")]) or {}
         hits=found.get("movie_results" if media=="movie" else "tv_results",[])
-        hits=[x for x in hits if valid_candidate(row,x,media)]
+        hits=[x for x in hits if compatible_identity(row,x,media)]
         if len(hits)==1:
             card=hits[0]
+    verified_external=bool(card)
     if not card:
         for title in dict.fromkeys(str(row.get(k) or "").strip() for k in ("name","alternativeName","enName")):
             if not title:
@@ -338,22 +358,22 @@ def resolve(api,row,cache):
             found=api.tm("/search/"+media,args)
             if found is None:
                 break
-            hits=[x for x in found.get("results",[]) if valid_candidate(row,x,media)]
+            hits=[x for x in found.get("results",[]) if valid_candidate(row,x,media) and compatible_identity(row,x,media)]
             if len(hits)==1:
                 card=hits[0]
                 break
-            if len(hits)>1:
-                break
+            # A different title alias may disambiguate multiple exact hits.
+            # Do not select by popularity or vote count.
     if not card:
         if api.tm_calls<TM_RUN and not api.errors:
-            cache[key]={"at":api.now.timestamp(),"miss":True}
+            cache[key]={"at":api.now.timestamp(),"miss":True,"resolver_version":2}
         return None
     # Avoid a redundant details call when KP supplied a verified movie runtime.
     if media=="movie" and not number(row.get("movieLength")) and "runtime" not in card:
         card=api.tm(f"/{media}/{card['id']}")
     elif media=="tv" and "seasons" not in card and number(row.get("year"))>=api.now.year-2:
         card=api.tm(f"/tv/{card['id']}") or card
-    if not card or not valid_candidate(row,card,media):
+    if not card or not compatible_identity(row,card,media) or (not verified_external and not valid_candidate(row,card,media)):
         return None
     keep={k:card[k] for k in ("id","title","name","original_title","original_name","release_date","first_air_date","poster_path","backdrop_path","overview","popularity","vote_average","vote_count","genres","genre_ids","runtime","seasons","origin_country","production_countries") if k in card}
     if "seasons" in keep:
@@ -848,7 +868,8 @@ def main():
     old=state.setdefault("lanes",{})
     wide=args.audit or state.get("wide_slot")!=str(now.date())+":"+str(now.hour//12)
     # VOD digital every four hours: 42 + 56 wide + 7 STS + 24 national
-    # = 129 daily requests in normal operation; actual token quota governs the cap.
+    # = 129 daily requests plus 42 targeted TV premieres (171 nominal);
+    # the actual token quota governs the cap.
     rank_lane="popular" if now.hour<12 else "rating"
     start=(now.date()-dt.timedelta(days=120)).strftime("%d.%m.%Y")
     end=now.date().strftime("%d.%m.%Y")
@@ -867,6 +888,13 @@ def main():
             continue
         if args.audit or now.hour%4<2 or not old.get(slug,{}).get("digital"):
             queries.append((slug,"digital",[("premiere.digital",start+"-"+end),("sortField","premiere.digital"),("sortType","-1")]))
+    # Catch recently premiered series even when digital date is not populated.
+    # This is not a platform addition date; membership remains mandatory.
+    for slug,service in SERVICES.items():
+        if service[4]!="vod" or not service[2]:
+            continue
+        if args.audit or now.hour%4<2 or not old.get(slug,{}).get("tv_premiere"):
+            queries.append((slug,"tv_premiere",[("isSeries","true"),("premiere.russia",start+"-"+end),("sortField","premiere.russia"),("sortType","-1")]))
     for tag,is_series in (("movie","false"),("tv","true")):
         for lane,filters in (
             ("recent",[("year",str(now.year-1)+"-"+str(now.year)),("sortField","year"),("sortType","-1")]),
@@ -896,11 +924,12 @@ def main():
     tasks={}
     lane_priority=("tv_recent","movie_recent","tv_popular","movie_popular","tv_rating","movie_rating")
     for index in range(CAP):
-        for slug in SERVICES:
-            rows=all_kp.get((slug,"digital"),[])
-            if index<len(rows):
-                r=rows[index]
-                tasks.setdefault(str(r["id"])+":"+kind(r),r)
+        for lane in ("digital","tv_premiere"):
+            for slug in SERVICES:
+                rows=all_kp.get((slug,lane),[])
+                if index<len(rows):
+                    r=rows[index]
+                    tasks.setdefault(str(r["id"])+":"+kind(r),r)
     for index in range(CAP):
         for lane in lane_priority:
             for slug in SERVICES:
@@ -919,8 +948,10 @@ def main():
         for key,card in pool.map(work,tasks.items()):
             if card and origin_verified(card) and streaming_live_action(card):
                 resolved[key]=card
+    matching_lanes={}
     for (slug,lane),rows in all_kp.items():
         cards=[resolved[k] for r in rows if (k:=str(r["id"])+":"+kind(r)) in resolved]
+        matching_lanes[slug+":"+lane]={"eligible":len(rows),"matched":len(cards)}
         # Never erase a valid prior lane because of exhaustion/matching failure.
         if cards or not rows:
             previous=old.get(slug,{}).get(lane,{})
@@ -996,7 +1027,7 @@ def main():
         state["wide_slot"]=str(now.date())+":"+str(now.hour//12)
     api.refresh_quota()
     print("KP_QUOTA_END",json.dumps(api.quota_diagnostics(),ensure_ascii=False))
-    manifest["diagnostics"]={"kp_calls":api.kp_calls,"kp_daily_used":api.quota["used"] if api.quota else None,"kp_quota":api.quota_diagnostics(),"tmdb_calls":api.tm_calls,"errors":api.errors,"matched":len(resolved),"candidates":len(tasks)}
+    manifest["diagnostics"]={"kp_calls":api.kp_calls,"kp_daily_used":api.quota["used"] if api.quota else None,"kp_quota":api.quota_diagnostics(),"tmdb_calls":api.tm_calls,"errors":api.errors,"matched":len(resolved),"candidates":len(tasks),"matching_lanes":matching_lanes,"unmatched_samples":[{"kp_id":r["id"],"title":r.get("name"),"media":kind(r),"year":r.get("year"),"has_tmdb_id":bool((r.get("externalId") or {}).get("tmdb")),"has_imdb_id":bool((r.get("externalId") or {}).get("imdb"))} for k,r in tasks.items() if k not in resolved][:40]}
     print("DIAGNOSTICS",json.dumps(manifest["diagnostics"]))
     if args.audit:
         write(ROOT/"streaming-discovery-audit.json",manifest)
