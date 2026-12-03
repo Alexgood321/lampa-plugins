@@ -1,6 +1,6 @@
 /**
 * SURS Pro / Fixed & Configurable (Полный контроль над Главным экраном)
-* Версия: 4.0.46 (Hot Discovery 6.0 fresh data on upgrade)
+* Версия: 4.0.47 (Hot Discovery 6.0 fresh data on upgrade)
 * Релиз: сбалансированный рейтинг 8+ с порогами 300/150 голосов; диагностика глубины и отбора.
 *   - Нормализация карточек Trakt (извлечение show/movie/episode, замена {release_year} реальным годом, TMDB-постеры).
 *   - Прямые кнопки на строке: [ ▲ ] на 1 шаг выше, [ ▼ ] на 1 шаг ниже, [ ⤒ В топ ], [ ✓ Вкл ], [ ··· ].
@@ -1652,9 +1652,7 @@ if(!streamNewEvidence(c)&&!(feed.hybrid_version===1&&streamIndependentEvidence(c
 if(c.media_type==='tv'&&c.first_air_date&&c.first_air_date>dates.end)return false;
 return true;
 }).sort(function(a,b){
-var ar=feed.kind==='vod'&&streamProjectSetting('surs_project_priority')?streamProjectRole(a,feed.service):null;
-var br=feed.kind==='vod'&&streamProjectSetting('surs_project_priority')?streamProjectRole(b,feed.service):null;
-return ((br&&br.rank>1?br.rank:0)-(ar&&ar.rank>1?ar.rank:0))||String(b.stream_date).localeCompare(String(a.stream_date))||
+return String(b.stream_date).localeCompare(String(a.stream_date))||
 (Number(b.stream_kp_votes)||Number(b.vote_count)||0)-(Number(a.stream_kp_votes)||Number(a.vote_count)||0);
 });
 }
@@ -1835,7 +1833,7 @@ items.sort(function(a,b){
 if(lane==='new'||lane==='seasons'){
 var da=lane==='seasons'?a.stream_season_date:a.release_date||a.first_air_date;
 var db=lane==='seasons'?b.stream_season_date:b.release_date||b.first_air_date;
-return String(db||'').localeCompare(String(da||''));
+return String(db||'').localeCompare(String(da||''))||(lane==='new'?(Number(b.vote_count)||0)-(Number(a.vote_count)||0):0);
 }
 return (Number(b[field])||0)-(Number(a[field])||0);
 });
@@ -4851,7 +4849,7 @@ var baseUrl = window.__SURS_MAIN_SCRIPT_URL || '';
 var resolved = /\/surs\.js(?:[?#]|$)/.test(baseUrl);
 script.src = resolved ?
 baseUrl.replace(/\/surs\.js(?=[?#]|$)/, '/surs-editor.js') :
-'https://cdn.jsdelivr.net/gh/Alexgood321/lampa-plugins@main/surs-editor.js?v=4.0.46';
+'https://cdn.jsdelivr.net/gh/Alexgood321/lampa-plugins@main/surs-editor.js?v=4.0.47';
 script.async = true;
 var completed = false, timer;
 function done(error) {
@@ -5467,7 +5465,7 @@ var registered = {};
 ['SURS','SURS NEW','SURS RUS'].forEach(function(key) {
 registered[key] = !!sursOwnedSources && api[key] === sursOwnedSources[key];
 });
-return {version:'4.0.46', ready:!!window.plugin_surs_fixed_ready,
+return {version:'4.0.47', ready:!!window.plugin_surs_fixed_ready,
 registered:registered, selected:Lampa.Storage.get('source'),
 active:active && active.source || '', loader:record && record.source || '',
 state:record && record.state || 'NOT_OBSERVED', delivered_rows:record && record.rows || 0,
@@ -5617,11 +5615,6 @@ component:'surs',param:{name:'surs_project_badges',type:'trigger',default:true},
 field:{name:'Плашки проектов стримингов',description:'Оригинал, производство, совместный проект, заказ и премьера только при подтверждении'},
 onChange:function(){streamProjectBadgeVisibility();}
 });
-Lampa.SettingsApi.addParam({
-component:'surs',param:{name:'surs_project_priority',type:'trigger',default:true},
-field:{name:'Свои проекты первыми',description:'Приоритет подтверждённых проектов в новинках российских стримингов; применяется при повторном открытии'},
-onChange:function(){if(Lampa.Noty&&Lampa.Noty.show)Lampa.Noty.show('Порядок обновится при повторном открытии стриминга.');}
-});
 
 SURS_NAV_SETTINGS.forEach(function(option) {
 Lampa.SettingsApi.addParam({
@@ -5738,7 +5731,7 @@ window.SURS_PERFORMANCE.ready_at = Date.now();
 window.SURS_PERFORMANCE.init_ms = Date.now() - initStartedAt;
 scheduleSursBootRecovery();
 kp8PreloadEnabledSource();
-console.log('SURS Pro v4.0.46 (Hot Discovery 6.0) успешно инициализирован.');
+console.log('SURS Pro v4.0.47 (Hot Discovery 6.0) успешно инициализирован.');
 } catch(err) {
 console.error('[SURS] Ошибка запуска, повторная попытка:', err);
 if (window.surs_retry_count++ < 10) {
@@ -5770,7 +5763,7 @@ getDefaultSectionShelves: getDefaultSectionShelves,
 hotDiagnostics: function(){return window.SURS_PERFORMANCE.hot_us||{};},
 openHotDiagnostics: openHotDiagnostics,
 lifecycleDiagnostics: sursLifecycleDiagnostics,
-version: '4.0.46'
+version: '4.0.47'
 };
 
 
