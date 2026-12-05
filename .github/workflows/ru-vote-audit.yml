@@ -1,0 +1,23 @@
+name: RU vote threshold audit
+on:
+  pull_request:
+    paths:
+      - scripts/ru-vote-audit.cjs
+      - .github/workflows/ru-vote-audit.yml
+permissions:
+  contents: read
+jobs:
+  compare:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'experiment/ru-vote-audit'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Live TMDB threshold comparison
+        env:
+          TMDB_READ_ACCESS_TOKEN: ${{ secrets.TMDB_READ_ACCESS_TOKEN }}
+          TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
+        run: node scripts/ru-vote-audit.cjs
