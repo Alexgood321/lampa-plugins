@@ -1,0 +1,27 @@
+name: PoiskKino streaming API audit
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'scripts/audit-poiskkino-streaming.py'
+      - '.github/workflows/poiskkino-streaming-audit.yml'
+permissions:
+  contents: read
+jobs:
+  audit:
+    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -m py_compile scripts/audit-poiskkino-streaming.py
+      - name: Read-only API probe (no production writes)
+        env:
+          POISKKINO_API_KEY: ${{ secrets.POISKKINO_API_KEY }}
+        run: python3 scripts/audit-poiskkino-streaming.py
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: poiskkino-streaming-audit
+          path: poiskkino-streaming-audit.json
+          retention-days: 7
