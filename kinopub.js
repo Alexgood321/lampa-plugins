@@ -128,7 +128,9 @@
         function save(){if(storageKey)try{write(storageKey,choice);}catch(_){}}
         function positiveInt(v){var n=Number(v);return Number.isInteger(n)&&n>0?n:0;}
         function identity(ep,index,season){
-            var video=positiveInt(ep.number), sn=season==='movie'?0:positiveInt(season);
+            var video=positiveInt(ep.number), sn=season==='movie'?0:positiveInt(season),mid=positiveInt(ep.id||ep.mid||ep.media_id);
+            var mapped=mid&&watchReady&&watchEpoch===epoch&&watch['media:'+mid];
+            if(mapped&&mapped.season===sn){if(video&&video!==mapped.video)return null;video=mapped.video;}
             // Never substitute array position in a write: the API accepts episode numbers.
             return positiveInt(selectedId)&&video&&(season==='movie'||sn)?{id:Number(selectedId),video:video,season:sn}:null;
         }
@@ -144,9 +146,10 @@
             if(!data||String(data.id)!==String(selectedId)||Number(r.status)!==200)throw {code:'bad_response'};
             var out=Object.create(null);
             function add(ep,season){
-                var p=identity(ep,0,season), status=Number(ep.status), duration=Number(ep.duration), time=Number(ep.time), updated=Number(ep.updated);
-                if(!p||ep.status==null||[-1,0,1].indexOf(status)<0||!isFinite(time)||time<0||!isFinite(duration)||duration<0)return;
+                var p=positiveInt(selectedId)&&positiveInt(ep.number)?{id:Number(selectedId),video:positiveInt(ep.number),season:season==='movie'?0:positiveInt(season)}:null, status=Number(ep.status), duration=Number(ep.duration), time=Number(ep.time), updated=Number(ep.updated);
+                if(!p||ep.status==null||ep.time==null||ep.duration==null||[-1,0,1].indexOf(status)<0||!isFinite(time)||time<0||!isFinite(duration)||duration<0)return;
                 out[watchKey(p)]={status:status,time:Math.min(time,duration||time),duration:duration,updated:isFinite(updated)?updated:0};
+                var mid=positiveInt(ep.id);if(mid)out['media:'+mid]=p;
             }
             if(Array.isArray(data.seasons))data.seasons.forEach(function(season){if(positiveInt(season.number)&&Array.isArray(season.episodes))season.episodes.forEach(function(ep){add(ep,String(season.number));});});
             else if(Array.isArray(data.videos))data.videos.forEach(function(ep){add(ep,'movie');});
@@ -182,7 +185,7 @@
                 watchBusy=true;watchRun++;
                 // Toggle is non-idempotent: re-read state immediately before writing,
                 // never retry an ambiguous mutation and never omit episode number.
-                api('watching',params(p)).then(function(r){
+                progressJob.catch(function(){}).then(function(){if(!current(n)||g!==epoch)throw {code:'cancelled'};return api('watching',params(p));}).then(function(r){
                     if(!current(n)||g!==epoch)throw {code:'cancelled'};
                     var fresh=parseWatching(r)[watchKey(p)];
                     if(!fresh)throw {code:'bad_response'};
@@ -204,12 +207,12 @@
                     position=Math.floor(Number(position));length=Number(length);
                     // Timeline handler is invoked by Lampa's internal player.
                     // Do not write seeded/unmodified or unknown external positions.
-                    if(g!==epoch||!isFinite(position)||!isFinite(length)||length<=0||position<10||position>length+2||position===initial||Math.abs(position-last)<5)return;
+                    if(g!==epoch||st&&st.status===1||!isFinite(position)||!isFinite(length)||length<=0||position<10||position>length+2||position===initial||Math.abs(position-last)<5)return;
                     last=position;
                     var payload=params(p);payload.time=Math.min(position,Math.floor(length));
                     progressJob=progressJob.catch(function(){}).then(function(){
-                        if(g!==epoch)return;return api('watching/marktime',payload).then(function(r){
-                            if(g===epoch&&current(n)&&r&&Number(r.status)===200)watchDirty=true;
+                        if(g!==epoch||watchBusy)return;return api('watching/marktime',payload).then(function(r){
+                            if(g===epoch&&current(n)&&r&&Number(r.status)===200){watchDirty=true;var c=Lampa.Controller.enabled&&Lampa.Controller.enabled();if(active()&&c&&c.name==='content'&&!filterMenuOpen&&!watchBusy)refreshWatching(false);}
                         });
                     }).catch(function(){});
                 }};
