@@ -54,7 +54,12 @@ function getOwnedEntries(catalog) {
   return entries;
 }
 
+function revisionedCatalog(catalog) {
+  return Number.isSafeInteger(catalog?.meta?.catalog_revision) && catalog.meta.catalog_revision > 0;
+}
+
 function updateCatalog(catalog, observed, version, now) {
+  if (revisionedCatalog(catalog)) return false;
   const entries = getOwnedEntries(catalog);
   for (const [name, info] of entries) {
     const actual = observed[name];
@@ -145,6 +150,12 @@ async function reconcile(token) {
       throw new Error('Invalid My Store file response');
     }
     const catalog = JSON.parse(Buffer.from(file.content.replace(/\s+/g, ''), 'base64').toString('utf8'));
+    // The following workflow step uses the canonical publisher. Never
+    // mutate a revisioned catalog through the legacy direct Contents API.
+    if (revisionedCatalog(catalog)) {
+      console.log('Revisioned My Store catalog: delegating to canonical publisher');
+      return;
+    }
     const entries = getOwnedEntries(catalog);
     const observedPairs = await Promise.all(entries.map(async ([name, info]) =>
       [name, await latestSource(info.repo, info.path, token)]));
@@ -180,4 +191,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = {pluginVersion, isNewer, getOwnedEntries, updateCatalog};
+module.exports = {pluginVersion, isNewer, getOwnedEntries, updateCatalog, revisionedCatalog};
