@@ -1,0 +1,67 @@
+name: My Store isolated release validation
+
+on:
+  push:
+    branches: ['ci/my-store-3.7.0-validation']
+    paths: ['.github/workflows/my-store-candidate.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: my-store-candidate-validation
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      CANDIDATE_SHA: d6c608ea553f3b7f936c7e1b49f2533a7d9db77f
+    steps:
+      - name: Checkout exact My Store candidate
+        uses: actions/checkout@v4
+        with:
+          repository: Alexgood321/store
+          ref: d6c608ea553f3b7f936c7e1b49f2533a7d9db77f
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify SHA and syntax
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$CANDIDATE_SHA"
+          node --check my_store_loader.js
+          node --check my_store_runtime.js
+          python3 -m py_compile scripts/sync_catalog.py scripts/publish_catalog_release.py
+      - name: Run all JavaScript and Python regression suites
+        run: |
+          set -euo pipefail
+          for test in tests/*.cjs; do
+            echo "::group::$test"
+            node "$test"
+            echo "::endgroup::"
+          done
+          for test in tests/test_*.py; do
+            echo "::group::$test"
+            python3 "$test"
+            echo "::endgroup::"
+          done
+          for file in sync_sources.json catalog_seed.json live_catalog.json my_store_release.json; do
+            python3 -m json.tool "$file" >/dev/null
+          done
+      - name: Verify immutable CDN delivery against checkout
+        run: |
+          set -euo pipefail
+          tmp="$(mktemp -d)"
+          trap 'rm -rf "$tmp"' EXIT
+          for file in my_store_runtime.js my_store_loader.js; do
+            curl --fail --silent --show-error --location --retry 2 --max-time 25 "https://raw.githubusercontent.com/Alexgood321/store/$CANDIDATE_SHA/$file" -o "$tmp/raw"
+            cmp "$file" "$tmp/raw"
+            curl --fail --silent --show-error --location --retry 2 --max-time 25 "https://cdn.jsdelivr.net/gh/Alexgood321/store@$CANDIDATE_SHA/$file" -o "$tmp/cdn"
+            cmp "$file" "$tmp/cdn"
+            sha256sum "$file"
+          done
+          echo "Candidate $CANDIDATE_SHA verified byte-for-byte; no stable release modified." >> "$GITHUB_STEP_SUMMARY"
