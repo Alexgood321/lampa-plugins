@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const {updateCatalog, isNewer} = require('../scripts/surs-store-reconcile.cjs');
+const {updateCatalog, isNewer, revisionedCatalog} = require('../scripts/surs-store-reconcile.cjs');
 
 const oldSha = 'a'.repeat(40);
 const newSha = 'b'.repeat(40);
@@ -59,4 +59,12 @@ test('rejects a SURS version rollback or missing first-party pins',()=>{
   delete observed['Other 6'];
   assert.throws(()=>updateCatalog(data,observed,'4.0.10','2026-11-15T10:00:00Z'),
     /Unverified first-party plugin/);
+});
+
+test('revisioned catalog is never changed by legacy writer',()=>{
+  const data=makeCatalog();data.meta.catalog_revision=12;data.meta.catalog_content_id='c'.repeat(64);
+  const before=JSON.stringify(data);
+  assert.equal(revisionedCatalog(data),true);
+  assert.equal(updateCatalog(data,sources(data,true),'4.0.10','2026-11-15T10:00:00Z'),false);
+  assert.equal(JSON.stringify(data),before);
 });
