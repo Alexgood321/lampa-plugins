@@ -86,7 +86,13 @@ async function run(src) {
     reply({files:fs,audios:[a]});await drain();
     check(plays.length===1&&plays[0].url==='https://example.invalid/720-hls2.mp4'&&Object.keys(plays[0].quality).join(',')==='720p','selected quality cannot be overridden by global player preference');
     check(plays[0].timeline.time===0,'completed episode starts from beginning');
+    var switched=0,tracks=[{name:'01. Original',selected:true,enabled:true},{name:'02 - Студия',selected:false}];
+    Object.defineProperty(tracks[1],'enabled',{set:v=>{if(v)switched++;}});
+    listeners['player:start'](plays[0]);listeners['video:tracks']({tracks});
+    check(switched===1&&tracks[1].selected&&!tracks[0].selected,'real Lampa HLS enabled setter receives selected track, not array index');
+    listeners['video:tracks']({tracks});check(switched===1,'track applied only once');
     var reserves=[];plays[0].error({},u=>reserves.push(u));plays[0].error({},u=>reserves.push(u));plays[0].error({},u=>reserves.push(u));check(reserves.join(',')==='https://example.invalid/720.m3u8,https://example.invalid/720-hls4.mp4','bounded HLS fallback preserves exact quality');
+    listeners['player:external'](plays[0]);check(notices.some(v=>v.includes('Внешний плеер: выберите')),'external launch reports manual selection limitation');
     plays[0].timeline.handler(20,200,1000);await drain();check(requests.length===0,'replaying completed episode does not reset its status');
     lastScroll.content.childrenList[1].handlers['hover:enter']();await drain();reply({files:fs,audios:[]});await drain();
     check(plays.length===1&&notices.some(x=>x.includes('Озвучка')||x.includes('озвучка недоступна')),'unavailable requested voice fails closed');

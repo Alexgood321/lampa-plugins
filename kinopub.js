@@ -1,10 +1,10 @@
-/* KinoPub Pro 0.1.6-alpha. Independent Lampa source; official API.
+/* KinoPub Pro 0.1.7-alpha. Independent Lampa source; official API.
  * Compatibility mode uses publicly distributed XBMC application credentials; no public proxy or telemetry.
  * Experimental: direct CORS and audio selection require device validation.
  */
 (function () {
     'use strict';
-    var VERSION = '0.1.6-alpha', BASE = 'https://api.service-kp.com';
+    var VERSION = '0.1.7-alpha', BASE = 'https://api.service-kp.com';
     // Application identity distributed in existing public Kodi-style clients; not a user session.
     // Provider permission and current live compatibility are not confirmed.
     var COMPAT_CLIENT = {id:"xbmc",secret:"cgg3gtifu46urtfp2zp1nqtba0k2ezxh"};
@@ -102,7 +102,7 @@
         return out;
     }
     function stream(f){return streams(f,streamMode())[0];}
-    var lastPlayback={stage:'idle'};
+    var lastPlayback={stage:'idle'},voiceState='Не выбрана',voiceSerial=0;
     function playbackReport(stage,format,quality,status){lastPlayback={stage:stage,format:format||'',quality:quality||0,status:Number(status)||0};}
     function resolution(f){var q=String(f.quality||f.q||'').toLowerCase();return q==='4k'?2160:(parseInt(q,10)||Number(f.h)||0);}
     function filesOf(media){return Array.isArray(media.files)?media.files:[];}
@@ -298,10 +298,14 @@
                 var timeline=playbackTimeline(ep,index);if(timeline)play.timeline=timeline;
                 playbackReport('launch',picked.format,resolution(file),0);
                 var attempt=0;
-                play.error=function(work,cb){if(g!==epoch||typeof cb!=='function')return;attempt++;if(attempt>=candidates.length){playbackReport('player_error',picked.format,resolution(file),0);notify('Плеер не открыл поток. Выберите другой формат в настройках KinoPub.');return;}picked=candidates[attempt];playbackReport('fallback',picked.format,resolution(file),0);if(audio)pending={url:picked.url,index:Number(audio.index),label:audioLabel(audio),until:Date.now()+20000};notify('Резервный формат: '+picked.format.toUpperCase());cb(picked.url);};
-                focusIndex=index;pending=audio?{url:url,index:Number(audio.index),label:audioLabel(audio),until:Date.now()+20000}:null;
+                play.error=function(work,cb){if(g!==epoch||typeof cb!=='function')return;attempt++;if(attempt>=candidates.length){playbackReport('player_error',picked.format,resolution(file),0);notify('Плеер не открыл поток. Выберите другой формат в настройках KinoPub.');return;}picked=candidates[attempt];playbackReport('fallback',picked.format,resolution(file),0);if(audio)prepareAudio(play,audio,g);notify('Резервный формат: '+picked.format.toUpperCase());cb(picked.url);};
+                focusIndex=index;pending=null;voiceState='По умолчанию';
+                if(audio){
+                    play.kinopubVoiceRun=++voiceSerial;
+                    prepareAudio(play,audio,g);
+                    if(Lampa.Storage.get(PREFIX+'voice_player','configured')==='inner')play.launch_player='lampa';
+                }
                 loader(false);busy=false;Lampa.Player.play(play);Lampa.Player.playlist([play]);
-                if(audio)notify('Выбрана озвучка: '+audioLabel(audio)+'. Применение зависит от плеера.');
             }).catch(function(e){if(dead||run!==playSeq)return;playbackReport('request_error',mode,requestedQuality,e&&e.status);var m={no_stream:'Нет HTTPS-потока выбранного формата. Проверьте настройки KinoPub',quality_unavailable:'Выбранное качество недоступно для серии',voice_unavailable:'Выбранная озвучка недоступна для серии'};if(m[e.code])notify(m[e.code]);else report(e);}).then(function(){if(!dead&&run===playSeq){busy=false;loader(false);}});
         }
         function buildList(){
@@ -380,20 +384,42 @@
         this.back=function(){Lampa.Activity.backward();};
         this.destroy=function(){dead=true;filterMenuOpen=false;seq++;watchRun++;playSeq++;scroll.destroy();explorer.destroy();filter.destroy();if(header)header.remove();controls={};html.remove();};
     }
-    function applyAudio(){
-        if(!pending||Date.now()>pending.until)return;
-        var video=document.querySelector('video');
-        var hls=video&&(video.hls||video._hls||video.hlsInstance);
-        if(!hls&&Lampa.PlayerVideo)hls=Lampa.PlayerVideo.hls;
-        // Prefer explicit rendition numbering; do not assume array order.
-        if(hls&&Array.isArray(hls.audioTracks)&&isFinite(pending.index)){
-            var match=hls.audioTracks.map(function(t,i){return {name:String(t.name||''),i:i};}).filter(function(t){return Number((t.name.match(/^(\d+)[.\s]/)||[])[1])===pending.index;});
-            if(match.length===1){hls.audioTrack=match[0].i;pending=null;return;}
+    function prepareAudio(play,audio,g){
+        pending={run:play.kinopubVoiceRun,index:Number(audio.index),epoch:g,started:false,until:Date.now()+60000};
+        voiceState='Ожидает дорожки';
+        // A transport retry keeps the original playback identity.
+        var work=Lampa.Player&&Lampa.Player.playdata&&Lampa.Player.playdata();
+        if(work&&work.kinopubVoiceRun===pending.run)pending.started=true;
+    }
+    function audioNumber(t){
+        var names=[t.name,t.label,t.title];
+        for(var i=0;i<names.length;i++){
+            var m=String(names[i]||'').trim().match(/^(\d+)(?:\s|[.:-]|$)/);
+            if(m)return Number(m[1]);
         }
-        if(video&&video.audioTracks&&isFinite(pending.index)){
-            var indices=[];for(var j=0;j<video.audioTracks.length;j++){var track=video.audioTracks[j];if(Number((String(track.label||'').match(/^(\d+)[.\s]/)||[])[1])===pending.index)indices.push(j);}
-            if(indices.length===1){for(var k=0;k<video.audioTracks.length;k++)video.audioTracks[k].enabled=k===indices[0];pending=null;}
+        return 0;
+    }
+    function applyAudio(e){
+        if(!pending||!pending.started||pending.epoch!==epoch||Date.now()>pending.until)return;
+        var work=Lampa.Player&&Lampa.Player.playdata&&Lampa.Player.playdata();
+        if(typeof Lampa.Player.playdata==='function'&&(!work||work.kinopubVoiceRun!==pending.run))return;
+        if(!e||!e.tracks||!e.tracks.length)return;
+        var tracks=Array.prototype.slice.call(e.tracks),matched=tracks.filter(function(t){return audioNumber(t)===pending.index;});
+        if(matched.length!==1||!Number.isInteger(pending.index)||pending.index<=0){
+            voiceState='Дорожка не идентифицирована';
+            notify('Не удалось однозначно определить выбранную озвучку. Выберите её в плеере.');
+            pending=null;return;
         }
+        var target=matched[0];
+        try{
+            // The native tracks event contains the actual HLS/native track
+            // objects. Lampa attaches an enabled setter to the HLS objects.
+            if(!('enabled' in target))throw Error('track control unavailable');
+            tracks.forEach(function(t){if(t!==target){if('enabled' in t)t.enabled=false;t.selected=false;}});
+            target.enabled=true;target.selected=true;
+            voiceState='Команда переключения передана · дорожка '+pending.index;
+        }catch(_){voiceState='Переключение недоступно';notify('Плеер не поддерживает автоматический выбор озвучки');}
+        pending=null;
     }
     function open(movie){var run=++openRun;pending=null;function launch(){if(run===openRun)Lampa.Activity.push({url:'',title:'KinoPub '+VERSION+' - '+(movie.title||movie.name||''),component:'kinopub_pro_online',movie:movie,page:1});}if(!read('token'))authenticate(launch);else launch();}
     function cardButtonEnabled(){var v=Lampa.Storage.get(PREFIX+'card_button',false);return v===true||v==='true'||v===1||v==='1';}
@@ -412,7 +438,11 @@
             });
         });
         action('format','Формат видеопотока','Авто: HLS2 → HLS → HLS4. Для проверки внешнего плеера можно выбрать MP4.',function(){var m=streamMode();Lampa.Select.show({title:'KinoPub · Формат потока',items:[{title:'Авто (HLS2)',value:'auto'},{title:'HLS2',value:'hls2'},{title:'HLS',value:'hls'},{title:'HLS4',value:'hls4'},{title:'MP4 (HTTPS)',value:'http'}].map(function(v){v.selected=v.value===m;return v;}),onBack:function(){Lampa.Controller.toggle('settings_component');},onSelect:function(v){Lampa.Storage.set(PREFIX+'stream_mode',v.value);notify('Формат: '+v.title);Lampa.Controller.toggle('settings_component');}});});
-        action('diagnostics','Диагностика воспроизведения','Только этап, формат, разрешение и код HTTP; без ссылок и токенов.',function(){Lampa.Select.show({title:'KinoPub '+VERSION,items:[{title:'Этап: '+lastPlayback.stage},{title:'Формат: '+(lastPlayback.format||'—')},{title:'Качество: '+(lastPlayback.quality||'—')},{title:'HTTP: '+(lastPlayback.status||'—')}],onBack:function(){Lampa.Controller.toggle('settings_component');},onSelect:function(){Lampa.Controller.toggle('settings_component');}});});
+        action('voice_player','Плеер для выбранной озвучки','Системный: внешний плеер выбирает дорожку вручную. Встроенный: автоматический выбор по номеру дорожки.',function(){
+            var m=Lampa.Storage.get(PREFIX+'voice_player','configured');
+            Lampa.Select.show({title:'KinoPub · Плеер для озвучки',items:[{title:'Системный плеер',value:'configured',selected:m!=='inner'},{title:'Встроенный плеер Lampa',value:'inner',selected:m==='inner'}],onBack:function(){Lampa.Controller.toggle('settings_component');},onSelect:function(v){Lampa.Storage.set(PREFIX+'voice_player',v.value);Lampa.Controller.toggle('settings_component');}});
+        });
+        action('diagnostics','Диагностика воспроизведения','Этап, формат, разрешение, HTTP и состояние озвучки; без ссылок и токенов.',function(){Lampa.Select.show({title:'KinoPub '+VERSION,items:[{title:'Этап: '+lastPlayback.stage},{title:'Формат: '+(lastPlayback.format||'—')},{title:'Качество: '+(lastPlayback.quality||'—')},{title:'HTTP: '+(lastPlayback.status||'—')},{title:'Озвучка: '+voiceState}],onBack:function(){Lampa.Controller.toggle('settings_component');},onSelect:function(){Lampa.Controller.toggle('settings_component');}});});
         action('login','Авторизоваться','Код активации и 2FA на сайте KinoPub',function(){authenticate();});
         action('logout','Выйти из аккаунта','Удалить локальную сессию',logout);
         action('unlink','Отвязать устройство','Отозвать текущую сессию на стороне KinoPub',function(){api('device/unlink',{},'POST').then(function(){logout();notify('Устройство отвязано');}).catch(report);});
@@ -439,8 +469,13 @@
             function place(){var hd=container.children('.view--rezka-source').first();if(hd.length)hd.after(button);else{var online=container.children('.full-start__button').filter(function(){return /^(онлайн|online)/i.test($(this).text().trim());}).first();if(online.length)online.before(button);else container.append(button);}}
             place();setTimeout(function(){if(button.closest('.buttons--container').length)place();},0);
         });
-        if(Lampa.PlayerVideo&&Lampa.PlayerVideo.listener)['canplay','tracks','loadeddata'].forEach(function(e){Lampa.PlayerVideo.listener.follow(e,applyAudio);});
-        if(Lampa.Player&&Lampa.Player.listener)['destroy','external'].forEach(function(e){Lampa.Player.listener.follow(e,function(){pending=null;});});
+        if(Lampa.PlayerVideo&&Lampa.PlayerVideo.listener)Lampa.PlayerVideo.listener.follow('tracks',applyAudio);
+        if(Lampa.Player&&Lampa.Player.listener){
+            Lampa.Player.listener.follow('create',function(e){if(pending&&(!e||!e.data||e.data.kinopubVoiceRun!==pending.run))pending=null;});
+            Lampa.Player.listener.follow('start',function(data){if(pending&&data&&data.kinopubVoiceRun===pending.run){pending.started=true;pending.until=Date.now()+60000;}else pending=null;});
+            Lampa.Player.listener.follow('external',function(data){if(pending&&data&&data.kinopubVoiceRun===pending.run){voiceState='Внешний плеер: ручной выбор';notify('Внешний плеер: выберите аудиодорожку в самом плеере');}pending=null;});
+            Lampa.Player.listener.follow('destroy',function(){pending=null;});
+        }
     }
     if(window.appready)init();else if(window.Lampa&&Lampa.Listener)Lampa.Listener.follow('app',function(e){if(e.type==='ready')init();});
 })();
