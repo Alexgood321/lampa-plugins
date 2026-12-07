@@ -1,10 +1,10 @@
-/* KinoPub Pro 0.1.3-alpha. Independent Lampa source; official API.
+/* KinoPub Pro 0.1.4-alpha. Independent Lampa source; official API.
  * Compatibility mode uses publicly distributed XBMC application credentials; no public proxy or telemetry.
  * Experimental: direct CORS and audio selection require device validation.
  */
 (function () {
     'use strict';
-    var VERSION = '0.1.3-alpha', BASE = 'https://api.service-kp.com';
+    var VERSION = '0.1.4-alpha', BASE = 'https://api.service-kp.com';
     // Application identity distributed in existing public Kodi-style clients; not a user session.
     // Provider permission and current live compatibility are not confirmed.
     var COMPAT_CLIENT = {id:"xbmc",secret:"cgg3gtifu46urtfp2zp1nqtba0k2ezxh"};
@@ -115,7 +115,7 @@
     }
     function sourceComponent(object){
         var self=this,movie=object.movie||{},scroll=new Lampa.Scroll({mask:true,over:true}),explorer=new Lampa.Explorer(object),filter=new Lampa.Filter(object),html=$('<div></div>');
-        var dead=false,started=false,seq=0,playSeq=0,busy=false,item=null,seasons=[],choice={season:'',voice:'',quality:0},storageKey='',focusIndex=0,filterRows=[],filterMenuOpen=false;
+        var dead=false,started=false,seq=0,playSeq=0,busy=false,item=null,seasons=[],choice={season:'',voice:'',quality:0},storageKey='',focusIndex=0,filterRows=[],filterMenuOpen=false,controls={},header=null;
         function current(n){return !dead&&n===seq;}
         function active(){return !dead&&Lampa.Activity.active().activity===self.activity;}
         function focus(){if(active())Lampa.Controller.toggle('content');}
@@ -131,31 +131,62 @@
             Object.keys(opts).forEach(function(k){if(!opts[k].some(function(v){return v.id===choice[k];}))choice[k]=opts[k][0]?opts[k][0].id:'';});
             var keys=(item&&item.seasons&&item.seasons.length?['season']:[]).concat(['voice','quality']);
             filterRows=keys.map(function(k){var selected=opts[k].filter(function(v){return v.id===choice[k];})[0];return {title:{season:'Сезон',voice:'Озвучка',quality:'Качество'}[k],subtitle:selected?selected.title:'По умолчанию',stype:k,noselect:true,items:opts[k].map(function(v,i){return {title:v.title,index:i,selected:v.id===choice[k]};})};});
-            filter.set('filter',filterRows);
+            updateControls();
             filter.onSelect=function(type,a,b){if(dead||type!=='filter'||!a||!b||!opts[a.stype]||!opts[a.stype][b.index])return;choice[a.stype]=opts[a.stype][b.index].id;playSeq++;busy=false;loader(false);focusIndex=0;buildFilter();save();buildList();focus();};
         }
-        // Use the native Select UI with explicit ownership of the filter lifecycle.
-        // Some Lampa builds do not dispatch the stock Filter's nested handler.
-        function openFilters(){
-            if(!active()||!item||!filterRows.length||filterMenuOpen)return;
-            filterMenuOpen=true;
-            var n=seq;
+        function updateControls(){
+            ['filter','season','voice','quality'].forEach(function(k){
+                var button=controls[k], row=filterRows.filter(function(v){return v.stype===k;})[0];
+                if(!button)return;
+                button.toggleClass('hide',k==='filter'?!filterRows.length:!row);
+                if(row)button.text(row.title+': '+row.subtitle);
+            });
+        }
+        // Independent, real DOM buttons: no dependence on Lampa.Filter's internal
+        // template, nested selection callback or event wiring.
+        function control(key,label){
+            var b=$('<div class="simple-button simple-button--filter selector kp-pro-control"></div>').text(label);
+            var el=b[0], last=-Infinity;
+            function invoke(e){
+                if(e&&e.type==='click'){if(e.preventDefault)e.preventDefault();if(e.stopImmediatePropagation)e.stopImmediatePropagation();if(e.stopPropagation)e.stopPropagation();}
+                var now=Date.now();if(now-last<250)return;last=now;
+                openFilters(key==='filter'?'':key);
+            }
+            b.on('hover:enter',invoke);
+            if(el&&el.addEventListener)el.addEventListener('click',invoke,true);
+            else b.on('click.kinopubpro',invoke);
+            controls[key]=b;
+            return b;
+        }
+        function openFilters(key){
+            if(dead)return;
+            if(!item||!filterRows.length){notify('Параметры ещё не загружены');return;}
+            if(filterMenuOpen){
+                var c=Lampa.Controller.enabled&&Lampa.Controller.enabled();
+                if(!c||c.name==='select')return;
+                filterMenuOpen=false;
+            }
+            filterMenuOpen=true;var n=seq;
             function closeMenu(){filterMenuOpen=false;if(current(n))focus();}
+            function safeShow(o){
+                try{Lampa.Select.show(o);}
+                catch(e){filterMenuOpen=false;notify('Не удалось открыть фильтр');if(current(n))focus();}
+            }
+            function options(row,back){
+                if(!current(n)){filterMenuOpen=false;return;}
+                safeShow({title:'KinoPub · '+row.title,items:row.items.map(function(v){return {title:esc(v.title),index:v.index,selected:v.selected};}),
+                    onBack:back,onSelect:function(b){filterMenuOpen=false;if(current(n))filter.onSelect('filter',row,b);}});
+            }
             function categories(){
-                if(!current(n)||!active()){filterMenuOpen=false;return;}
-                Lampa.Select.show({title:'KinoPub · Фильтр',items:filterRows.map(function(row){return {title:row.title,subtitle:esc(row.subtitle),key:row.stype};}),
+                if(!current(n)){filterMenuOpen=false;return;}
+                safeShow({title:'KinoPub · Фильтр',items:filterRows.map(function(row){return {title:row.title,subtitle:esc(row.subtitle),key:row.stype};}),
                     onBack:closeMenu,onSelect:function(a){
-                        if(!current(n)||!active()){filterMenuOpen=false;return;}
                         var row=filterRows.filter(function(v){return v.stype===a.key;})[0];
-                        if(!row){closeMenu();return;}
-                        Lampa.Select.show({title:row.title,items:row.items.map(function(v){return {title:esc(v.title),index:v.index,selected:v.selected};}),
-                            onBack:categories,onSelect:function(b){
-                                filterMenuOpen=false;
-                                if(current(n)&&active())filter.onSelect('filter',row,b);
-                            }});
+                        if(row)options(row,categories);else closeMenu();
                     }});
             }
-            categories();
+            var row=filterRows.filter(function(v){return v.stype===key;})[0];
+            if(row)options(row,closeMenu);else categories();
         }
         function playEpisode(ep,index){
             if(dead||busy)return;busy=true;var run=++playSeq,g=epoch;loader(true);
@@ -211,7 +242,7 @@
             }).catch(function(e){if(current(n))fail(e);});
         }
         function find(query){
-            var n=++seq;playSeq++;busy=false;item=null;seasons=[];focusIndex=0;filterRows=[];filterMenuOpen=false;filter.set('filter',[]);html.empty();loader(true);
+            var n=++seq;playSeq++;busy=false;item=null;seasons=[];focusIndex=0;filterRows=[];filterMenuOpen=false;updateControls();html.empty();loader(true);
             searchItems(movie,query).then(function(r){
                 if(!current(n))return;loader(false);
                 if(r.exact){load(r.exact,n);return;}
@@ -221,13 +252,13 @@
         }
         this.create=function(){
             scroll.minus();explorer.appendFiles(scroll.render());
-            var head=filter.render(), nativeShow=filter.show;
-            filter.show=function(title,type){if(type==='filter')return openFilters();if(typeof nativeShow==='function')return nativeShow.apply(filter,arguments);};
-            var button=head.find('.filter--filter');
-            button.off('hover:enter').on('hover:enter.kinopubpro',openFilters);
-            // Mouse/touch fallback; guard duplicate native hover:enter dispatch.
-            button.off('click.kinopubpro').on('click.kinopubpro',openFilters);
-            explorer.appendHead(head);
+            // Keep only Lampa's search widget; attach our independent buttons
+            // as siblings, not to the widget's possibly replaced DOM subtree.
+            filter.set('filter',[]);filter.set('sort',[]);
+            header=$('<div class="kp-pro-header" style="display:flex;align-items:center;flex-wrap:wrap;gap:.45em"></div>');
+            header.append(filter.render());
+            ['filter','season','voice','quality'].forEach(function(k){header.append(control(k,{filter:'Фильтр',season:'Сезон',voice:'Озвучка',quality:'Качество'}[k]));});
+            updateControls();explorer.appendHead(header);
             filter.onSearch=function(value){find(value);};filter.onBack=function(){self.start();};return this.render();
         };
         this.render=function(){return explorer.render();};
@@ -241,7 +272,7 @@
         this.pause=function(){playSeq++;busy=false;loader(false);};
         this.stop=function(){};
         this.back=function(){Lampa.Activity.backward();};
-        this.destroy=function(){dead=true;filterMenuOpen=false;seq++;playSeq++;scroll.destroy();explorer.destroy();filter.destroy();html.remove();};
+        this.destroy=function(){dead=true;filterMenuOpen=false;seq++;playSeq++;scroll.destroy();explorer.destroy();filter.destroy();if(header)header.remove();controls={};html.remove();};
     }
     function applyAudio(){
         if(!pending||Date.now()>pending.until)return;
@@ -258,7 +289,7 @@
             if(indices.length===1){for(var k=0;k<video.audioTracks.length;k++)video.audioTracks[k].enabled=k===indices[0];pending=null;}
         }
     }
-    function open(movie){var run=++openRun;pending=null;function launch(){if(run===openRun)Lampa.Activity.push({url:'',title:'KinoPub - '+(movie.title||movie.name||''),component:'kinopub_pro_online',movie:movie,page:1});}if(!read('token'))authenticate(launch);else launch();}
+    function open(movie){var run=++openRun;pending=null;function launch(){if(run===openRun)Lampa.Activity.push({url:'',title:'KinoPub '+VERSION+' - '+(movie.title||movie.name||''),component:'kinopub_pro_online',movie:movie,page:1});}if(!read('token'))authenticate(launch);else launch();}
     function cardButtonEnabled(){var v=Lampa.Storage.get(PREFIX+'card_button',false);return v===true||v==='true'||v===1||v==='1';}
     function settings(){
         if(!Lampa.SettingsApi)return;
