@@ -1,0 +1,89 @@
+name: My Store authorized 3.7.0 rollout
+
+on:
+  push:
+    branches: ['ci/my-store-3.7.0-validation']
+    paths: ['.github/workflows/my-store-rollout.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: my-store-authorized-rollout-370
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout My Store main
+        uses: actions/checkout@v4
+        with:
+          repository: Alexgood321/store
+          ref: main
+          token: ${{ secrets.STORE_DISPATCH_TOKEN }}
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify authorized candidate is present
+        run: |
+          set -euo pipefail
+          git merge-base --is-ancestor 1bcca3403dcb6d63c04a38707fc12855caa9368a HEAD
+          grep -Eq "version: '3\\.7\\.[0-9]+'" my_store_runtime.js
+          node --check my_store_runtime.js
+          node --check my_store_loader.js
+          python3 -m py_compile scripts/sync_catalog.py scripts/publish_catalog_release.py
+          for test in tests/*.cjs; do node "$test"; done
+          for test in tests/test_*.py; do python3 "$test"; done
+      - name: Publish using canonical publisher
+        env:
+          GH_TOKEN: ${{ secrets.STORE_DISPATCH_TOKEN }}
+        run: |
+          set -euo pipefail
+          python3 scripts/publish_catalog_release.py
+      - name: Verify published pointers and CDN
+        run: |
+          set -euo pipefail
+          git fetch origin main
+          git checkout --detach origin/main
+          python3 - <<'PY'
+          import json, pathlib, re, subprocess, time, urllib.request
+          manifest=json.loads(pathlib.Path("my_store_release.json").read_text())
+          catalog=json.loads(pathlib.Path("live_catalog.json").read_text())
+          runtime=manifest["runtime"]
+          loader=manifest["loader"]
+          tracked=catalog["meta"]["tracked"]["My Store"]
+          assert runtime["version"].startswith("3.7."), runtime
+          assert runtime["sha"] == tracked["sha"] and runtime["version"] == tracked["version"]
+          assert loader["sha"] == catalog["meta"]["loader"]["sha"] and loader["version"] == "1.2.0"
+          assert catalog["meta"]["catalog_revision"] >= 1
+          assert catalog["meta"]["history"]["My Store"][-1]["sha"] == runtime["sha"]
+          def fetch(url):
+              req=urllib.request.Request(url,headers={"Cache-Control":"no-cache","User-Agent":"MyStoreRolloutVerifier/1"})
+              with urllib.request.urlopen(req,timeout=20) as r:
+                  return r.read()
+          for entry in (runtime,loader):
+              assert re.fullmatch(r"[a-f0-9]{40}",entry["sha"])
+              expected=subprocess.check_output(["git","show",entry["sha"]+":"+entry["path"]])
+              for url in (f'https://raw.githubusercontent.com/Alexgood321/store/{entry["sha"]}/{entry["path"]}',f'https://cdn.jsdelivr.net/gh/Alexgood321/store@{entry["sha"]}/{entry["path"]}'):
+                  assert fetch(url)==expected,url
+          for filename in ("my_store_loader.js","my_store_release.json","live_catalog.json"):
+              try:
+                  fetch("https://purge.jsdelivr.net/gh/Alexgood321/store@main/"+filename)
+              except Exception as e:
+                  print("Purge response:",str(e))
+          for attempt in range(5):
+              try:
+                  remote=json.loads(fetch("https://raw.githubusercontent.com/Alexgood321/store/main/live_catalog.json?_v="+str(time.time_ns())))
+                  assert remote["meta"]["tracked"]["My Store"]["sha"]==runtime["sha"]
+                  assert fetch("https://cdn.jsdelivr.net/gh/Alexgood321/store@main/my_store_loader.js")==pathlib.Path("my_store_loader.js").read_bytes()
+                  cdn_manifest=json.loads(fetch("https://cdn.jsdelivr.net/gh/Alexgood321/store@main/my_store_release.json"))
+                  assert cdn_manifest["runtime"]["sha"]==runtime["sha"]
+                  print("PASS published runtime",runtime,"loader",loader)
+                  break
+              except Exception:
+                  if attempt==4: raise
+                  time.sleep(3)
+          PY
