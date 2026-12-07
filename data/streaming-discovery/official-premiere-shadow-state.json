@@ -1,0 +1,106 @@
+{
+  "wink": {
+    "pages": {
+      "https://wink.ru/collections/novinki-filmov": {
+        "attempt": 1796614159.17621,
+        "status": "robots_unconfirmed_or_disallowed"
+      },
+      "https://wink.ru/collections/novinki-serialov": {
+        "attempt": 1796614159.17621,
+        "status": "robots_unconfirmed_or_disallowed"
+      }
+    },
+    "robots": {
+      "checked": 1796614159.17621,
+      "status": 301,
+      "body": ""
+    },
+    "calls": [
+      1796614159.17621
+    ]
+  },
+  "start": {
+    "pages": {
+      "https://start.ru/collection/novinki": {
+        "attempt": 1796614159.17621,
+        "status": "unavailable:ValueError"
+      }
+    },
+    "robots": {
+      "checked": 1796614159.17621,
+      "status": 200,
+      "body": "User-agent: Yandex\nDisallow: /auth/*\nDisallow: /web/*\nDisallow: /signup/*\nDisallow: /signin/*\nDisallow: /megafon_connect/\nDisallow: /stream/*\nDisallow: /download/*\nDisallow: /search*\nDisallow: /genres/*\nDisallow: /legal/tariff_option/\nDisallow: /account/rec_setup\nClean-param: erid&gbid&term&etext&q&w&pmkey&admitad_uid&wbraid&_cpa_params&amp\n\nUser-agent: *\nDisallow: /auth/*\nDisallow: /web/*\nDisallow: /signup/*\nDisallow: /signin/*\nDisallow: /megafon_connect/\nDisallow: /stream/*\nDisallow: /download/*\nDisallow: /search*\nDisallow: /genres/*\nDisallow: /legal/tariff_option/\nDisallow: /account/rec_setup\n\nSitemap: https://start.ru/sitemap.xml "
+    },
+    "calls": [
+      1796614159.17621,
+      1796614159.17621
+    ]
+  },
+  "kion": {
+    "pages": {
+      "https://kion.ru/podborka/mainNewOnKION": {
+        "attempt": 1796614159.17621,
+        "status": "unavailable:ValueError"
+      },
+      "https://kion.ru/podborka/mainNewRussianSeries": {
+        "attempt": 1796614159.17621,
+        "status": "unavailable:ValueError"
+      }
+    },
+    "robots": {
+      "checked": 1796614159.17621,
+      "status": 200,
+      "body": "User-agent: Yandex\r\n\r\nDisallow: /*?*\r\nDisallow: /download/\r\nDisallow: /subscription\r\nDisallow: /cancel-subscription\r\nDisallow: /external-link\r\nDisallow: /my\r\nDisallow: /my*\r\nDisallow: /video/cast/movies/*\r\nDisallow: /assets/super-premium/\r\nDisallow: /assets/premium/\r\nDisallow: /assets/fmp-2020-06/\r\nDisallow: /assets/faq/\r\nDisallow: /assets/user-agreement.html\r\nDisallow: /assets/faq.html\r\nDisallow: /assets/*.json$\r\nDisallow: /logout\r\nDisallow: /ssoauth\r\nDisallow: /code/*\r\nDisallow: /*_*\r\nDisallow: /telecastcard\r\nDisallow: /video/serial-player\r\nDisallow: /video/movie-player\r\nDisallow: /deletion-of-personal-data\r\nDisallow: /*?ysclid\r\nDisallow: /*?yandex-source\r\nDisallow: /*&utm*\r\nDisallow: /*&from*\r\nDisallow: /*yclid*\r\nDisallow: /*ymclid*\r\nDisallow: /promo\r\nDisallow: /tv/channel/*/*\r\nDisallow: /podborka/mainOriginals\r\nDisallow: /video/serial/*\r\nDisallow: /video/movie/*\r\nDisallow: /*season*\r\nDisallow: /*episode*\r\nDisallow: /banners-actions/*\r\nDisallow: /film/krasnyj-shelk-2025\r\nDisallow: /serial/ledi-bag-i-super-kot-2025\r\nDisallow: /serial/postuchis-v-moyu-dver-2025\r\nDisallow: /film/ostrov-proklyatyh-2025\r\nDisallow: /film/batya-2-ded-2025\r\nDisallow: /film/alisa-v-strane-chudes-2025\r\nDisallow: /film/deniskiny-rasskazy-2025\r\nDisallow: /film/bembi-2025\r\nDisallow: /film/legendy-nashih-predkov-2025\r\nDisallow: /film/zolushka-2025\r\nDisallow: /film/dambo-2025\r\nDisallow: /serial/tom-i-dzherri-2025\r\nDisallow: /serial//nulevoj-patsient-2025\r\nDisallow: /serial/postuchis-v-moyu-dver-2025\r\nDisallow: /serial/gannibal-2025\r\n\r\nSitemap: https://kion.ru/sitemapIndex.xml\r\n\r\n\r\nUser-agent: Googlebot\r\n\r\nDisallow: /*?*\r\nDisallow: /download/\r\nDisallow: /subscription\r\nDisallow: /cancel-subscription\r\nDisallow: /external-link\r\nDisallow: /my\r\nDisallow: /my/\r\nDisallow: /video/cast/movies/*\r\nDisallow: /assets/super-premium/\r\nDisallow: /assets/premium/\r\nDisallow: /assets/fmp-2020-06/\r\nDisallow: /assets/faq/\r\nDisallow: /assets/user-agreement.html\r\nDisallow: /assets/faq.html\r\nDisallow: /assets/*.json$\r\nDisallow: /logout\r\nDisallow: /ssoauth\r\nDisallow: /code/*\r\nDisallow: /*_*\r\nDisallow: /telecastcard\r\nDisallow: /video/serial-player\r\nDisallow: /video/movie-player\r\nDisallow: /deletion-of-personal-data\r\nDisallow: /*?ysclid\r\nDisallow: /*?yandex-source\r\nDisallow: /*&utm*\r\nDisallow: /*&from*\r\nDisallow: /*yclid*\r\nDisallow: /*ymclid*\r\nDisallow: /promo\r\nDisallow: /tv/channel/*/*\r\nDisallow: /podborka/mainOriginals\r\nDisallow: /video/serial/*\r\nDisallow: /video/movie/*\r\nDisallow: /*season*\r\nDisallow: /*episode*\r\nDisallow: /banners-actions/*\r\nDisallow: /film/krasnyj-shelk-2025\r\nDisallow: /serial/ledi-bag-i-super-kot-2025\r\nDisallow: /serial/postuchis-v-moyu-dver-2025\r\nDisallow: /film/ostrov-proklyatyh-2025\r\nDisallow: /film/batya-2-ded-2025\r\nDisallow: /film/alisa-v-strane-chudes-2025\r\nDisallow: /film/deniskiny-rasskazy-2025\r\nDisallow: /film/bembi-2025\r\nDisallow: /film/legendy-nashih-predkov-2025\r\nDisallow: /film/zolushka-2025\r\nDisallow: /film/dambo-2025\r\nDisallow: /serial/tom-i-dzherri-2025\r\nDisallow: /serial//nulevoj-patsient-2025\r\nDisallow: /serial/postuchis-v-moyu-dver-2025\r\nDisallow: /serial/gannibal-2025\r\nAllow: /api/*\r\nAllow: /internal-api/*\r\n\r\nUser-agent: *\r\n\r\nDisallow: /*?*\r\nDisallow: /download/\r\nDisallow: /subscription\r\nDisallow: /cancel-subscription\r\nDisallow: /external-link\r\nDisallow: /my\r\nDisallow: /my/\r\nDisallow: /video/cast/movies/*\r\nDisallow: /assets/super-premium/\r\nDisallow: /assets/premium/\r\nDisallow: /assets/fmp-2020-06/\r\nDisallow: /assets/faq/\r\nDisallow: /assets/user-agreement.html\r\nDisallow: /assets/faq.html\r\nDisallow: /assets/*.json$\r\nDisallow: /logout\r\nDisallow: /ssoauth\r\nDisallow: /code/*\r\nDisallow: /*_*\r\nDisallow: /telecastcard\r\nDisallow: /video/serial-player\r\nDisallow: /video/movie-player\r\nDisallow: /deletion-of-personal-data\r\nDisallow: /*?ysclid\r\nDisallow: /*?yandex-source\r\nDisallow: /*&utm*\r\nDisallow: /*&from*\r\nDisallow: /*yclid*\r\nDisallow: /*ymclid*\r\nDisallow: /promo\r\nDisallow: /tv/channel/*/*\r\nDisallow: /podborka/mainOriginals\r\nDisallow: /video/serial/*\r\nDisallow: /video/movie/*\r\nDisallow: /*season*\r\nDisallow: /*episode*\r\nDisallow: /banners-actions/*\r\nDisallow: /film/krasnyj-shelk-2025\r\nDisallow: /serial/ledi-bag-i-super-kot-2025\r\nDisallow: /serial/postuchis-v-moyu-dver-2025\r\nDisallow: /film/ostrov-proklyatyh-2025\r\nDisallow: /film/batya-2-ded-2025\r\nDisallow: /film/alisa-v-strane-chudes-2025\r\nDisallow: /film/deniskiny-rasskazy-2025\r\nDisallow: /film/bembi-2025\r\nDisallow: /film/legendy-nashih-predkov-2025\r\nDisallow: /film/zolushka-2025\r\nDisallow: /film/dambo-2025\r\nDisallow: /serial/tom-i-dzherri-2025\r\nDisallow: /serial//nulevoj-patsient-2025\r\nDisallow: /serial/postuchis-v-moyu-dver-2025\r\nDisallow: /serial/gannibal-2025\r\n"
+    },
+    "calls": [
+      1796614159.17621,
+      1796614159.17621,
+      1796614159.17621
+    ]
+  },
+  "okko": {
+    "pages": {
+      "https://okko.tv/collection/movie-new": {
+        "attempt": 1796614159.17621,
+        "status": "robots_unconfirmed_or_disallowed"
+      }
+    },
+    "robots": {
+      "checked": 1796614159.17621,
+      "status": 403,
+      "body": ""
+    },
+    "calls": [
+      1796614159.17621
+    ],
+    "blocked_until": 1796700559.17621
+  },
+  "premier": {
+    "pages": {
+      "https://premier.one/collections/novoe-rossijskoe-kino": {
+        "attempt": 1796614159.17621,
+        "status": "unavailable:ValueError"
+      },
+      "https://premier.one/collections/teper-v-podpiske": {
+        "attempt": 1796614159.17621,
+        "status": "unavailable:ValueError"
+      }
+    },
+    "robots": {
+      "checked": 1796614159.17621,
+      "status": 200,
+      "body": "User-agent: *\r\nDisallow: /variator\r\nDisallow: /search\r\nDisallow: /me/*\r\nDisallow: /pass-recover\r\nDisallow: /users*\r\nDisallow: /yandex*\r\nDisallow: /VSP/*\r\nDisallow: /widevine/*\r\nDisallow: /playready/*\r\nDisallow: /v1/*\r\nDisallow: /await-payment/*\r\nDisallow: /verify_token/*\r\nDisallow: /api/*\r\nDisallow: /app/*\r\nDisallow: /admin*\r\nDisallow: /login*\r\nDisallow: /register*\r\nDisallow: /*&tid*\r\nDisallow: /*&utm*\r\nDisallow: /*&from*\r\nDisallow: /*yclid*\r\nDisallow: /*ymclid*\r\nDisallow: /*.swf\r\nDisallow: /error-404\r\nDisallow: *hot?_escaped_fragment_=*\r\nDisallow: *?email=*\r\nDisallow: *&episode\r\nDisallow: /subscription-page\r\nDisallow: /social-login/*\r\nDisallow: /*?*\r\nDisallow: /*season/0\r\nDisallow: /activate$\r\nDisallow: /item/*\r\nDisallow: /collections/*/*\r\nDisallow: /delete-account\r\nDisallow: /profile/*\r\nDisallow: /sso-auth/*\r\nDisallow: *&*\r\nDisallow: /show/pomidorki/*\r\n# Тестовые карточки контента для автотестов\r\nDisallow: /show/test-movie\r\nDisallow: /show/test-movie-free\r\nDisallow: /show/test-movie-annonce\r\nDisallow: /show/test-movie-start\r\nDisallow: /show/test-movie-18\r\nDisallow: /show/test-serial-annonce-new\r\nDisallow: /show/test-serial-exclusive\r\nDisallow: /show/test-serial-persons\r\nDisallow: /show/test-serial-many-episodes\r\nDisallow: /show/test-serial-trailer\r\nDisallow: /show/test-serial-many-trailers\r\nDisallow: /show/test-serial-annonce\r\nDisallow: /show/test-serial-episodes-free\r\nDisallow: /show/test-serial-free\r\nDisallow: /show/test-show\r\nDisallow: /show/test-show-annonce\r\nDisallow: /show/test-show-annonce-new\r\nDisallow: /show/test-legacy-redirect-video\r\nDisallow: /show/test-fkk\r\nAllow: /profile/login\r\nAllow: *?_escaped_fragment_=\r\nAllow: *?page=*\r\nAllow: /play/*\r\nAllow: /*.js\r\n\r\nHost: https://premier.one\r\nSitemap: https://premier.one/sitemap_index.xml\r\n"
+    },
+    "calls": [
+      1796614159.17621,
+      1796614159.17621,
+      1796614159.17621
+    ]
+  },
+  "ivi": {
+    "pages": {}
+  },
+  "kinopoisk": {
+    "pages": {}
+  }
+}

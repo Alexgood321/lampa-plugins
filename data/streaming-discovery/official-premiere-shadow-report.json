@@ -1,0 +1,118 @@
+{
+  "checked_at": "2026-12-07T03:29:19.176210+00:00",
+  "production_changes": false,
+  "paid_api_calls": 0,
+  "services": {
+    "wink": {
+      "status": "shadow_only",
+      "requests_24h": 1,
+      "blocked_until": null,
+      "pages": [
+        {
+          "url": "https://wink.ru/collections/novinki-filmov",
+          "status": "robots_unconfirmed_or_disallowed",
+          "last_attempt_status": "robots_unconfirmed_or_disallowed",
+          "verified_at": null,
+          "records": 0,
+          "candidates": []
+        },
+        {
+          "url": "https://wink.ru/collections/novinki-serialov",
+          "status": "robots_unconfirmed_or_disallowed",
+          "last_attempt_status": "robots_unconfirmed_or_disallowed",
+          "verified_at": null,
+          "records": 0,
+          "candidates": []
+        }
+      ]
+    },
+    "start": {
+      "status": "shadow_only",
+      "requests_24h": 2,
+      "blocked_until": null,
+      "pages": [
+        {
+          "url": "https://start.ru/collection/novinki",
+          "status": "unavailable:ValueError",
+          "last_attempt_status": "unavailable:ValueError",
+          "verified_at": null,
+          "records": 0,
+          "candidates": []
+        }
+      ]
+    },
+    "kion": {
+      "status": "shadow_only",
+      "requests_24h": 3,
+      "blocked_until": null,
+      "pages": [
+        {
+          "url": "https://kion.ru/podborka/mainNewOnKION",
+          "status": "unavailable:ValueError",
+          "last_attempt_status": "unavailable:ValueError",
+          "verified_at": null,
+          "records": 0,
+          "candidates": []
+        },
+        {
+          "url": "https://kion.ru/podborka/mainNewRussianSeries",
+          "status": "unavailable:ValueError",
+          "last_attempt_status": "unavailable:ValueError",
+          "verified_at": null,
+          "records": 0,
+          "candidates": []
+        }
+      ]
+    },
+    "okko": {
+      "status": "shadow_only",
+      "requests_24h": 1,
+      "blocked_until": 1796700559.17621,
+      "pages": [
+        {
+          "url": "https://okko.tv/collection/movie-new",
+          "status": "robots_unconfirmed_or_disallowed",
+          "last_attempt_status": "robots_unconfirmed_or_disallowed",
+          "verified_at": null,
+          "records": 0,
+          "candidates": []
+        }
+      ]
+    },
+    "premier": {
+      "status": "shadow_only",
+      "requests_24h": 3,
+      "blocked_until": null,
+      "pages": [
+        {
+          "url": "https://premier.one/collections/novoe-rossijskoe-kino",
+          "status": "unavailable:ValueError",
+          "last_attempt_status": "unavailable:ValueError",
+          "verified_at": null,
+          "records": 0,
+          "candidates": []
+        },
+        {
+          "url": "https://premier.one/collections/teper-v-podpiske",
+          "status": "unavailable:ValueError",
+          "last_attempt_status": "unavailable:ValueError",
+          "verified_at": null,
+          "records": 0,
+          "candidates": []
+        }
+      ]
+    },
+    "ivi": {
+      "status": "not_configured",
+      "requests_24h": 0,
+      "blocked_until": null,
+      "pages": []
+    },
+    "kinopoisk": {
+      "status": "not_configured",
+      "requests_24h": 0,
+      "blocked_until": null,
+      "pages": []
+    }
+  }
+}
