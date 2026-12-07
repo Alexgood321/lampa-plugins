@@ -1,10 +1,10 @@
-/* KinoPub Pro 0.1.2-alpha. Independent Lampa source; official API.
+/* KinoPub Pro 0.1.3-alpha. Independent Lampa source; official API.
  * Compatibility mode uses publicly distributed XBMC application credentials; no public proxy or telemetry.
  * Experimental: direct CORS and audio selection require device validation.
  */
 (function () {
     'use strict';
-    var VERSION = '0.1.2-alpha', BASE = 'https://api.service-kp.com';
+    var VERSION = '0.1.3-alpha', BASE = 'https://api.service-kp.com';
     // Application identity distributed in existing public Kodi-style clients; not a user session.
     // Provider permission and current live compatibility are not confirmed.
     var COMPAT_CLIENT = {id:"xbmc",secret:"cgg3gtifu46urtfp2zp1nqtba0k2ezxh"};
@@ -115,7 +115,7 @@
     }
     function sourceComponent(object){
         var self=this,movie=object.movie||{},scroll=new Lampa.Scroll({mask:true,over:true}),explorer=new Lampa.Explorer(object),filter=new Lampa.Filter(object),html=$('<div></div>');
-        var dead=false,started=false,seq=0,playSeq=0,busy=false,item=null,seasons=[],choice={season:'',voice:'',quality:0},storageKey='',focusIndex=0;
+        var dead=false,started=false,seq=0,playSeq=0,busy=false,item=null,seasons=[],choice={season:'',voice:'',quality:0},storageKey='',focusIndex=0,filterRows=[],filterMenuOpen=false;
         function current(n){return !dead&&n===seq;}
         function active(){return !dead&&Lampa.Activity.active().activity===self.activity;}
         function focus(){if(active())Lampa.Controller.toggle('content');}
@@ -130,8 +130,32 @@
             var opts={season:seasons.map(function(s){return {id:s.id,title:s.title};}),voice:voiceOptions(),quality:qualityOptions()};
             Object.keys(opts).forEach(function(k){if(!opts[k].some(function(v){return v.id===choice[k];}))choice[k]=opts[k][0]?opts[k][0].id:'';});
             var keys=(item&&item.seasons&&item.seasons.length?['season']:[]).concat(['voice','quality']);
-            filter.set('filter',keys.map(function(k){var selected=opts[k].filter(function(v){return v.id===choice[k];})[0];return {title:{season:'Сезон',voice:'Озвучка',quality:'Качество'}[k],subtitle:selected?selected.title:'По умолчанию',stype:k,noselect:true,items:opts[k].map(function(v,i){return {title:v.title,index:i,selected:v.id===choice[k]};})};}));
+            filterRows=keys.map(function(k){var selected=opts[k].filter(function(v){return v.id===choice[k];})[0];return {title:{season:'Сезон',voice:'Озвучка',quality:'Качество'}[k],subtitle:selected?selected.title:'По умолчанию',stype:k,noselect:true,items:opts[k].map(function(v,i){return {title:v.title,index:i,selected:v.id===choice[k]};})};});
+            filter.set('filter',filterRows);
             filter.onSelect=function(type,a,b){if(dead||type!=='filter'||!a||!b||!opts[a.stype]||!opts[a.stype][b.index])return;choice[a.stype]=opts[a.stype][b.index].id;playSeq++;busy=false;loader(false);focusIndex=0;buildFilter();save();buildList();focus();};
+        }
+        // Use the native Select UI with explicit ownership of the filter lifecycle.
+        // Some Lampa builds do not dispatch the stock Filter's nested handler.
+        function openFilters(){
+            if(!active()||!item||!filterRows.length||filterMenuOpen)return;
+            filterMenuOpen=true;
+            var n=seq;
+            function closeMenu(){filterMenuOpen=false;if(current(n))focus();}
+            function categories(){
+                if(!current(n)||!active()){filterMenuOpen=false;return;}
+                Lampa.Select.show({title:'KinoPub · Фильтр',items:filterRows.map(function(row){return {title:row.title,subtitle:esc(row.subtitle),key:row.stype};}),
+                    onBack:closeMenu,onSelect:function(a){
+                        if(!current(n)||!active()){filterMenuOpen=false;return;}
+                        var row=filterRows.filter(function(v){return v.stype===a.key;})[0];
+                        if(!row){closeMenu();return;}
+                        Lampa.Select.show({title:row.title,items:row.items.map(function(v){return {title:esc(v.title),index:v.index,selected:v.selected};}),
+                            onBack:categories,onSelect:function(b){
+                                filterMenuOpen=false;
+                                if(current(n)&&active())filter.onSelect('filter',row,b);
+                            }});
+                    }});
+            }
+            categories();
         }
         function playEpisode(ep,index){
             if(dead||busy)return;busy=true;var run=++playSeq,g=epoch;loader(true);
@@ -187,7 +211,7 @@
             }).catch(function(e){if(current(n))fail(e);});
         }
         function find(query){
-            var n=++seq;playSeq++;busy=false;item=null;seasons=[];focusIndex=0;filter.set('filter',[]);html.empty();loader(true);
+            var n=++seq;playSeq++;busy=false;item=null;seasons=[];focusIndex=0;filterRows=[];filterMenuOpen=false;filter.set('filter',[]);html.empty();loader(true);
             searchItems(movie,query).then(function(r){
                 if(!current(n))return;loader(false);
                 if(r.exact){load(r.exact,n);return;}
@@ -195,11 +219,21 @@
                 html.empty();r.items.forEach(function(x){var row=$('<div class="online selector"></div>');$('<div class="online__title"></div>').text(x.title||'').appendTo(row);$('<div class="online__quality"></div>').text(String(x.year||'')+' · '+String(x.type||'')).appendTo(row);row.on('hover:enter',function(){load(x,n);});html.append(row);});scroll.append(html);if(active()){Lampa.Controller.enable('content');self.activity.toggle();}
             }).catch(function(e){if(current(n))fail(e);});
         }
-        this.create=function(){scroll.minus();explorer.appendFiles(scroll.render());explorer.appendHead(filter.render());filter.onSearch=function(value){find(value);};filter.onBack=function(){self.start();};return this.render();};
+        this.create=function(){
+            scroll.minus();explorer.appendFiles(scroll.render());
+            var head=filter.render(), nativeShow=filter.show;
+            filter.show=function(title,type){if(type==='filter')return openFilters();if(typeof nativeShow==='function')return nativeShow.apply(filter,arguments);};
+            var button=head.find('.filter--filter');
+            button.off('hover:enter').on('hover:enter.kinopubpro',openFilters);
+            // Mouse/touch fallback; guard duplicate native hover:enter dispatch.
+            button.off('click.kinopubpro').on('click.kinopubpro',openFilters);
+            explorer.appendHead(head);
+            filter.onSearch=function(value){find(value);};filter.onBack=function(){self.start();};return this.render();
+        };
         this.render=function(){return explorer.render();};
         this.start=function(){
             if(!active())return;
-            Lampa.Controller.add('content',{toggle:function(){Lampa.Controller.collectionSet(scroll.render(),explorer.render());var rows=html.find('.online.selector');Lampa.Controller.collectionFocus(rows.length?rows.eq(Math.min(focusIndex,rows.length-1)):false,scroll.render());},up:function(){if(Navigator.canmove('up'))Navigator.move('up');else Lampa.Controller.toggle('head');},down:function(){Navigator.move('down');},left:function(){Lampa.Controller.toggle('menu');},right:function(){Navigator.move('right');},back:self.back});
+            Lampa.Controller.add('content',{toggle:function(){Lampa.Controller.collectionSet(explorer.render());var rows=html.find('.online.selector');Lampa.Controller.collectionFocus(rows.length?rows.eq(Math.min(focusIndex,rows.length-1)):false,explorer.render());},up:function(){if(Navigator.canmove('up'))Navigator.move('up');else Lampa.Controller.toggle('head');},down:function(){Navigator.move('down');},left:function(){Lampa.Controller.toggle('menu');},right:function(){Navigator.move('right');},back:self.back});
             if(movie&&Lampa.Background&&Lampa.Background.immediately&&Lampa.Utils&&Lampa.Utils.cardImgBackgroundBlur)Lampa.Background.immediately(Lampa.Utils.cardImgBackgroundBlur(movie));
             if(!started){started=true;find(object.search||'');}
             Lampa.Controller.toggle('content');
@@ -207,7 +241,7 @@
         this.pause=function(){playSeq++;busy=false;loader(false);};
         this.stop=function(){};
         this.back=function(){Lampa.Activity.backward();};
-        this.destroy=function(){dead=true;seq++;playSeq++;scroll.destroy();explorer.destroy();filter.destroy();html.remove();};
+        this.destroy=function(){dead=true;filterMenuOpen=false;seq++;playSeq++;scroll.destroy();explorer.destroy();filter.destroy();html.remove();};
     }
     function applyAudio(){
         if(!pending||Date.now()>pending.until)return;
