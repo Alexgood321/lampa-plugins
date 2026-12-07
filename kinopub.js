@@ -1,10 +1,10 @@
-/* KinoPub Pro 0.1.5-alpha. Independent Lampa source; official API.
+/* KinoPub Pro 0.1.6-alpha. Independent Lampa source; official API.
  * Compatibility mode uses publicly distributed XBMC application credentials; no public proxy or telemetry.
  * Experimental: direct CORS and audio selection require device validation.
  */
 (function () {
     'use strict';
-    var VERSION = '0.1.5-alpha', BASE = 'https://api.service-kp.com';
+    var VERSION = '0.1.6-alpha', BASE = 'https://api.service-kp.com';
     // Application identity distributed in existing public Kodi-style clients; not a user session.
     // Provider permission and current live compatibility are not confirmed.
     var COMPAT_CLIENT = {id:"xbmc",secret:"cgg3gtifu46urtfp2zp1nqtba0k2ezxh"};
@@ -93,7 +93,17 @@
     function normalize(s){return String(s||'').toLowerCase().replace(/ё/g,'е').replace(/[^a-zа-я0-9]+/g,' ').trim();}
     function audioLabel(a){return [a.author&&a.author.title,a.type&&a.type.title,a.lang,a.codec,a.channels? a.channels+' ch':''].filter(Boolean).join(' · ')||'Дорожка '+a.index;}
     function voiceKey(a){return JSON.stringify([a.author&&(a.author.id||a.author.title)||'',a.type&&(a.type.id||a.type.title)||'',a.lang||'',a.codec||'',a.channels||'',a.author||a.type||a.lang?'':a.index]);}
-    function stream(f){var u=f.urls||f.url||{};return [u.hls4,u.hls2,u.hls,u.http,typeof u==='string'?u:''].filter(function(v){return typeof v==='string'&&/^https:\/\//i.test(v);})[0];}
+    function streamMode(){var m=Lampa.Storage.get(PREFIX+'stream_mode','auto');return ['auto','hls2','hls','hls4','http'].indexOf(m)>=0?m:'auto';}
+    function safeMediaURL(v){return typeof v==='string'&&/^https:\/\/[^\s/@:?#]+(?::\d+)?(?:[/?#]|$)/i.test(v)&&!/\s/.test(v);}
+    function streams(f,mode){
+        var out=[],u=f.urls||{},legacy=f.url||{},order=mode==='auto'?['hls2','hls','hls4']: [mode];
+        order.forEach(function(k){var url=u[k]||legacy[k];if(safeMediaURL(url)&&!out.some(function(x){return x.url===url;}))out.push({url:url,format:k});});
+        if(mode==='auto'&&safeMediaURL(typeof legacy==='string'?legacy:null)&&!out.length)out.push({url:legacy,format:'direct'});
+        return out;
+    }
+    function stream(f){return streams(f,streamMode())[0];}
+    var lastPlayback={stage:'idle'};
+    function playbackReport(stage,format,quality,status){lastPlayback={stage:stage,format:format||'',quality:quality||0,status:Number(status)||0};}
     function resolution(f){var q=String(f.quality||f.q||'').toLowerCase();return q==='4k'?2160:(parseInt(q,10)||Number(f.h)||0);}
     function filesOf(media){return Array.isArray(media.files)?media.files:[];}
     function audiosOf(media){return Array.isArray(media.audios)?media.audios:[];}
@@ -228,7 +238,7 @@
         function updateControls(){
             ['voice','quality'].forEach(function(k){
                 var button=controls[k],row=filterRows.filter(function(v){return v.stype===k;})[0];
-                if(!button)return;button.toggleClass('hide',!row);if(row)button.text(row.title+': '+row.subtitle+' ▾');
+                if(!button)return;button.toggleClass('hide',!row);if(row){var label=row.subtitle;if(k==='voice')label=label==='По умолчанию'?'Авто':label.split(' · ').slice(0,2).join(' · ');if(k==='quality'&&label==='Авто (максимальное)')label='Авто';button.text((k==='voice'?'Озвучка: ':'Качество: ')+label+' ▾');button.attr('title',row.title+': '+row.subtitle);}
             });
             if(!seasonShelf)return;
             seasonShelf.empty();var row=filterRows.filter(function(v){return v.stype==='season';})[0];
@@ -266,30 +276,33 @@
         }
         function playEpisode(ep,index){
             if(dead||busy||watchBusy)return;userTouched=true;busy=true;var run=++playSeq,g=epoch;loader(true);
-            var requestedVoice=choice.voice,requestedQuality=choice.quality;
+            var requestedVoice=choice.voice,requestedQuality=choice.quality,mode=streamMode();playbackReport('request',mode,requestedQuality,0);
             var id=ep.id||ep.mid||ep.media_id;
             var fallback={files:filesOf(ep),audios:audiosOf(ep),subtitles:ep.subtitles||[]};
-            var p=/^\d+$/.test(String(id))?api('items/media-links',{mid:id}).catch(function(e){if(e.code!=='cancelled'&&fallback.files.some(stream))return fallback;throw e;}):Promise.resolve(fallback);
+            var p=/^\d+$/.test(String(id))?api('items/media-links',{mid:id}):Promise.resolve(fallback);
             p.then(function(r){
                 if(dead||run!==playSeq||g!==epoch||!active())return;
-                var all=(Array.isArray(r.files)&&r.files.some(stream)?r.files:fallback.files).filter(function(f){return !!stream(f);}).sort(function(a,b){return resolution(b)-resolution(a);});
+                var all=(Array.isArray(r.files)?r.files:[]).filter(function(f){return streams(f,mode).length>0;}).sort(function(a,b){return resolution(b)-resolution(a);});
                 if(!all.length)throw {code:'no_stream'};
                 var file=requestedQuality?all.filter(function(f){return resolution(f)===requestedQuality;})[0]:all[0];
                 if(!file)throw {code:'quality_unavailable'};
                 var audios=Array.isArray(r.audios)&&r.audios.length?r.audios:fallback.audios;
                 var audio=requestedVoice?audios.filter(function(a){return voiceKey(a)===requestedVoice;})[0]:null;
                 if(requestedVoice&&!audio)throw {code:'voice_unavailable'};
-                var url=stream(file),qualities={};
+                var candidates=streams(file,mode),picked=candidates[0],url=picked.url,qualities={};
                 // Player.play may replace the requested URL with its global quality preference.
                 // Supply only the explicitly selected (or maximum Auto) stream.
                 if(resolution(file))qualities[resolution(file)+'p']=url;
                 var subs=Array.isArray(r.subtitles)?r.subtitles:fallback.subtitles;
                 var play={url:url,title:String(movie.title||movie.name||item.title||'')+(item.seasons&&item.seasons.length?' · Серия '+(ep.number||index+1):''),quality:qualities,subtitles:subs.filter(function(s){return /^https:\/\//i.test(s.url||'');}).map(function(s){return {label:s.lang||'Субтитры',url:s.url};})};
                 var timeline=playbackTimeline(ep,index);if(timeline)play.timeline=timeline;
+                playbackReport('launch',picked.format,resolution(file),0);
+                var attempt=0;
+                play.error=function(work,cb){if(g!==epoch||typeof cb!=='function')return;attempt++;if(attempt>=candidates.length){playbackReport('player_error',picked.format,resolution(file),0);notify('Плеер не открыл поток. Выберите другой формат в настройках KinoPub.');return;}picked=candidates[attempt];playbackReport('fallback',picked.format,resolution(file),0);if(audio)pending={url:picked.url,index:Number(audio.index),label:audioLabel(audio),until:Date.now()+20000};notify('Резервный формат: '+picked.format.toUpperCase());cb(picked.url);};
                 focusIndex=index;pending=audio?{url:url,index:Number(audio.index),label:audioLabel(audio),until:Date.now()+20000}:null;
                 loader(false);busy=false;Lampa.Player.play(play);Lampa.Player.playlist([play]);
                 if(audio)notify('Выбрана озвучка: '+audioLabel(audio)+'. Применение зависит от плеера.');
-            }).catch(function(e){if(dead||run!==playSeq)return;var m={no_stream:'Нет доступного видеопотока',quality_unavailable:'Выбранное качество недоступно для серии',voice_unavailable:'Выбранная озвучка недоступна для серии'};if(m[e.code])notify(m[e.code]);else report(e);}).then(function(){if(!dead&&run===playSeq){busy=false;loader(false);}});
+            }).catch(function(e){if(dead||run!==playSeq)return;playbackReport('request_error',mode,requestedQuality,e&&e.status);var m={no_stream:'Нет HTTPS-потока выбранного формата. Проверьте настройки KinoPub',quality_unavailable:'Выбранное качество недоступно для серии',voice_unavailable:'Выбранная озвучка недоступна для серии'};if(m[e.code])notify(m[e.code]);else report(e);}).then(function(){if(!dead&&run===playSeq){busy=false;loader(false);}});
         }
         function buildList(){
             html.empty();var episodes=visibleEpisodes(),target=resumeTarget();
@@ -344,8 +357,12 @@
             filter.set('filter',[]);filter.set('sort',[]);
             header=$('<div class="kp-pro-header" style="display:flex;flex-direction:column;gap:.45em;min-width:0"></div>');
             seasonShelf=$('<div style="display:flex;gap:.4em;overflow-x:auto;max-width:100%;padding:.15em 0;white-space:nowrap"></div>');
-            var actions=$('<div style="display:flex;align-items:center;flex-wrap:wrap;gap:.45em;min-width:0"></div>');
-            actions.append(filter.render());actions.append(control('voice','Озвучка'));actions.append(control('quality','Качество'));
+            var actions=$('<div></div>').attr('style','display:flex;align-items:center;flex-wrap:nowrap;gap:.4em;min-width:0;width:100%;max-width:100%;box-sizing:border-box');
+            var search=filter.render();search.attr('style','flex:0 0 auto;min-width:0;width:auto;max-width:25%;');actions.append(search);
+            var voiceButton=control('voice','Озвучка'),qualityButton=control('quality','Качество');
+            voiceButton.attr('style','display:block;flex:1 1 0;min-width:0;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-sizing:border-box;');
+            qualityButton.attr('style','flex:0 0 auto;white-space:nowrap;max-width:40%;overflow:hidden;text-overflow:ellipsis;box-sizing:border-box;');
+            actions.append(voiceButton);actions.append(qualityButton);
             header.append(seasonShelf);header.append(actions);
             updateControls();explorer.appendHead(header);
             filter.onSearch=function(value){find(value);};filter.onBack=function(){self.start();};return this.render();
@@ -394,6 +411,8 @@
                 });
             });
         });
+        action('format','Формат видеопотока','Авто: HLS2 → HLS → HLS4. Для проверки внешнего плеера можно выбрать MP4.',function(){var m=streamMode();Lampa.Select.show({title:'KinoPub · Формат потока',items:[{title:'Авто (HLS2)',value:'auto'},{title:'HLS2',value:'hls2'},{title:'HLS',value:'hls'},{title:'HLS4',value:'hls4'},{title:'MP4 (HTTPS)',value:'http'}].map(function(v){v.selected=v.value===m;return v;}),onBack:function(){Lampa.Controller.toggle('settings_component');},onSelect:function(v){Lampa.Storage.set(PREFIX+'stream_mode',v.value);notify('Формат: '+v.title);Lampa.Controller.toggle('settings_component');}});});
+        action('diagnostics','Диагностика воспроизведения','Только этап, формат, разрешение и код HTTP; без ссылок и токенов.',function(){Lampa.Select.show({title:'KinoPub '+VERSION,items:[{title:'Этап: '+lastPlayback.stage},{title:'Формат: '+(lastPlayback.format||'—')},{title:'Качество: '+(lastPlayback.quality||'—')},{title:'HTTP: '+(lastPlayback.status||'—')}],onBack:function(){Lampa.Controller.toggle('settings_component');},onSelect:function(){Lampa.Controller.toggle('settings_component');}});});
         action('login','Авторизоваться','Код активации и 2FA на сайте KinoPub',function(){authenticate();});
         action('logout','Выйти из аккаунта','Удалить локальную сессию',logout);
         action('unlink','Отвязать устройство','Отозвать текущую сессию на стороне KinoPub',function(){api('device/unlink',{},'POST').then(function(){logout();notify('Устройство отвязано');}).catch(report);});
