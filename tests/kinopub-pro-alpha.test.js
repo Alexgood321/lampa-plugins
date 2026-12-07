@@ -5,7 +5,7 @@ async function run(src) {
     var empty={length:0,first(){return this;}};
     var button={length:1,off(){return this;},on(n,f){handler=f;return this;},closest(){return {length:1};}};
     var container={length:1,first(){return this;},children(sel){return sel==='.full-start__button'?{filter:()=>empty}:empty;},append(b){if(b!==button)throw Error('wrong button');}};
-    function $(html){return String(html).includes('view--kinopub-pro')?button:{find:()=>({text:()=>{}})};}
+    function $(html){return String(html).includes('view--kinopub-pro')?button:{find:()=>({text:()=>{},after:()=>{}})};}
     $.extend=Object.assign;$.ajax=o=>requests.push(o);
     var L={SettingsApi:{addComponent:()=>{},addParam:o=>settings[o.param.name]=o},Listener:{follow:(n,f)=>listeners[n]=f},PlayerVideo:{listener:{follow:(n,f)=>listeners['video:'+n]=f}},Player:{listener:{follow:(n,f)=>listeners['player:'+n]=f},play:o=>plays.push(o),playlist:()=>{}},Noty:{show:n=>notices.push(n)},Modal:{open:o=>selected.push(o),close:()=>{}},Controller:{toggle:()=>{}},Select:{show:o=>selected.push(o)}};
     var drain=async()=>{for(var i=0;i<20;i++)await Promise.resolve();};
@@ -15,9 +15,11 @@ async function run(src) {
     new Function('window','Lampa','localStorage','$','setTimeout','clearTimeout','document',src)({appready:true},L,storage,$,(f,d)=>{timers.push({f,d});return timers.length;},()=>{},{querySelector:()=>null});
     check(!!listeners.full&&!!settings.kinopub_pro_login,'source and settings registered');
     settings.kinopub_pro_login.onChange();await drain();
-    check(requests.length===0&&notices.some(x=>x.includes('OAuth')),'missing OAuth credentials fail closed');
+    check(requests.length===1&&requests[0].data.client_id==='xbmc','default compatible application client');
+    requests.shift().error({status:400,responseJSON:{error:'invalid_client'}});await drain();
+    check(notices.some(x=>x.includes('OAuth')),'invalid OAuth client reported');
     storage.setItem('kinopub_pro_client',JSON.stringify({id:'mock-client',secret:'mock-secret'}));
-    settings.kinopub_pro_login.onChange();check(requests[0].data.grant_type==='device_code','device code requested');
+    settings.kinopub_pro_login.onChange();check(requests[0].data.grant_type==='device_code'&&requests[0].data.client_id==='mock-client','custom client overrides compatible default');
     reply({code:'mock',user_code:'ABCDEF',verification_uri:'https://kino.pub/device',expires_in:600,interval:7});await drain();
     check(selected.length===1&&timers[0].d===7000,'modal and polling interval');
     timers.shift().f();check(requests[0].data.grant_type==='device_token','device token poll');
@@ -25,6 +27,7 @@ async function run(src) {
     check(timers[0].d===7000,'pending authorization retry');
     timers.shift().f();reply({access_token:'test-access',refresh_token:'test-refresh',expires_in:3600});await drain();
     check(JSON.parse(storage.getItem('kinopub_pro_token')).access==='test-access','token persisted');
+    check(requests[0].url.endsWith('/v1/device/notify')&&requests[0].method==='POST','device registered');reply({status:200});await drain();
     listeners.full({type:'complite',object:{activity:{render:()=>({find:()=>container})}},data:{movie:{title:'Тест',year:2026}}});
     check(typeof handler==='function','native source button added');
     handler();await drain();check(requests[0].url.endsWith('/v1/items/search')&&requests[0].headers.Authorization==='Bearer test-access','authorized search');
