@@ -60,9 +60,9 @@ async function run(src) {
     check(requests[0].url.endsWith('/v1/items/123'),'unique exact title/year/type auto-selected');
     var a={index:2,lang:'rus',author:{title:'Студия'}};
     var fs=[{quality:'720p',url:{hls:'https://example.invalid/720.m3u8'}},{quality:'1080p',url:{hls:'https://example.invalid/1080.m3u8'}}];
-    reply({item:{title:'Тест',seasons:[{number:1,episodes:[{id:456,number:1,title:'Pilot',audios:[a],files:fs},{id:457,number:2,title:'Second',files:fs}]},{number:2,episodes:[{id:458,number:1,title:'Next',files:fs}]}]}});await drain();
+    reply({item:{title:'Тест',seasons:[{number:1,episodes:[{id:456,number:1,title:'Pilot',audios:[a],files:fs},{id:457,title:'Second',files:fs}]},{number:2,episodes:[{id:458,number:1,title:'Next',files:fs}]}]}});await drain();
     check(requests[0].url.endsWith('/v1/watching')&&requests[0].data.id===123,'account watching data requested');
-    var watching={status:200,item:{id:123,seasons:[{number:1,episodes:[{number:1,status:1,time:1000,duration:1000,updated:1},{number:2,status:0,time:400,duration:1000,updated:2}]},{number:2,episodes:[{number:1,status:-1,time:0,duration:1000,updated:0}]}]}};
+    var watching={status:200,item:{id:123,seasons:[{number:1,episodes:[{number:1,status:1,time:1000,duration:1000,updated:1},{id:457,number:2,status:0,time:400,duration:1000,updated:2}]},{number:2,episodes:[{number:1,status:-1,time:0,duration:1000,updated:0}]}]}};
     reply(watching);await drain();
     var shelf=lastHead.childrenList[0],buttons=lastHead.childrenList[1].childrenList.slice(1);
     check(shelf.childrenList.length===2&&shelf.childrenList[0].style.includes('#27845c'),'horizontal season buttons and selected state');
@@ -85,8 +85,16 @@ async function run(src) {
     reply({files:fs,audios:[a]});await drain();
     check(plays.length===1&&plays[0].url==='https://example.invalid/720.m3u8'&&plays[0].quality['1080p'],'selected quality and alternate resolutions passed to player');
     check(plays[0].timeline.time===0,'completed episode starts from beginning');
+    plays[0].timeline.handler(20,200,1000);await drain();check(requests.length===0,'replaying completed episode does not reset its status');
     lastScroll.content.childrenList[1].handlers['hover:enter']();await drain();reply({files:fs,audios:[]});await drain();
     check(plays.length===1&&notices.some(x=>x.includes('Озвучка')||x.includes('озвучка недоступна')),'unavailable requested voice fails closed');
+    lastFilter.onSelect('filter',{stype:'voice'},{index:0});
+    lastScroll.content.childrenList[1].handlers['hover:enter']();await drain();reply({files:fs,audios:[]});await drain();
+    check(plays.length===2&&plays[1].timeline.time===400,'resume uses server media id mapping and actual position');
+    plays[1].timeline.handler(40,400,1000);await drain();check(requests.length===0,'seeded resume position does not write');
+    plays[1].timeline.handler(50,500,1000);await drain();
+    check(requests[0].url.endsWith('/v1/watching/marktime')&&requests[0].data.time===500&&requests[0].data.video===2,'native timeline writes changed observed position only');
+    reply({status:200});await drain();
     lastScroll.content.childrenList[0].handlers['hover:long']();
     check(selects.at(-1).items[0].title==='Снять отметку просмотра','long press offers explicit reset');
     selects.at(-1).onSelect(selects.at(-1).items[0]);await drain();
