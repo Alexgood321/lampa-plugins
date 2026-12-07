@@ -8,6 +8,7 @@ on:
       - scripts/kp-demand-history.cjs
       - scripts/hot-ranking-4-7.cjs
       - scripts/hot-source-budget.cjs
+      - scripts/hot-kp-reservation.cjs
       - scripts/hot-feed-integrity.cjs
       - scripts/hot-evidence-gate.cjs
       - scripts/hot-editorial-interest.cjs
@@ -53,6 +54,20 @@ jobs:
           node --check scripts/hot-recommendation-5-0.cjs
           node --test tests/hot-ranking-6-0.test.cjs
           node --test tests/hot-discovery.test.cjs tests/kp-demand-history.test.cjs tests/hot-ranking-4-7.test.cjs tests/hot-source-budget.test.cjs tests/hot-source-evidence.test.cjs tests/hot-kp-pacing.test.cjs tests/hot-feed-integrity.test.cjs tests/hot-evidence-gate.test.cjs tests/hot-editorial-interest.test.cjs tests/hot-recommendation-5-0.test.cjs
+      - name: Reserve paid API budget before any request
+        id: reservation
+        env:
+          KINOPOISK_API_KEY: ${{ secrets.KINOPOISK_API_KEY }}
+        run: |
+          set -euo pipefail
+          node --test tests/hot-kp-reservation.test.cjs
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          node scripts/hot-kp-reservation.cjs reserve
+          git add data/hot-kp-reservation.json
+          git commit -m 'data(hot): reserve paid API budget [skip ci]'
+          git push origin HEAD:main
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
       - name: Fetch and rank
         id: compute
         env:
@@ -68,7 +83,8 @@ jobs:
             echo "## Hot Discovery not configured: no feed was generated" >> "$GITHUB_STEP_SUMMARY"
             exit 1
           fi
-          node scripts/hot-discovery.cjs
+          SURS_HOT_RESERVED_AT="$(node -p "require('./data/hot-kp-reservation.json').at")" node scripts/hot-discovery.cjs
+          node scripts/hot-kp-reservation.cjs settle
           echo "status=generated" >> "$GITHUB_OUTPUT"
       - name: Prepare SURS plugin release if ranking implementation changed
         if: steps.compute.outputs.status == 'generated'
@@ -85,7 +101,7 @@ jobs:
           set -euo pipefail
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          files=(data/hot-discovery.json data/hot-discovery-history.json data/hot-discovery-audit.json data/hot-discovery-kp-cache.json data/hot-discovery-tmdb-cache.json data/surs-hot-release.json build/surs.source.txt surs.js)
+          files=(data/hot-discovery.json data/hot-discovery-history.json data/hot-discovery-audit.json data/hot-discovery-kp-cache.json data/hot-discovery-tmdb-cache.json data/hot-kp-reservation.json data/surs-hot-release.json build/surs.source.txt surs.js)
           temp="$(mktemp -d)"
           trap 'rm -rf "$temp"' EXIT
           changed=()
@@ -109,6 +125,10 @@ jobs:
             # Validate the actual checkout, not the triggering event SHA.
             if ! git diff --quiet "${{ steps.checkout.outputs.sha }}" HEAD -- scripts/hot*.cjs scripts/kp-demand-history.cjs scripts/auto-release-surs-hot.cjs scripts/build-surs.cjs build/surs.source.txt surs.js surs-editor.js data/surs-hot-release.json .github/workflows/hot-discovery.yml; then
               echo "::error::Builder or plugin source changed; refusing stale publication."
+              exit 1
+            fi
+            if ! git diff --quiet "${{ steps.reservation.outputs.sha }}" HEAD -- data/hot-kp-reservation.json data/hot-discovery-kp-cache.json; then
+              echo "::error::API reservation changed; refusing stale settlement."
               exit 1
             fi
             current_date="$(node -e "try{console.log(require('./data/hot-discovery-audit.json').generated_at)}catch(e){console.log('')}")"

@@ -15,6 +15,7 @@ on:
       - scripts/kp-demand-history.cjs
       - scripts/hot-ranking-4-7.cjs
       - scripts/hot-source-budget.cjs
+      - scripts/hot-kp-reservation.cjs
       - scripts/hot-feed-integrity.cjs
       - scripts/hot-evidence-gate.cjs
       - scripts/hot-editorial-interest.cjs
@@ -42,6 +43,7 @@ on:
       - scripts/kp-demand-history.cjs
       - scripts/hot-ranking-4-7.cjs
       - scripts/hot-source-budget.cjs
+      - scripts/hot-kp-reservation.cjs
       - scripts/hot-feed-integrity.cjs
       - scripts/hot-evidence-gate.cjs
       - scripts/hot-editorial-interest.cjs
@@ -73,6 +75,7 @@ jobs:
       - run: node --check scripts/kp-demand-history.cjs
       - run: node --check scripts/hot-ranking-4-7.cjs
       - run: node --check scripts/hot-source-budget.cjs
+      - run: node --test tests/hot-kp-reservation.test.cjs
       - run: node --check scripts/hot-feed-integrity.cjs
       - run: node --check scripts/hot-evidence-gate.cjs
       - run: node --check scripts/hot-editorial-interest.cjs
