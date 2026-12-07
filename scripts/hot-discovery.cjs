@@ -1419,7 +1419,10 @@ async function main(){
   const auditFile=path.join(root,'data','hot-discovery-audit.json');
   const kpCacheFile=path.join(root,'data','hot-discovery-kp-cache.json');
   const tmdbCacheFile=path.join(root,'data','hot-discovery-tmdb-cache.json');
-  const now=new Date(),old=readJSON(out,null);
+  const reservedAt=process.env.SURS_HOT_RESERVED_AT;
+  const now=reservedAt?new Date(reservedAt):new Date(),old=readJSON(out,null);
+  if(reservedAt&&(!Number.isFinite(+now)||Date.now()-+now<0||Date.now()-+now>15*60000||
+      dateOnly(now)!==dateOnly(new Date())))throw Error('Invalid Hot quota reservation time');
   const result=await build({now,tmdbToken:process.env.TMDB_READ_ACCESS_TOKEN||
     process.env.TMDB_API_KEY||'',mdblistKey:process.env.MDBLIST_API_KEY||'',
     kinopoiskKey:process.env.KINOPOISK_API_KEY||'',
