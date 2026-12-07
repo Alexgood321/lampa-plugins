@@ -3214,8 +3214,8 @@ test('Hot Discovery uses an equivalent CDN mirror without extra healthy requests
 });
 
 test('one hundred native Russian storefront switches preserve a single header and bounded active rows',()=>{
-    const app=boot({tv:true});let calls=0;
-    app.Lampa.Reguest=function(){this.silent=(url,ok)=>{const slug=url.match(/([a-z]+)\.json/)[1];calls++;ok(streamFixture(slug));};};
+    const app=boot({tv:true});const calls={};
+    app.Lampa.Reguest=function(){this.silent=(url,ok)=>{const slug=url.match(/([a-z]+)\.json/)[1];calls[slug]=(calls[slug]||0)+1;const f=streamFixture(slug);if(slug==='russian')f.kind='premieres';ok(f);};};
     const v=nativeSwitcherFixture(app,'SURS RUS');
     v.start();const header=v.header(),listeners=app.listenerCount();
     assert.ok(header);
@@ -3232,5 +3232,5 @@ test('one hundred native Russian storefront switches preserve a single header an
     }
     assert.equal(app.listenerCount(),listeners);
     assert.equal(v.state.pushes+v.state.replaces,0);
-    assert.equal(calls,2);
+    assert.equal(calls.wink,1);assert.equal(calls.okko,1);assert.equal(calls.russian,1);
 });
