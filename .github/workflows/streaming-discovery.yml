@@ -5,6 +5,8 @@ on:
       - scripts/streaming-discovery.py
       - data/streaming-legacy-premieres.json
       - scripts/streaming-premiere-hybrid.py
+      - scripts/streaming-official-premiere-shadow.py
+      - tests/test_streaming_official_premiere_shadow.py
       - scripts/premiere-discovery-shadow.py
       - scripts/premiere-identity-shadow.py
       - tests/test_streaming_premiere_hybrid.py
@@ -18,6 +20,8 @@ on:
       - scripts/streaming-discovery.py
       - data/streaming-legacy-premieres.json
       - scripts/streaming-premiere-hybrid.py
+      - scripts/streaming-official-premiere-shadow.py
+      - tests/test_streaming_official_premiere_shadow.py
       - scripts/premiere-discovery-shadow.py
       - scripts/premiere-identity-shadow.py
       - tests/test_streaming_premiere_hybrid.py
@@ -108,6 +112,10 @@ jobs:
           TMDB_READ_ACCESS_TOKEN: ${{ secrets.TMDB_READ_ACCESS_TOKEN }}
           TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
         run: python3 scripts/streaming-premiere-hybrid.py
+      - name: Audit official premiere collections (shadow only)
+        if: steps.freshness.outputs.due == 'true'
+        continue-on-error: true
+        run: python3 scripts/streaming-official-premiere-shadow.py
       - name: Publish only generated streaming data
         if: steps.freshness.outputs.due == 'true'
         run: |
