@@ -106,6 +106,27 @@ async function run(src) {
     reply({status:200});await drain();
     lastScroll.content.childrenList[0].handlers['hover:enter']();await drain();requests.shift().error({status:403,responseJSON:{}});await drain();check(plays.length===2,'failed fresh link request does not launch cached URL');
     settings.kinopub_pro_diagnostics.onChange();check(selects.at(-1).items.some(v=>v.title==='HTTP: 403')&&!JSON.stringify(selects.at(-1).items).includes('example.invalid'),'diagnostic contains no media URL');
+    // All-audio mode overrides both MP4 and forced inner, without losing the saved voice.
+    lastFilter.onSelect('filter',{stype:'voice'},{index:1});
+    var savedVoice=JSON.parse(storage.getItem('kinopub_pro_choice_123')).voice;
+    store.set('kinopub_pro_voice_player','inner');
+    settings.kinopub_pro_all_audio.onChange(true);
+    lastScroll.content.childrenList[1].handlers['hover:enter']();await drain();
+    reply({files:fs,audios:[]});await drain();
+    check(plays.length===3&&plays[2].url==='https://example.invalid/720-hls4.mp4'&&plays[2].kinopubAllAudio===true&&!plays[2].launch_player,'all-audio mode sends original HLS4 despite MP4 and inner preferences or missing preferred voice');
+    check(!plays[2].kinopubVoiceRun&&JSON.parse(storage.getItem('kinopub_pro_choice_123')).voice===savedVoice,'no forced audio selection and saved preference retained');
+    var allReserves=[];plays[2].error({},u=>allReserves.push(u));
+    check(allReserves.length===0,'all-audio mode never silently falls back to single audio');
+    listeners['player:external'](plays[2]);
+    settings.kinopub_pro_diagnostics.onChange();
+    check(selects.at(-1).items.some(v=>v.title.includes('HLS4 передан внешнему плееру')),'external all-audio handoff reported without claiming track count');
+    lastScroll.content.childrenList[1].handlers['hover:enter']();await drain();
+    reply({files:[{quality:'720p',urls:{hls2:'https://example.invalid/720-hls2.mp4'}}]});await drain();
+    check(plays.length===3&&notices.some(v=>v.includes('нет HTTPS HLS4')),'missing HLS4 fails explicitly');
+    settings.kinopub_pro_all_audio.onChange(false);
+    lastFilter.onSelect('filter',{stype:'voice'},{index:0});
+    lastScroll.content.childrenList[1].handlers['hover:enter']();await drain();reply({files:fs,audios:[]});await drain();
+    check(plays.length===4&&plays[3].url==='https://example.invalid/720.mp4'&&!plays[3].kinopubAllAudio,'disabling all-audio restores configured format');
     lastScroll.content.childrenList[0].handlers['hover:long']();
     check(selects.at(-1).items[0].title==='Снять отметку просмотра','long press offers explicit reset');
     selects.at(-1).onSelect(selects.at(-1).items[0]);await drain();
