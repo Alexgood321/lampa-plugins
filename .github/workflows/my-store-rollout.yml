@@ -1,4 +1,4 @@
-name: My Store authorized 3.7.0 rollout
+name: My Store authorized 3.7.7 rollout
 
 on:
   push:
@@ -9,7 +9,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: my-store-authorized-rollout-370
+  group: my-store-authorized-rollout-377
   cancel-in-progress: false
 
 jobs:
@@ -30,7 +30,7 @@ jobs:
       - name: Verify authorized candidate is present
         run: |
           set -euo pipefail
-          git merge-base --is-ancestor 1bcca3403dcb6d63c04a38707fc12855caa9368a HEAD
+          git merge-base --is-ancestor 97a7909aeb7b3e8d6fc9b85848f5725d7c6c8bea HEAD
           grep -Eq "version: '3\\.7\\.[0-9]+'" my_store_runtime.js
           node --check my_store_runtime.js
           node --check my_store_loader.js
