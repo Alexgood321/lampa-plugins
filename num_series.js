@@ -9,7 +9,7 @@
     window.plugin_num_series_ready = true;
 
     var PLUGIN_NAME = 'NUM Series Pro';
-    var VERSION = '2.0.11';
+    var VERSION = '2.0.12';
 
     function startPlugin() {
         // Локализация
@@ -280,7 +280,13 @@
                 var resume=sync.getResume(card);
                 if(resume && resume.episode_key===ep && resume.duration_seconds>0 &&
                     resume.watched_state!=='completed')
-                    return Math.max(native,Math.min(100,100*Number(resume.position_seconds||0)/Number(resume.duration_seconds)));
+                    {
+                        var cloudPercent=Math.max(0,Math.min(100,100*Number(resume.position_seconds||0)/Number(resume.duration_seconds)));
+                        // HDRezka is a distinct source: stale torrent positions must
+                        // not inflate a confirmed cloud checkpoint after a rewind.
+                        if(resume.source_kind==='hdrezka')return cloudPercent;
+                        return Math.max(native,cloudPercent);
+                    }
             }
             return native;
         }
