@@ -1,6 +1,6 @@
 /**
 * SURS Pro / Fixed & Configurable (Полный контроль над Главным экраном)
-* Версия: 4.0.47 (Hot Discovery 6.0 fresh data on upgrade)
+* Версия: 4.0.48 (Hot Discovery 6.0 fresh data on upgrade)
 * Релиз: сбалансированный рейтинг 8+ с порогами 300/150 голосов; диагностика глубины и отбора.
 *   - Нормализация карточек Trakt (извлечение show/movie/episode, замена {release_year} реальным годом, TMDB-постеры).
 *   - Прямые кнопки на строке: [ ▲ ] на 1 шаг выше, [ ▼ ] на 1 шаг ниже, [ ⤒ В топ ], [ ✓ Вкл ], [ ··· ].
@@ -1531,6 +1531,10 @@ expired[key]=true;
 }
 return true;
 })||!Object.keys(expired).length)return null;
+var probe=Object.assign({},feed,{items:feed.items.map(function(c){
+return expired[c.media_type+':'+c.id]?Object.assign({},c,{stream_calendar_verified_at:now}):c;
+})});
+if(!streamFeedValid(probe,slug))return null;
 var sections={};
 if(!Object.keys(STREAM_FEED_MEDIA).every(function(media){
 var group=feed.sections[media];if(!group)return false;
@@ -2670,6 +2674,39 @@ total_pages:Math.ceil(feed.items.length/20),
 results:feed.items.slice(0,40),
 params:{items:{view:20,mapping:'line'}}};
 }
+
+function sursMirrorFeed(owner,url,valid,old,done){
+var started=Date.now(),finished=false,index=0,serial=0,perTimer=null,errors=[];
+var cdn=url.replace('https://raw.githubusercontent.com/Alexgood321/lampa-plugins/main/',
+'https://cdn.jsdelivr.net/gh/Alexgood321/lampa-plugins@main/');
+var routes=[url,cdn],timer=setTimeout(function(){finish(null,'timeout','none');},3500);
+function finish(data,error,route){
+if(finished)return;finished=true;serial++;clearTimeout(timer);clearTimeout(perTimer);
+done(data,error,{route:route,duration_ms:Date.now()-started,errors:errors});
+}
+function request(){
+if(finished)return;
+if(index>=routes.length||Date.now()-started>=3500)return finish(null,'network_error','none');
+var ticket=++serial,settled=false,route=index===0?'raw':'cdn';
+function retry(reason){
+if(finished||settled||ticket!==serial)return;
+settled=true;clearTimeout(perTimer);errors.push(route+':'+reason);index++;request();
+}
+perTimer=setTimeout(function(){retry('timeout');},Math.min(1700,Math.max(1,3500-(Date.now()-started))));
+try{
+var network=index===0&&owner&&owner.network&&typeof owner.network.silent==='function'?owner.network:new Lampa.Reguest();
+if(!network||typeof network.silent!=='function')return retry('network_unavailable');
+network.silent(routes[index]+'?v='+Math.floor(Date.now()/3600000),function(json){
+if(finished||settled||ticket!==serial)return;
+try{if(typeof json==='string')json=JSON.parse(json);}catch(e){json=null;}
+if(!valid(json))return retry('invalid_feed');
+if(old&&Date.parse(json.generated_at)<Date.parse(old.generated_at))return retry('older_feed');
+settled=true;finish(json,null,route);
+},function(){retry('request_failed');});
+}catch(e){retry('network_error');}
+}
+request();
+}
 function hotLoad(owner,done){
 var old=hotReadCached();
 if(old){done(old);if(Date.now()-hotLastTry<3*3600000)return;}
@@ -2677,10 +2714,8 @@ if(hotRequesting){if(!old)hotCallbacks.push(done);return;}
 if(!old&&Date.now()-hotLastTry<30000)return done(hotReadLegacyCached());
 hotRequesting=true;hotLastTry=Date.now();
 if(!old)hotCallbacks.push(done);
-var finished=false,timeout=setTimeout(function(){finish(null,'timeout');},3500);
-function finish(feed,error){
-if(finished)return;
-finished=true;clearTimeout(timeout);hotRequesting=false;
+function finish(feed,error,delivery){
+hotRequesting=false;
 if(hotValid(feed)){
 try{Lampa.Storage.set(HOT_CACHE_KEY,feed);}catch(e){}
 window.SURS_PERFORMANCE.hot_us={
@@ -2704,20 +2739,10 @@ generated_at:fallback?fallback.generated_at:null,
 diagnostics:fallback?fallback.diagnostics||{}:{}
 };
 }
+window.SURS_PERFORMANCE.hot_us.delivery=delivery;
 hotCallbacks.splice(0).forEach(function(fn){try{fn(feed);}catch(e){}});
 }
-try{
-var network=owner&&owner.network&&typeof owner.network.silent==='function'?
-owner.network:new Lampa.Reguest();
-if(!network||typeof network.silent!=='function')
-return finish(null,'network_unavailable');
-network.silent(HOT_US_URL+'?v='+Math.floor(Date.now()/3600000),
-function(json){
-try{if(typeof json==='string')json=JSON.parse(json);}
-catch(e){json=null;}
-finish(json,'invalid_response');
-},function(){finish(null,'request_failed');});
-}catch(e){finish(null,'network_error');}
+sursMirrorFeed(owner,HOT_US_URL,hotValid,old,finish);
 }
 function hotPreview(owner,params,callback){
 hotLoad(owner,function(feed){callback(feed?hotRow(feed):{results:[]});});
@@ -2763,25 +2788,19 @@ if(old){done(old);if(Date.now()-docsLastTry<3*3600000)return;}
 if(docsBusy){if(!old)docsWaiters.push(done);return;}
 if(!old&&Date.now()-docsLastTry<30000)return done(null);
 docsBusy=true;docsLastTry=Date.now();if(!old)docsWaiters.push(done);
-var finished=false,timer=setTimeout(function(){finish(null);},3500);
-function finish(feed){
-if(finished)return;
-finished=true;clearTimeout(timer);docsBusy=false;
+function finish(feed,error,delivery){
+docsBusy=false;
+var fresh=docsValid(feed);
 if(docsValid(feed)){
 try{Lampa.Storage.set(DOCS_CACHE,feed);}catch(e){}
 }else {
 feed=old;
 if(!feed)try{var previous=Lampa.Storage.get('surs_hot_docs_json_v2',null);if(!docsValid(previous))previous=Lampa.Storage.get('surs_hot_docs_json_v1',null);if(docsValid(previous))feed=previous;}catch(e){}
 }
+window.SURS_PERFORMANCE.hot_docs={status:fresh?'ready':feed?'cached':'unavailable',generated_at:feed&&feed.generated_at||null,delivery:delivery,diagnostics:feed&&feed.diagnostics||{},error:error};
 docsWaiters.splice(0).forEach(function(fn){try{fn(feed);}catch(e){}});
 }
-try{
-var network=owner&&owner.network&&typeof owner.network.silent==='function'?owner.network:new Lampa.Reguest();
-network.silent(DOCS_FEED+'?v='+Math.floor(Date.now()/3600000),function(json){
-try{if(typeof json==='string')json=JSON.parse(json);}catch(e){json=null;}
-finish(json);
-},function(){finish(null);});
-}catch(e){finish(null);}
+sursMirrorFeed(owner,DOCS_FEED,docsValid,old,finish);
 }
 function docsPreview(owner,callback) {
 docsLoad(owner,function(feed){
@@ -4903,7 +4922,7 @@ var baseUrl = window.__SURS_MAIN_SCRIPT_URL || '';
 var resolved = /\/surs\.js(?:[?#]|$)/.test(baseUrl);
 script.src = resolved ?
 baseUrl.replace(/\/surs\.js(?=[?#]|$)/, '/surs-editor.js') :
-'https://cdn.jsdelivr.net/gh/Alexgood321/lampa-plugins@main/surs-editor.js?v=4.0.47';
+'https://cdn.jsdelivr.net/gh/Alexgood321/lampa-plugins@main/surs-editor.js?v=4.0.48';
 script.async = true;
 var completed = false, timer;
 function done(error) {
@@ -5519,11 +5538,14 @@ var registered = {};
 ['SURS','SURS NEW','SURS RUS'].forEach(function(key) {
 registered[key] = !!sursOwnedSources && api[key] === sursOwnedSources[key];
 });
-return {version:'4.0.47', ready:!!window.plugin_surs_fixed_ready,
+return {version:'4.0.48', ready:!!window.plugin_surs_fixed_ready,
 registered:registered, selected:Lampa.Storage.get('source'),
 active:active && active.source || '', loader:record && record.source || '',
 state:record && record.state || 'NOT_OBSERVED', delivered_rows:record && record.rows || 0,
-recovery_attempts:sursRecoveryTotal, recovery_pending:sursRecoveryPending, last_error:sursLastError};
+recovery_attempts:sursRecoveryTotal, recovery_pending:sursRecoveryPending, last_error:sursLastError,
+delivery:{hot:window.SURS_PERFORMANCE.hot_us||null,docs:window.SURS_PERFORMANCE.hot_docs||null,
+streaming:window.SURS_PERFORMANCE.streaming_discovery||{}},
+cache:adaptiveShelfCache?{metrics:adaptiveShelfCache.metrics,size:adaptiveShelfCache.size()}:null};
 }
 function openSursLifecycleDiagnostics() {
 if (!Lampa.Select || !Lampa.Select.show) return;
@@ -5535,6 +5557,18 @@ var items = [{title:'SURS Pro '+d.version+' · '+d.state},
 {title:'Восстановлений: '+d.recovery_attempts+' · ошибка: '+(d.last_error||'нет')},
 {title:'Восстановить SURS без сброса',action:'recover'},
 {title:'Копировать отчёт',action:'copy'}];
+function age(value){
+var ms=Date.now()-Date.parse(value||'');
+return isFinite(ms)&&ms>=0?Math.floor(ms/60000)+' мин':'нет данных';
+}
+function line(title,entry,cached){
+entry=entry||{};
+return {title:title+' · '+(entry.status||(cached?'кэш':'нет данных'))+
+' · '+age(entry.generated_at||cached&&cached.generated_at)+' · '+(entry.delivery&&entry.delivery.route||entry.route||'источник неизвестен')};
+}
+items.splice(5,0,line('Hot Discovery',d.delivery.hot,hotReadCached()||hotReadLegacyCached()),line('Документальные',d.delivery.docs,docsCache()));
+Object.keys(d.delivery.streaming).forEach(function(slug){items.splice(items.length-2,0,line(slug,d.delivery.streaming[slug]));});
+if(d.cache)items.splice(items.length-2,0,{title:'Кэш: '+d.cache.size.entries+' записей · '+d.cache.size.bytes+' байт · попаданий '+d.cache.metrics.hit});
 Lampa.Select.show({title:'Диагностика SURS Pro',items:items,onSelect:function(item){
 if (item.action === 'recover') {
 sursRecoveryAttempts = 0;
@@ -5785,7 +5819,7 @@ window.SURS_PERFORMANCE.ready_at = Date.now();
 window.SURS_PERFORMANCE.init_ms = Date.now() - initStartedAt;
 scheduleSursBootRecovery();
 kp8PreloadEnabledSource();
-console.log('SURS Pro v4.0.47 (Hot Discovery 6.0) успешно инициализирован.');
+console.log('SURS Pro v4.0.48 (Hot Discovery 6.0) успешно инициализирован.');
 } catch(err) {
 console.error('[SURS] Ошибка запуска, повторная попытка:', err);
 if (window.surs_retry_count++ < 10) {
@@ -5817,7 +5851,7 @@ getDefaultSectionShelves: getDefaultSectionShelves,
 hotDiagnostics: function(){return window.SURS_PERFORMANCE.hot_us||{};},
 openHotDiagnostics: openHotDiagnostics,
 lifecycleDiagnostics: sursLifecycleDiagnostics,
-version: '4.0.47'
+version: '4.0.48'
 };
 
 
