@@ -122,6 +122,7 @@ function boot({ ready = true, saved = null, tv = false, coarse = false, touchPoi
     };
     return { ctx, stored, timers, warnings, window, Lampa, added, settings, components, navigations, rows, getMain,
         emit: (name, data) => (listeners[name] || []).forEach(fn => fn(data)),
+        listenerCount:()=>Object.values(listeners).reduce((n,x)=>n+x.length,0)+Object.values(storageListeners).reduce((n,x)=>n+x.length,0),
         contentRowsCalls: () => contentRowsCalls };
 }
 
@@ -3210,4 +3211,24 @@ test('Hot Discovery uses an equivalent CDN mirror without extra healthy requests
     let result;app.Lampa.Api.sources.SURS.list({url:'surs_hot_us_new',page:1},x=>result=x,()=>{throw Error('mirror failed');});
     assert.equal(urls.length,2);assert(urls[1].includes('cdn.jsdelivr.net')&&urls[1].includes('/data/hot-discovery.json'));
     assert.equal(result.results[0].id,1);assert.equal(app.window.SURS_PERFORMANCE.hot_us.delivery.route,'cdn');
+});
+
+test('one hundred native Russian storefront switches preserve a single header and bounded active rows',()=>{
+    const app=boot({tv:true});let calls=0;
+    app.Lampa.Reguest=function(){this.silent=(url,ok)=>{const slug=url.match(/([a-z]+)\.json/)[1];calls++;ok(streamFixture(slug));};};
+    const v=nativeSwitcherFixture(app,'SURS RUS');
+    v.start();const header=v.header(),listeners=app.listenerCount();
+    assert.ok(header);
+    for(let i=0;i<100;i++){
+        const name=i%2?'Okko':'Wink',slug=i%2?'okko':'wink';
+        v.choose(name);v.tick();
+        assert.equal(v.header(),header);
+        assert.equal(v.component.items.filter(x=>x.data.params&&x.data.params.sursPinned==='stream_selector').length,1);
+        assert.ok(v.component.items.some(x=>String(x.data.url).includes('/'+slug+'/')));
+        assert.ok(!v.component.items.some(x=>String(x.data.url).includes('/'+(slug==='wink'?'okko':'wink')+'/')));
+        assert.ok(v.component.items.length<=8);
+    }
+    assert.equal(app.listenerCount(),listeners);
+    assert.equal(v.state.pushes+v.state.replaces,0);
+    assert.equal(calls,2);
 });
