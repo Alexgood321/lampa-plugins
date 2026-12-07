@@ -1,6 +1,6 @@
 /* Run: node tests/kinopub-pro-alpha.test.js */
 async function run(src) {
-    var store=new Map(),settings={},listeners={},components={},requests=[],timers=[],notices=[],modals=[],plays=[],pushes=[],filters={},active=null,results=[];
+    var store=new Map(),settings={},listeners={},components={},requests=[],timers=[],notices=[],modals=[],selects=[],plays=[],pushes=[],filters={},active=null,results=[];
     var storage={getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)};
     function check(v,m){if(!v)throw Error(m);results.push(m);}
     function Node(markup,empty){this.markup=markup||'';this.length=empty?0:1;this.childrenList=[];this.handlers={};this.hidden=false;this.value='';}
@@ -27,8 +27,8 @@ async function run(src) {
     function Scroll(){this.node=new Node();this.minus=()=>{};this.render=()=>this.node;this.append=v=>{this.content=v;};this.destroy=()=>{};this.update=()=>{};lastScroll=this;}
     function Explorer(){this.node=new Node();this.render=()=>this.node;this.appendFiles=()=>{};this.appendHead=()=>{};this.destroy=()=>{};}
     var lastScroll,lastFilter;
-    function Filter(){this.render=()=>new Node();this.set=(k,v)=>filters[k]=v;this.destroy=()=>{};lastFilter=this;}
-    var L={SettingsApi:{addComponent:()=>{},addParam:o=>settings[o.param.name]=o},Storage:{get:(k,d)=>store.has(k)?store.get(k):d,set:(k,v)=>store.set(k,v)},Listener:{follow:(n,f)=>listeners[n]=f},Component:{add:(n,f)=>components[n]=f},Activity:{active:()=>({activity:active}),push:o=>pushes.push(o),backward:()=>{}},Scroll,Explorer,Filter,PlayerVideo:{listener:{follow:(n,f)=>listeners['video:'+n]=f}},Player:{listener:{follow:(n,f)=>listeners['player:'+n]=f},play:o=>plays.push(o),playlist:()=>{}},Noty:{show:n=>notices.push(n)},Modal:{open:o=>modals.push(o),close:()=>{}},Controller:{add:()=>{},toggle:()=>{},enable:()=>{},collectionSet:()=>{},collectionFocus:()=>{}}};
+    function Filter(){this.head=new Node();this.button=new Node('filter button');this.head.find=()=>this.button;this.render=()=>this.head;this.set=(k,v)=>filters[k]=v;this.destroy=()=>{};lastFilter=this;}
+    var L={SettingsApi:{addComponent:()=>{},addParam:o=>settings[o.param.name]=o},Storage:{get:(k,d)=>store.has(k)?store.get(k):d,set:(k,v)=>store.set(k,v)},Listener:{follow:(n,f)=>listeners[n]=f},Component:{add:(n,f)=>components[n]=f},Activity:{active:()=>({activity:active}),push:o=>pushes.push(o),backward:()=>{}},Scroll,Explorer,Filter,PlayerVideo:{listener:{follow:(n,f)=>listeners['video:'+n]=f}},Player:{listener:{follow:(n,f)=>listeners['player:'+n]=f},play:o=>plays.push(o),playlist:()=>{}},Noty:{show:n=>notices.push(n)},Modal:{open:o=>modals.push(o),close:()=>{}},Select:{show:o=>selects.push(o)},Controller:{add:()=>{},toggle:()=>{},enable:()=>{},collectionSet:()=>{},collectionFocus:()=>{}}};
     var drain=async()=>{for(var i=0;i<30;i++)await Promise.resolve();};
     function reply(data){if(!requests.length)throw Error('no pending request');requests.shift().success(data);}
     new Function('window','Lampa','localStorage','$','setTimeout','clearTimeout','document','Navigator',src)({appready:true},L,storage,$,(f,d)=>{timers.push({f,d});return timers.length;},()=>{},{querySelector:()=>null},{canmove:()=>true,move:()=>{}});
@@ -62,9 +62,22 @@ async function run(src) {
     reply({item:{title:'Тест',seasons:[{number:1,episodes:[{id:456,number:1,title:'Pilot',audios:[a],files:fs},{id:457,number:2,title:'Second',files:fs}]},{number:2,episodes:[{id:458,number:1,title:'Next',files:fs}]}]}});await drain();
     check(filters.filter.length===3&&filters.filter.map(f=>f.stype).join(',')==='season,voice,quality','native season, voice and quality filters');
     check(lastScroll.content.childrenList.length===2&&lastScroll.content.childrenList[0].childrenList[0].value==='Серия 1 · Pilot','numbered episode rows');
-    var q=filters.filter.find(f=>f.stype==='quality');lastFilter.onSelect('filter',q,q.items.find(f=>f.title==='720p'));
+    lastFilter.button.handlers['hover:enter.kinopubpro']();
+    check(selects.length===1&&selects[0].items.map(v=>v.key).join(',')==='season,voice,quality','actual filter button opens category menu');
+    lastFilter.button.handlers['click.kinopubpro']();
+    check(selects.length===1,'duplicate click and hover do not open second menu');
+    selects.at(-1).onSelect(selects.at(-1).items.find(v=>v.key==='quality'));
+    check(selects.at(-1).items.some(v=>v.title==='720p'),'quality submenu opens');
+    selects.at(-1).onSelect(selects.at(-1).items.find(v=>v.title==='720p'));
     check(JSON.parse(storage.getItem('kinopub_pro_choice_123')).quality===720,'quality preference persisted');
-    var voice=filters.filter.find(f=>f.stype==='voice');lastFilter.onSelect('filter',voice,voice.items[1]);
+    lastFilter.button.handlers['click.kinopubpro']();
+    check(selects.at(-1).title==='KinoPub · Фильтр','pointer click opens filter after selection');
+    selects.at(-1).onSelect(selects.at(-1).items.find(v=>v.key==='voice'));
+    check(selects.at(-1).items.length===2,'voice submenu opens');
+    selects.at(-1).onBack();
+    check(selects.at(-1).title==='KinoPub · Фильтр','submenu back returns to filter categories');
+    selects.at(-1).onSelect(selects.at(-1).items.find(v=>v.key==='voice'));
+    selects.at(-1).onSelect(selects.at(-1).items[1]);
     check(JSON.parse(storage.getItem('kinopub_pro_choice_123')).voice.length>0,'voice preference persisted');
     lastScroll.content.childrenList[0].handlers['hover:enter']();await drain();
     check(requests[0].url.endsWith('/v1/items/media-links')&&requests[0].data.mid===456,'media links requested only on playback');
@@ -72,7 +85,11 @@ async function run(src) {
     check(plays.length===1&&plays[0].url==='https://example.invalid/720.m3u8'&&plays[0].quality['1080p'],'selected quality and alternate resolutions passed to player');
     lastScroll.content.childrenList[1].handlers['hover:enter']();await drain();reply({files:fs,audios:[]});await drain();
     check(plays.length===1&&notices.some(x=>x.includes('Озвучка')||x.includes('озвучка недоступна')),'unavailable requested voice fails closed');
-    var season=filters.filter.find(f=>f.stype==='season');lastFilter.onSelect('filter',season,season.items[1]);
+    lastFilter.show('Фильтр','filter');selects.at(-1).onBack();
+    lastFilter.button.handlers['hover:enter.kinopubpro']();
+    check(selects.at(-1).title==='KinoPub · Фильтр','filter reopens after back');
+    selects.at(-1).onSelect(selects.at(-1).items.find(v=>v.key==='season'));
+    selects.at(-1).onSelect(selects.at(-1).items[1]);
     check(lastScroll.content.childrenList.length===1&&lastScroll.content.childrenList[0].childrenList[0].value.includes('Next'),'season switch updates episode list');
     lastFilter.onSearch('Другой');await drain();view.destroy();reply({items:[{id:999,title:'Другой'}]});await drain();
     check(requests.length===0,'destroy ignores stale search result');
