@@ -756,6 +756,7 @@ def build_russian_premieres(api,state,slot,audit=False):
     tv_fields=sorted(("digital","russia"),key=lambda field: observation_age(stored.get("kp_"+field+"_tv",{}).get("at"),api.now),reverse=True)
     fields=[("digital","movie"),(tv_fields[0],"tv")]
     candidates={}
+    raw_candidates={}
     for field,media in fields:
         lane="kp_"+field+"_"+media
         filters=[("countries.name","Россия"),("isSeries","true" if media=="tv" else "false"),
@@ -767,6 +768,7 @@ def build_russian_premieres(api,state,slot,audit=False):
         rows=[r for r in raw["docs"] if r.get("id") and russian_country(r) and kind(r)==media and not short(r) and not is_animation(r)
               and recent_premiere(r,today)[0]]
         candidates[lane]=rows
+        raw_candidates[lane]=raw["docs"]
         diagnostics[lane]={"status":"ok","returned":len(raw["docs"]),"eligible":len(rows),"has_next":bool(raw.get("hasNext"))}
     tasks={}
     for lane,rows in candidates.items():
@@ -792,7 +794,16 @@ def build_russian_premieres(api,state,slot,audit=False):
         cards=[resolved[key] for r in rows if (key:=str(r["id"])+":"+kind(r)) in resolved]
         diagnostics[lane]["matched"]=len(cards)
         previous=stored.get(lane,{})
-        stored[lane]=retain_premiere_lane(previous,cards,rows,api.now)
+        stored[lane]=retain_premiere_lane(previous,cards,raw_candidates[lane],api.now)
+        fresh_keys={(c["media_type"],c["id"]) for c in cards}
+        diagnostics[lane]["retained"]=sum((c["media_type"],c["id"]) not in fresh_keys for c in stored[lane]["cards"])
+        reasons={}
+        for r in rows:
+            key=str(r["id"])+":"+kind(r)
+            if key not in resolved:
+                reason=api.resolve_diagnostics.get(key,"premiere_metadata_or_budget")
+                reasons[reason]=reasons.get(reason,0)+1
+        diagnostics[lane]["unmatched_reasons"]=reasons
     for media in ("movie","tv"):
         field="release_date" if media=="movie" else "first_air_date"
         lane="tm_"+media
@@ -1089,6 +1100,10 @@ def main():
         for key,card in pool.map(work,tasks.items()):
             if card and origin_verified(card) and streaming_live_action(card):
                 resolved[key]=card
+            elif card:
+                api.resolve_diagnostics[key]="unverified_origin_or_animation"
+            elif key not in api.resolve_diagnostics:
+                api.resolve_diagnostics[key]="invalid_candidate_or_metadata"
     matching_lanes={}
     for (slug,lane),rows in all_kp.items():
         cards=[resolved[k] for r in rows if (k:=str(r["id"])+":"+kind(r)) in resolved]
@@ -1102,7 +1117,8 @@ def main():
         if lane in ("digital","tv_premiere") and SERVICES[slug][4]=="vod":
             previous=old.get(slug,{}).get(lane,{})
             old.setdefault(slug,{})[lane]=retain_premiere_lane(previous,cards,raw_kp[(slug,lane)],now,slug)
-            matching_lanes[slug+":"+lane]["retained"]=len(old[slug][lane]["cards"])-len(cards)
+            fresh_keys={(c["media_type"],c["id"]) for c in cards}
+            matching_lanes[slug+":"+lane]["retained"]=sum((c["media_type"],c["id"]) not in fresh_keys for c in old[slug][lane]["cards"])
             continue
         # Never erase a valid prior lane because of exhaustion/matching failure.
         if cards or not rows:
