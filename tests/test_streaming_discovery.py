@@ -305,5 +305,84 @@ class LegacyRecovery(unittest.TestCase):
         self.assertEqual(report["expired"],1)
         self.assertEqual(report["restored"],0)
 
+
+class PremiereReliability(unittest.TestCase):
+    def setUp(self):
+        self.now=dt.datetime(2026,12,7,3,tzinfo=dt.timezone.utc)
+        self.row={"id":123,"name":"Тест","year":2026,"type":"tv-series","isSeries":True,"countries":[{"name":"Россия"}],"watchability":{"items":[{"name":"Wink"}]},"premiere":{"digital":"2026-12-01"}}
+        self.details={"id":42,"name":"Тест","first_air_date":"2026-12-01","poster_path":"/p.jpg","origin_country":["RU"],"seasons":[]}
+        self.card=sd.verify_vod(sd.normalize(self.details,"tv",self.row,"poiskkino"),sd.SERVICES["wink"],self.now.date())
+    def fake(self,responses):
+        class Fake:
+            now=self.now
+            known_by_imdb={}
+            tm_calls=0
+            errors={"tm:404":1}
+            resolve_diagnostics={}
+            def tm(fake,path,params=()):
+                fake.tm_calls+=1
+                return responses(path)
+        return Fake()
+    def test_candidate_negative_cache_isolated_from_other_errors(self):
+        api=self.fake(lambda path:{"results":[]})
+        cache={}
+        self.assertIsNone(sd.resolve(api,self.row,cache))
+        self.assertEqual(cache["123:tv"]["reason"],"no_identity")
+        self.assertEqual(api.resolve_diagnostics["123:tv"],"no_identity")
+        self.assertIsNone(sd.resolve(api,self.row,cache))
+        self.assertEqual(api.tm_calls,1)
+        self.assertEqual(api.resolve_diagnostics["123:tv"],"cached_no_identity")
+        sd.resolve(api,dict(self.row,name="Новое название"),cache)
+        self.assertEqual(api.tm_calls,2)
+    def test_failed_or_malformed_search_not_negative_cached(self):
+        for response in (None,{},{"results":None}):
+            api=self.fake(lambda path:response)
+            cache={}
+            self.assertIsNone(sd.resolve(api,self.row,cache))
+            self.assertFalse(cache)
+            self.assertEqual(api.resolve_diagnostics["123:tv"],"api_incomplete")
+    def test_ambiguous_and_filtered_reasons(self):
+        for rows,reason in (([self.details,dict(self.details,id=43)],"ambiguous_identity"),([dict(self.details,origin_country=["US"])],"identity_filtered")):
+            api=self.fake(lambda path:{"results":rows})
+            cache={}
+            self.assertIsNone(sd.resolve(api,self.row,cache))
+            self.assertEqual(cache["123:tv"]["reason"],reason)
+    def test_successful_match(self):
+        api=self.fake(lambda path:{"results":[self.details]})
+        cache={}
+        self.assertEqual(sd.resolve(api,self.row,cache)["id"],42)
+        self.assertEqual(api.resolve_diagnostics["123:tv"],"matched")
+    def test_due_based_on_age_not_wall_clock(self):
+        at=self.now-dt.timedelta(hours=4)
+        self.assertTrue(sd.lane_due({"at":at.isoformat()},self.now,14400))
+        self.assertFalse(sd.lane_due({"at":(at+dt.timedelta(seconds=1)).isoformat()},self.now,14400))
+        self.assertTrue(sd.lane_due({},self.now,14400))
+        self.assertTrue(sd.lane_due({"at":"invalid"},self.now,14400))
+    def test_partial_refresh_retains_original_observation(self):
+        old=(self.now-dt.timedelta(hours=10)).isoformat()
+        prev={"at":old,"cards":[self.card]}
+        fresh=dict(self.card,id=43,stream_kp_id=124)
+        result=sd.retain_premiere_lane(prev,[fresh],[],self.now,"wink")
+        self.assertEqual({c["id"] for c in result["cards"]},{42,43})
+        prior=next(c for c in result["cards"] if c["id"]==42)
+        self.assertEqual(prior["stream_observed_at"],old)
+        self.assertEqual(result["at"],self.now.isoformat())
+        later=self.now+dt.timedelta(hours=39)
+        self.assertEqual([c["id"] for c in sd.lane_cards(result,later)],[43])
+        again=sd.retain_premiere_lane(result,[],[],later,"wink")
+        self.assertNotIn(42,[c["id"] for c in again["cards"]])
+    def test_current_contradiction_or_expired_premiere_excluded(self):
+        prev={"at":self.now.isoformat(),"cards":[self.card]}
+        for row in (dict(self.row,countries=[{"name":"США"}]),dict(self.row,watchability={"items":[{"name":"Okko"}]}),dict(self.row,premiere={"digital":"2026-12-08"}),dict(self.row,premiere={"digital":"2026-12-02"})):
+            self.assertFalse(sd.retain_premiere_lane(prev,[],[row],self.now,"wink")["cards"])
+        prev={"at":self.now.isoformat(),"cards":[dict(self.card,stream_date="2026-07-01",stream_digital_date="2026-07-01")]}
+        self.assertFalse(sd.retain_premiere_lane(prev,[],[],self.now,"wink")["cards"])
+    def test_empty_response_does_not_refresh_retained_card(self):
+        at=(self.now-dt.timedelta(hours=47)).isoformat()
+        prev={"at":at,"cards":[self.card]}
+        current=sd.retain_premiere_lane(prev,[],[],self.now,"wink")
+        self.assertEqual(current["cards"][0]["stream_observed_at"],at)
+        self.assertFalse(sd.lane_cards(current,self.now+dt.timedelta(hours=2)))
+
 if __name__=="__main__":
     unittest.main()
