@@ -3,7 +3,7 @@ async function run(src) {
     var store=new Map(),settings={},listeners={},components={},requests=[],timers=[],notices=[],modals=[],selects=[],plays=[],pushes=[],filters={},active=null,results=[];
     var storage={getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)};
     function check(v,m){if(!v)throw Error(m);results.push(m);}
-    function Node(markup,empty){this.markup=markup||'';this.length=empty?0:1;this.childrenList=[];this.handlers={};this.hidden=false;this.value='';}
+    function Node(markup,empty){this.markup=markup||'';this.length=empty?0:1;this.childrenList=[];this.handlers={};this.hidden=false;this.value='';var self=this;this[0]={addEventListener:function(k,fn,capture){self.handlers['native:'+k]=fn;self.capture=capture;}};}
     Node.prototype.first=function(){return this;};
     Node.prototype.eq=function(i){return this.childrenList[i]||new Node('',true);};
     Node.prototype.text=function(v){if(arguments.length){this.value=String(v);return this;}return this.value;};
@@ -25,8 +25,8 @@ async function run(src) {
     function $(v){if(typeof v!=='string')return v;if(v==='.view--kinopub-pro-card')return shortcut||new Node('',true);var n=new Node(v);if(v.includes('view--kinopub-pro-card'))shortcut=n;return n;}
     $.extend=Object.assign;$.ajax=o=>requests.push(o);
     function Scroll(){this.node=new Node();this.minus=()=>{};this.render=()=>this.node;this.append=v=>{this.content=v;};this.destroy=()=>{};this.update=()=>{};lastScroll=this;}
-    function Explorer(){this.node=new Node();this.render=()=>this.node;this.appendFiles=()=>{};this.appendHead=()=>{};this.destroy=()=>{};}
-    var lastScroll,lastFilter;
+    function Explorer(){this.node=new Node();this.render=()=>this.node;this.appendFiles=()=>{};this.appendHead=v=>{lastHead=v;};this.destroy=()=>{};}
+    var lastScroll,lastFilter,lastHead;
     function Filter(){this.head=new Node();this.button=new Node('filter button');this.head.find=()=>this.button;this.render=()=>this.head;this.set=(k,v)=>filters[k]=v;this.destroy=()=>{};lastFilter=this;}
     var L={SettingsApi:{addComponent:()=>{},addParam:o=>settings[o.param.name]=o},Storage:{get:(k,d)=>store.has(k)?store.get(k):d,set:(k,v)=>store.set(k,v)},Listener:{follow:(n,f)=>listeners[n]=f},Component:{add:(n,f)=>components[n]=f},Activity:{active:()=>({activity:active}),push:o=>pushes.push(o),backward:()=>{}},Scroll,Explorer,Filter,PlayerVideo:{listener:{follow:(n,f)=>listeners['video:'+n]=f}},Player:{listener:{follow:(n,f)=>listeners['player:'+n]=f},play:o=>plays.push(o),playlist:()=>{}},Noty:{show:n=>notices.push(n)},Modal:{open:o=>modals.push(o),close:()=>{}},Select:{show:o=>selects.push(o)},Controller:{add:()=>{},toggle:()=>{},enable:()=>{},collectionSet:()=>{},collectionFocus:()=>{}}};
     var drain=async()=>{for(var i=0;i<30;i++)await Promise.resolve();};
@@ -60,23 +60,23 @@ async function run(src) {
     var a={index:2,lang:'rus',author:{title:'Студия'}};
     var fs=[{quality:'720p',url:{hls:'https://example.invalid/720.m3u8'}},{quality:'1080p',url:{hls:'https://example.invalid/1080.m3u8'}}];
     reply({item:{title:'Тест',seasons:[{number:1,episodes:[{id:456,number:1,title:'Pilot',audios:[a],files:fs},{id:457,number:2,title:'Second',files:fs}]},{number:2,episodes:[{id:458,number:1,title:'Next',files:fs}]}]}});await drain();
-    check(filters.filter.length===3&&filters.filter.map(f=>f.stype).join(',')==='season,voice,quality','native season, voice and quality filters');
+    var buttons=lastHead.childrenList.slice(1);
+    check(buttons.length===4&&buttons.every(x=>!x.hidden&&x.capture===true),'independent visible header buttons with real DOM capture handlers');
+    check(filters.filter.length===0,'stock filter is disabled');
     check(lastScroll.content.childrenList.length===2&&lastScroll.content.childrenList[0].childrenList[0].value==='Серия 1 · Pilot','numbered episode rows');
-    lastFilter.button.handlers['hover:enter.kinopubpro']();
-    check(selects.length===1&&selects[0].items.map(v=>v.key).join(',')==='season,voice,quality','actual filter button opens category menu');
-    lastFilter.button.handlers['click.kinopubpro']();
-    check(selects.length===1,'duplicate click and hover do not open second menu');
-    selects.at(-1).onSelect(selects.at(-1).items.find(v=>v.key==='quality'));
-    check(selects.at(-1).items.some(v=>v.title==='720p'),'quality submenu opens');
+    buttons[0].handlers['hover:enter']();
+    check(selects.length===1&&selects[0].items.map(v=>v.key).join(',')==='season,voice,quality','remote filter opens categories');
+    var cancelled=0,evt={type:'click',preventDefault:()=>cancelled++,stopImmediatePropagation:()=>cancelled++,stopPropagation:()=>cancelled++};
+    buttons[0].handlers['native:click'](evt);
+    check(selects.length===1&&cancelled===3,'capture click consumed without duplicate menu');
+    selects.at(-1).onBack();
+    buttons[3].handlers['native:click'](evt);
+    check(selects.at(-1).title==='KinoPub · Качество'&&selects.at(-1).items.some(v=>v.title==='720p'),'direct quality button opens options');
     selects.at(-1).onSelect(selects.at(-1).items.find(v=>v.title==='720p'));
     check(JSON.parse(storage.getItem('kinopub_pro_choice_123')).quality===720,'quality preference persisted');
-    lastFilter.button.handlers['click.kinopubpro']();
-    check(selects.at(-1).title==='KinoPub · Фильтр','pointer click opens filter after selection');
-    selects.at(-1).onSelect(selects.at(-1).items.find(v=>v.key==='voice'));
-    check(selects.at(-1).items.length===2,'voice submenu opens');
-    selects.at(-1).onBack();
-    check(selects.at(-1).title==='KinoPub · Фильтр','submenu back returns to filter categories');
-    selects.at(-1).onSelect(selects.at(-1).items.find(v=>v.key==='voice'));
+    check(buttons[3].value.includes('720p'),'quality label updated');
+    buttons[2].handlers['hover:enter']();
+    check(selects.at(-1).title==='KinoPub · Озвучка'&&selects.at(-1).items.length===2,'direct voice opens options');
     selects.at(-1).onSelect(selects.at(-1).items[1]);
     check(JSON.parse(storage.getItem('kinopub_pro_choice_123')).voice.length>0,'voice preference persisted');
     lastScroll.content.childrenList[0].handlers['hover:enter']();await drain();
@@ -85,10 +85,8 @@ async function run(src) {
     check(plays.length===1&&plays[0].url==='https://example.invalid/720.m3u8'&&plays[0].quality['1080p'],'selected quality and alternate resolutions passed to player');
     lastScroll.content.childrenList[1].handlers['hover:enter']();await drain();reply({files:fs,audios:[]});await drain();
     check(plays.length===1&&notices.some(x=>x.includes('Озвучка')||x.includes('озвучка недоступна')),'unavailable requested voice fails closed');
-    lastFilter.show('Фильтр','filter');selects.at(-1).onBack();
-    lastFilter.button.handlers['hover:enter.kinopubpro']();
-    check(selects.at(-1).title==='KinoPub · Фильтр','filter reopens after back');
-    selects.at(-1).onSelect(selects.at(-1).items.find(v=>v.key==='season'));
+    buttons[1].handlers['native:click'](evt);
+    check(selects.at(-1).title==='KinoPub · Сезон','direct season button opens options');
     selects.at(-1).onSelect(selects.at(-1).items[1]);
     check(lastScroll.content.childrenList.length===1&&lastScroll.content.childrenList[0].childrenList[0].value.includes('Next'),'season switch updates episode list');
     lastFilter.onSearch('Другой');await drain();view.destroy();reply({items:[{id:999,title:'Другой'}]});await drain();
