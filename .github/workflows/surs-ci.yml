@@ -15,6 +15,7 @@ on:
       - scripts/kp-demand-history.cjs
       - scripts/hot-ranking-4-7.cjs
       - scripts/hot-source-budget.cjs
+      - scripts/hot-kp-reservation.cjs
       - scripts/hot-feed-integrity.cjs
       - scripts/hot-evidence-gate.cjs
       - scripts/hot-editorial-interest.cjs
@@ -42,6 +43,7 @@ on:
       - scripts/kp-demand-history.cjs
       - scripts/hot-ranking-4-7.cjs
       - scripts/hot-source-budget.cjs
+      - scripts/hot-kp-reservation.cjs
       - scripts/hot-feed-integrity.cjs
       - scripts/hot-evidence-gate.cjs
       - scripts/hot-editorial-interest.cjs
@@ -73,6 +75,7 @@ jobs:
       - run: node --check scripts/kp-demand-history.cjs
       - run: node --check scripts/hot-ranking-4-7.cjs
       - run: node --check scripts/hot-source-budget.cjs
+      - run: node --test tests/hot-kp-reservation.test.cjs
       - run: node --check scripts/hot-feed-integrity.cjs
       - run: node --check scripts/hot-evidence-gate.cjs
       - run: node --check scripts/hot-editorial-interest.cjs
@@ -96,6 +99,10 @@ jobs:
       - run: node --check tests/surs-smoke.cjs
       - run: node tests/surs-smoke.cjs
       - run: node --test tests/surs-adaptive-cache.test.cjs tests/surs-project-badges.test.cjs tests/surs-hybrid-premieres.test.cjs
+      - run: node --test tests/surs-publication-guard.test.cjs
+      - name: Verify published hybrid snapshot through release client
+        if: github.event_name == 'pull_request' && github.head_ref == 'fix/surs-4.0.48-reliability'
+        run: node tests/verify-streaming-hybrid-live.cjs
       - run: node tests/num-series-smoke.cjs
 
       - name: Real Hot 6.0 same-input activation dry-run

@@ -7,6 +7,10 @@ on:
       - .github/workflows/hot-docs.yml
   schedule:
     - cron: '37 */3 * * *'
+  workflow_run:
+    workflows: ["SURS Streaming Discovery"]
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: write
@@ -15,7 +19,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   publish:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && (github.event_name != 'workflow_run' || (github.event.workflow_run.head_repository.full_name == github.repository && github.event.workflow_run.event == 'schedule' && github.event.workflow_run.conclusion == 'success'))
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
@@ -25,25 +29,71 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test tests/hot-docs.test.cjs
+      - name: Recovery freshness gate
+        id: freshness
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          node - <<'NODE'
+          const fs=require('node:fs');
+          function read(p){try{return JSON.parse(fs.readFileSync(p,'utf8'));}catch(e){if(e.code==='ENOENT')return {};throw e;}}
+          const now=Date.now(),age=s=>{const t=Date.parse(s);return Number.isFinite(t)&&t<=now?now-t:Infinity;};
+          const success=read('data/hot-docs.json').generated_at,attempt=read('data/hot-docs-attempt.json').at;
+          const due=process.env.EVENT!=='workflow_run'||(age(success)>=6*3600000&&age(attempt)>=3*3600000);
+          fs.appendFileSync(process.env.GITHUB_OUTPUT,'due='+due+'\n');
+          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,'Recovery due: '+due+'; last successful collection: '+(success||'unknown')+'; last attempt: '+(attempt||'unknown')+'\n');
+          NODE
+      - name: Record actual checkout
+        id: checkout
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - if: steps.freshness.outputs.due == 'true'
+        run: node --test tests/hot-docs.test.cjs
+      - name: Persist documentary attempt before collection
+        id: attempt
+        if: steps.freshness.outputs.due == 'true'
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          reserved=0
+          for attempt in 1 2 3; do
+            git fetch --depth=25 origin main
+            git reset --hard origin/main
+            if ! git diff --quiet "${{ steps.checkout.outputs.sha }}" HEAD -- ':(glob)scripts/hot*.cjs' scripts/kp-demand-history.cjs .github/workflows/hot-docs.yml; then
+              echo "::error::Builder changed before documentary collection"; exit 1
+            fi
+            node -e 'require("fs").writeFileSync("data/hot-docs-attempt.json",JSON.stringify({schema:1,at:new Date().toISOString(),run:process.env.GITHUB_RUN_ID+":"+process.env.GITHUB_RUN_ATTEMPT})+"\n")'
+            git add data/hot-docs-attempt.json
+            git commit -m 'data(docs): record collection attempt [skip ci]'
+            if git push origin HEAD:main; then reserved=1; break; fi
+          done
+          test "$reserved" = 1
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
       - name: Fetch and validate documentary feed
+        if: steps.freshness.outputs.due == 'true'
         env:
           TMDB_READ_ACCESS_TOKEN: ${{ secrets.TMDB_READ_ACCESS_TOKEN }}
           TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
         run: node scripts/hot-docs.cjs
       - name: Publish only documentary data
+        if: steps.freshness.outputs.due == 'true'
         run: |
           set -euo pipefail
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           temp="$(mktemp -d)"
-          cp data/hot-docs*.json "$temp/"
+          trap 'rm -rf "$temp"' EXIT
+          cp data/hot-docs.json data/hot-docs-history.json "$temp/"
           for attempt in 1 2 3; do
             git fetch --depth=25 origin main
             git reset --hard origin/main
-            if ! git diff --quiet "$GITHUB_SHA" HEAD -- scripts/hot-docs.cjs; then
+            if ! git diff --quiet "${{ steps.checkout.outputs.sha }}" HEAD -- ':(glob)scripts/hot*.cjs' scripts/kp-demand-history.cjs .github/workflows/hot-docs.yml; then
               echo 'Builder changed; refusing stale data publication'; exit 1
             fi
+            if ! git diff --quiet "${{ steps.attempt.outputs.sha }}" HEAD -- data/hot-docs-attempt.json data/hot-docs.json data/hot-docs-history.json; then
+              echo "::error::Documentary attempt or feed changed; refusing stale publication"; exit 1
+            fi
+            node -e 'const fs=require("fs"),a=JSON.parse(fs.readFileSync("data/hot-docs.json")),b=JSON.parse(fs.readFileSync(process.argv[1]));if(Date.parse(a.generated_at)>Date.parse(b.generated_at))process.exit(1)' "$temp/hot-docs.json" || { echo "Newer documentary feed already published"; exit 0; }
             cp "$temp/hot-docs.json" "$temp/hot-docs-history.json" data/
             git add data/hot-docs.json data/hot-docs-history.json
             if git diff --cached --quiet; then exit 0; fi

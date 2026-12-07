@@ -122,6 +122,7 @@ function boot({ ready = true, saved = null, tv = false, coarse = false, touchPoi
     };
     return { ctx, stored, timers, warnings, window, Lampa, added, settings, components, navigations, rows, getMain,
         emit: (name, data) => (listeners[name] || []).forEach(fn => fn(data)),
+        listenerCount:()=>Object.values(listeners).reduce((n,x)=>n+x.length,0)+Object.values(storageListeners).reduce((n,x)=>n+x.length,0),
         contentRowsCalls: () => contentRowsCalls };
 }
 
@@ -1039,7 +1040,7 @@ test('Hot Discovery falls back to prior verified JSON versions on network error'
     let requests=0;
     app.Lampa.Reguest.prototype.silent=function(url,ok,fail){requests++;fail();};
     const rows=app.getMain();
-    assert.equal(requests,1);
+    assert.equal(requests,2);
     assert.equal(rows[0].results.length,12);
     assert.equal(app.window.SURS_PERFORMANCE.hot_us.status,'cached');
     assert.equal(app.stored.has(currentHotCacheKey),false);
@@ -1522,7 +1523,7 @@ function streamFixture(slug='wink',count=41){
         const keys=cards.filter(c=>media==='all'||c.type===media).map(c=>c.type+':'+c.id);
         sections[media]={new:keys,popular:keys,rating:keys,votes:keys,seasons:keys.filter(k=>k.startsWith('tv:'))};
     }
-    return {schema:1,quality_version:5,kind:'vod',service:slug,generated_at:new Date().toISOString(),items:cards,sections,source_updates:{}};
+    return {schema:1,quality_version:5,hybrid_version:1,kind:'vod',service:slug,generated_at:new Date().toISOString(),items:cards,sections,source_updates:{}};
 }
 test('national premieres share one server feed, preserve both shelves and native pagination',()=>{
     const app=boot({saved:[{id:'rus_movies',enabled:true},{id:'rus_tv',enabled:true}]});
@@ -2973,7 +2974,7 @@ test('Hot Discovery serves verified legacy cache throughout failure cooldown',()
     app.stored.set(previousHotCacheKey,feed);
     app.Lampa.Reguest.prototype.silent=(url,ok,fail)=>{requests++;fail();};
     for(let i=0;i<3;i++)app.Lampa.Api.sources.SURS.list({url:'surs_hot_us_new',page:1},x=>results.push(x),()=>failures++);
-    assert.equal(requests,1);assert.equal(failures,0);assert.equal(results.length,3);
+    assert.equal(requests,2);assert.equal(failures,0);assert.equal(results.length,3);
     assert.ok(results.every(x=>x.results.length===12));
 });
 test('Hot Discovery cooldown never serves an expired legacy feed',()=>{
@@ -2982,7 +2983,7 @@ test('Hot Discovery cooldown never serves an expired legacy feed',()=>{
         items:Array.from({length:12},(_,i)=>({id:i+1,type:'movie',source:'tmdb',poster_path:'/p',surs_hot_score:50}))});
     app.Lampa.Reguest.prototype.silent=(url,ok,fail)=>{requests++;fail();};
     for(let i=0;i<2;i++)app.Lampa.Api.sources.SURS.list({url:'surs_hot_us_new',page:1},()=>{throw Error('expired data');},()=>failures++);
-    assert.equal(requests,1);assert.equal(failures,2);
+    assert.equal(requests,2);assert.equal(failures,2);
 });
 test('editor timeout allows retry, ignores old completion and opens exactly once',()=>{
     const app=boot(),scripts=[],opened=[];
@@ -3201,3 +3202,35 @@ test('legacy Russian movie URL retains runtime checks but uses digital discovery
     assert.ok(calls.every(x=>x.includes('with_release_type=4')));
 });
 console.log('\nSURS smoke tests: ' + passed + ' passed.');
+
+test('Hot Discovery uses an equivalent CDN mirror without extra healthy requests',()=>{
+    const app=boot({saved:[{id:'hot_us_new',enabled:true}]});const urls=[];
+    const data={schema:1,algorithm:'hot-discovery-6.0',generated_at:new Date().toISOString(),
+        items:[{id:1,type:'movie',source:'tmdb',poster_path:'/p',surs_hot_score:90}]};
+    app.Lampa.Reguest.prototype.silent=(url,ok,fail)=>{urls.push(url);if(url.includes('raw.githubusercontent'))fail();else ok(data);};
+    let result;app.Lampa.Api.sources.SURS.list({url:'surs_hot_us_new',page:1},x=>result=x,()=>{throw Error('mirror failed');});
+    assert.equal(urls.length,2);assert(urls[1].includes('cdn.jsdelivr.net')&&urls[1].includes('/data/hot-discovery.json'));
+    assert.equal(result.results[0].id,1);assert.equal(app.window.SURS_PERFORMANCE.hot_us.delivery.route,'cdn');
+});
+
+test('one hundred native Russian storefront switches preserve a single header and bounded active rows',()=>{
+    const app=boot({tv:true});const calls={};
+    app.Lampa.Reguest=function(){this.silent=(url,ok)=>{const slug=url.match(/([a-z]+)\.json/)[1];calls[slug]=(calls[slug]||0)+1;const f=streamFixture(slug);if(slug==='russian')f.kind='premieres';ok(f);};};
+    const v=nativeSwitcherFixture(app,'SURS RUS');
+    v.start();const header=v.header(),listeners=app.listenerCount();
+    assert.ok(header);
+    for(let i=0;i<100;i++){
+        const name=i%2?'Okko':'Wink',slug=i%2?'okko':'wink';
+        v.choose(name);v.tick();
+        assert.equal(v.header(),header);
+        assert.equal(v.component.items.filter(x=>x.data.params&&x.data.params.sursPinned==='stream_selector').length,1);
+        assert.ok(v.component.items.some(x=>String(x.data.url).includes('/'+slug+'/')));
+        assert.ok(!v.component.items.some(x=>String(x.data.url).includes('/'+(slug==='wink'?'okko':'wink')+'/')));
+        const content=v.component.items.filter(x=>!(x.data.params&&x.data.params.sursPinned));
+        assert.ok(content.length<=7,'unexpected storefront rows: '+content.map(x=>x.data.url).join(', '));
+        assert.equal(new Set(content.map(x=>x.data.url)).size,content.length);
+    }
+    assert.equal(app.listenerCount(),listeners);
+    assert.equal(v.state.pushes+v.state.replaces,0);
+    assert.equal(calls.wink,1);assert.equal(calls.okko,1);assert.equal(calls.russian,1);
+});

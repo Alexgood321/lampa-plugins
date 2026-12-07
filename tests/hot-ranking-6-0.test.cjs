@@ -91,3 +91,9 @@ test('tuning gate checks age and quality on the same pool',()=>{
   assert.equal(h.tuningComparison(base,next.map(c=>({...c,surs_hot_quality:7.5})),now).validated,false);
   assert.equal(h.tuningComparison(base,next.map(c=>({...c,surs_hot_premiere_date:day(20)})),now).validated,false);
 });
+
+test('validated unchanged feed refreshes by six hours without changing ranks',()=>{
+ const p={algorithm:'hot-discovery-6.0',sources:{tmdb:true},generated_at:now.toISOString(),items:[]};
+ assert.equal(h.shouldPublish(p,p,new Date(+now+6*3600000-1)),false);
+ assert.equal(h.shouldPublish(p,p,new Date(+now+6*3600000)),true);
+});

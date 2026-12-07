@@ -13,24 +13,35 @@ assert(!ctx.streamFeedValid(feed({...card,stream_calendar_evidence:[{...card.str
 assert(!ctx.streamFeedValid(feed({...card,stream_calendar_evidence:[card.stream_calendar_evidence[0]]}),'wink'));
 assert(!ctx.streamFeedValid({...feed(),hybrid_version:0},'wink'));
 });
-test('client selects hybrid before baseline and retains fallback',()=>{assert(src.includes("routes=hybrid?[root+'hybrid/',cdn]"));assert(src.includes("streamIndependentEvidence(c,feed.service)"));assert(src.includes('surs_streaming_discovery_v6'))});
-
-test('actual feed loader serves hybrid and falls back to original feed',()=>{
-const begin=src.indexOf('function streamFeedLoad('),finish=src.indexOf('function streamNewEvidence(',begin);
-function load(responses){
-const requested=[],delivered=[];
-const scope=vm.createContext({streamFeedRead:()=>null,STREAM_FEED_TTL:600000,streamFeedWaiting:{},streamFeedAttempt:{},setTimeout:()=>1,clearTimeout:()=>{},streamFeedValid:(data,slug)=>ctx.streamFeedValid(data,slug),streamFeedRemember:()=>{},window:{SURS_PERFORMANCE:{}},Lampa:{Reguest:function(){this.silent=(url,ok,fail)=>{requested.push(url);const value=responses.shift();if(value)ok(value);else fail();};}}});
-vm.runInContext(src.slice(begin,finish),scope);
-scope.streamFeedLoad('wink',{},(data,status)=>delivered.push({data,status}));
-return {requested,delivered};
-}
-const good=load([feed()]);
-assert.equal(good.requested.length,1);assert(good.requested[0].includes('/hybrid/wink.json'));assert.equal(good.delivered[0].status,'hybrid_ready');
-const ordinary=feed({...card,stream_sources:['poiskkino'],stream_new_evidence:'poiskkino_digital'});delete ordinary.hybrid_version;
-const fallback=load([null,ordinary]);
-assert.equal(fallback.requested.length,2);assert(!fallback.requested[1].includes('/hybrid/'));assert.equal(fallback.delivered[0].status,'ready');
+test('expired independent record is removed without discarding valid baseline records',()=>{
+ const base={...card,id:12,stream_sources:['poiskkino'],stream_new_evidence:'poiskkino_digital'};
+ const old={...card,stream_calendar_verified_at:Date.now()/1000-8*86400};
+ const f=feed(old);f.items.push(base);f.sections.all.new.push('tv:12');f.sections.tv.new.push('tv:12');
+ const clean=ctx.streamFeedSanitize(f,'wink');
+ assert(clean);assert.equal(clean.items.length,1);assert.equal(clean.items[0].id,12);
+ assert.deepEqual(Array.from(clean.sections.tv.new),['tv:12']);
+ assert.equal(ctx.streamFeedSanitize({...f,sections:{...f.sections,all:{...f.sections.all,new:['tv:999']}}},'wink'),null);
 });
-
+test('loader mirrors hybrid, bounds timeouts and ignores late replies',()=>{
+ const begin=src.indexOf('function streamFeedLoad('),finish=src.indexOf('function streamNewEvidence(',begin);
+ function load(old=null){
+  let now=Date.now(),id=0;const tasks=new Map(),requested=[],delivered=[],saved=[];
+  const clock={now:()=>now,parse:Date.parse};
+  const scope=vm.createContext({Date:clock,streamFeedRead:()=>old,STREAM_FEED_TTL:600000,streamFeedWaiting:{},streamFeedAttempt:{},
+   setTimeout:(f,ms)=>{tasks.set(++id,{f,at:now+ms});return id;},clearTimeout:i=>tasks.delete(i),
+   streamFeedSanitize:(data,slug)=>ctx.streamFeedSanitize(data,slug),streamFeedRemember:(slug,data)=>saved.push(data),
+   window:{SURS_PERFORMANCE:{}},Lampa:{Reguest:function(){this.silent=(url,ok,fail)=>requested.push({url,ok,fail});}}});
+  vm.runInContext(src.slice(begin,finish),scope);scope.streamFeedLoad('wink',{},(data,status)=>delivered.push({data,status}));
+  function advance(ms){const end=now+ms;while(true){const next=[...tasks].sort((a,b)=>a[1].at-b[1].at)[0];if(!next||next[1].at>end)break;now=next[1].at;tasks.delete(next[0]);next[1].f();}now=end;}
+  return {requested,delivered,saved,advance};
+ }
+ const good=load();good.requested[0].ok(feed());assert.equal(good.requested.length,1);assert.equal(good.delivered[0].status,'hybrid_ready');
+ const mirror=load();mirror.advance(1800);assert.equal(mirror.requested.length,2);assert(mirror.requested[1].url.includes('/hybrid/wink.json'));mirror.requested[0].ok(feed());assert.equal(mirror.delivered.length,0);mirror.requested[1].ok(feed());assert.equal(mirror.delivered.length,1);
+ const baseline=feed({...card,stream_sources:['poiskkino'],stream_new_evidence:'poiskkino_digital'});delete baseline.hybrid_version;
+ const cold=load();cold.requested[0].fail();cold.requested[1].fail();assert.equal(cold.requested.length,3);assert(!cold.requested[2].url.includes('/hybrid/'));cold.requested[2].ok(baseline);assert.equal(cold.delivered[0].status,'ready');
+ const cached=load({at:0,feed:feed()});cached.requested[0].fail();cached.requested[1].fail();assert.equal(cached.requested.length,2);assert.equal(cached.delivered[0].status,'stale_cache');assert.equal(cached.saved.length,0);
+ const hung=load();hung.advance(4200);assert.equal(hung.delivered.length,1);assert.equal(hung.delivered[0].status,'unavailable');hung.requested[0].ok(feed());assert.equal(hung.delivered.length,1);
+});
 test('direct official title page can corroborate an independent platform link',()=>{
 const t=card.stream_calendar_evidence[0];
 const o={source:'official_platform',platform:'wink',media:'tv',title:card.title,date:card.stream_calendar_date,verification:'explicit_platform_premiere',evidence_url:t.platform_url};

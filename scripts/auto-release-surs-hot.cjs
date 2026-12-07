@@ -74,6 +74,10 @@ function bumpSource(source, algorithm) {
     "version: '" + nextVersion + "'",
     'runtime version');
   released = replaceOnce(released,
+    /return \{version:'\d+\.\d+\.\d+', ready:/,
+    "return {version:'" + nextVersion + "', ready:",
+    'lifecycle diagnostics version');
+  released = replaceOnce(released,
     /surs-editor\.js\?v=\d+\.\d+\.\d+/,
     'surs-editor.js?v=' + nextVersion,
     'editor fallback URL');

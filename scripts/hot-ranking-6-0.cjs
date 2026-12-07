@@ -157,6 +157,9 @@ function shouldPublish(previous,next,now){
   if((aWeights||bWeights)&&!sameWeights(aWeights,bWeights))return true;
   const a=previous.items||[],b=next.items||[];
   if(a.length!==b.length||a.some((c,i)=>id(c)!==id(b[i])))return true;
-  return new Date(now).toISOString().slice(0,10)!==String(previous.generated_at).slice(0,10);
+  const age=+new Date(now)-Date.parse(previous.generated_at);
+  // Refresh only after a genuinely collected and validated run.
+  return !Number.isFinite(age)||age>=6*HOUR||
+    new Date(now).toISOString().slice(0,10)!==String(previous.generated_at).slice(0,10);
 }
 module.exports={WEIGHTS,CONTROL_WEIGHTS,sameWeights,tuningComparison,age,freshness,observe,nextIntraday,momentum,launchQualified,rejection,rank,metrics,comparison,shouldPublish};
