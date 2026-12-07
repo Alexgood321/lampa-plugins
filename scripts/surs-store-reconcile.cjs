@@ -145,6 +145,14 @@ async function reconcile(token) {
       throw new Error('Invalid My Store file response');
     }
     const catalog = JSON.parse(Buffer.from(file.content.replace(/\s+/g, ''), 'base64').toString('utf8'));
+    // Revisioned catalogs are written exclusively by the Store publisher
+    // (the next step of this workflow). A legacy direct PUT would otherwise
+    // preserve a stale revision/hash and truncate the new SHA history.
+    if (Number.isSafeInteger(catalog.meta?.catalog_revision) &&
+        catalog.meta.catalog_revision > 0) {
+      console.log('Revisioned My Store catalog: delegating to canonical publisher');
+      return;
+    }
     const entries = getOwnedEntries(catalog);
     const observedPairs = await Promise.all(entries.map(async ([name, info]) =>
       [name, await latestSource(info.repo, info.path, token)]));
