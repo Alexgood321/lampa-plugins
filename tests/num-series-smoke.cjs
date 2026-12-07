@@ -85,7 +85,7 @@ function boot({mac = false, appready = true, tv = false} = {}) {
     return {...ctx, stream, modal, timeline, storage, settings, components, logs, scrollUpdates};
 }
 
-test('syntax and version', () => assert.match(source, /var VERSION = '2\.0\.11'/));
+test('syntax and version', () => assert.match(source, /var VERSION = '2\.0\.12'/));
 test('rollback version archived', () => {
     const old = fs.readFileSync(path.join(__dirname, '..', 'num_series_v1_3_0.js'), 'utf8');
     assert.match(old, /var VERSION = '1\.3\.0'/);
@@ -123,7 +123,7 @@ test('boot and native subscriptions', () => {
     assert.equal(p.timeline.count('update'), 1);
     assert.equal(p.timeline.count('read'), 1);
     assert.equal(p.settings.length, 7);
-    assert.ok(p.logs.some(s => s.includes('v2.0.11')));
+    assert.ok(p.logs.some(s => s.includes('v2.0.12')));
 });
 test('native episode metadata wins over filename fallback', () => {
     const p = boot();
@@ -470,3 +470,30 @@ test('wide resume header title and progress have adequate spacing', () => {
 });
 
 process.stdout.write('\nNUM Series Pro: ' + total + ' smoke checks passed\n');
+test('HDRezka confirmed progress overrides stale local torrent timeline without changing it',()=>{
+    const p=boot(),card={id:991,source:'tmdb',media_type:'tv',name:'Test'};
+    const row={season:1,episode:2,element:{card,timeline:{percent:95,time:285,duration:300}},item:element()};
+    const other={season:1,episode:3,element:{card,timeline:{percent:37,time:111,duration:300}},item:element()};
+    let status={state:'in_progress',basis:'none'};
+    let resume={source_kind:'hdrezka',episode_key:'s1:e2',watched_state:'in_progress',
+        position_seconds:50,duration_seconds:200};
+    p.window.LampaSyncPro={getEpisodeState:(_c,key)=>key==='s1:e2'?status:null,
+        getResume:()=>resume,onChange:()=>()=>{},markEpisode:()=>true};
+    p.window.__num2Qa.setRows([row,other],card);
+    assert.equal(p.window.__num2Qa.effectivePercent(row),25);
+    assert.equal(p.window.__num2Qa.effectivePercent(other),37);
+    assert.equal(row.element.timeline.percent,95);
+    status={state:'completed',basis:'playback'};
+    assert.equal(p.window.__num2Qa.effectivePercent(row),100);
+    status={state:'reset',basis:'none'};
+    assert.equal(p.window.__num2Qa.effectivePercent(row),0);
+    status={state:'in_progress',basis:'none'};
+    resume={...resume,source_kind:'torrent'};
+    assert.equal(p.window.__num2Qa.effectivePercent(row),95);
+    resume={...resume,source_kind:'lampac'};
+    assert.equal(p.window.__num2Qa.effectivePercent(row),95);
+});
+test('2.0.11 archive retained for precise rollback',()=>{
+    const prior=fs.readFileSync(path.join(__dirname,'..','num_series_v2_0_11.js'),'utf8');
+    assert.match(prior,/var VERSION = '2\.0\.11'/);
+});
