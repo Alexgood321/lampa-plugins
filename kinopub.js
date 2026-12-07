@@ -17,7 +17,7 @@
     function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];}); }
     function request(path, data, method, token) {
         return new Promise(function(resolve,reject){
-            $.ajax({url:BASE+path,method:method||'GET',data:data||{},dataType:'json',timeout:15000,
+            $.ajax({url:BASE+path,method:method||'GET',data:data||{},dataType:'json',timeout:15000,cache:false,
                 headers:token?{Authorization:'Bearer '+token}:{},success:function(r){if(r&&r.error)reject({code:r.error,status:400});else resolve(r);},
                 error:function(xhr){var body=xhr.responseJSON; if(!body){try{body=JSON.parse(xhr.responseText||'{}');}catch(_){body={};}}reject({status:xhr.status,code:(body||{}).error||''});}});
         });
@@ -207,7 +207,7 @@
                     position=Math.floor(Number(position));length=Number(length);
                     // Timeline handler is invoked by Lampa's internal player.
                     // Do not write seeded/unmodified or unknown external positions.
-                    if(g!==epoch||st&&st.status===1||!isFinite(position)||!isFinite(length)||length<=0||position<10||position>length+2||position===initial||Math.abs(position-last)<5)return;
+                    if(g!==epoch||!st||st.status===1||!isFinite(position)||!isFinite(length)||length<=0||position<10||position>length+2||position===initial||Math.abs(position-last)<5)return;
                     last=position;
                     var payload=params(p);payload.time=Math.min(position,Math.floor(length));
                     progressJob=progressJob.catch(function(){}).then(function(){
@@ -223,7 +223,7 @@
             var keys=(item&&item.seasons&&item.seasons.length?['season']:[]).concat(['voice','quality']);
             filterRows=keys.map(function(k){var selected=opts[k].filter(function(v){return v.id===choice[k];})[0];return {title:{season:'Сезон',voice:'Озвучка',quality:'Качество'}[k],subtitle:selected?selected.title:'По умолчанию',stype:k,noselect:true,items:opts[k].map(function(v,i){return {title:v.title,index:i,selected:v.id===choice[k]};})};});
             updateControls();
-            filter.onSelect=function(type,a,b){if(dead||type!=='filter'||!a||!b||!opts[a.stype]||!opts[a.stype][b.index])return;userTouched=true;choice[a.stype]=opts[a.stype][b.index].id;playSeq++;busy=false;loader(false);focusIndex=0;buildFilter();save();buildList();focus();};
+            filter.onSelect=function(type,a,b){if(dead||type!=='filter'||!a||!b||!opts[a.stype]||!opts[a.stype][b.index])return;userTouched=true;choice[a.stype]=opts[a.stype][b.index].id;playSeq++;busy=false;loader(false);if(a.stype==='season'){var target=resumeTarget();focusIndex=target&&target.season===choice.season?target.index:0;}buildFilter();save();buildList();focus();};
         }
         function updateControls(){
             ['voice','quality'].forEach(function(k){
@@ -279,8 +279,10 @@
                 var audios=Array.isArray(r.audios)&&r.audios.length?r.audios:fallback.audios;
                 var audio=requestedVoice?audios.filter(function(a){return voiceKey(a)===requestedVoice;})[0]:null;
                 if(requestedVoice&&!audio)throw {code:'voice_unavailable'};
-                var url=stream(file),qualities=Object.create(null);
-                all.forEach(function(f){var q=resolution(f);if(q&&!qualities[q+'p'])qualities[q+'p']=stream(f);});
+                var url=stream(file),qualities={};
+                // Player.play may replace the requested URL with its global quality preference.
+                // Supply only the explicitly selected (or maximum Auto) stream.
+                if(resolution(file))qualities[resolution(file)+'p']=url;
                 var subs=Array.isArray(r.subtitles)?r.subtitles:fallback.subtitles;
                 var play={url:url,title:String(movie.title||movie.name||item.title||'')+(item.seasons&&item.seasons.length?' · Серия '+(ep.number||index+1):''),quality:qualities,subtitles:subs.filter(function(s){return /^https:\/\//i.test(s.url||'');}).map(function(s){return {label:s.lang||'Субтитры',url:s.url};})};
                 var timeline=playbackTimeline(ep,index);if(timeline)play.timeline=timeline;
@@ -290,10 +292,10 @@
             }).catch(function(e){if(dead||run!==playSeq)return;var m={no_stream:'Нет доступного видеопотока',quality_unavailable:'Выбранное качество недоступно для серии',voice_unavailable:'Выбранная озвучка недоступна для серии'};if(m[e.code])notify(m[e.code]);else report(e);}).then(function(){if(!dead&&run===playSeq){busy=false;loader(false);}});
         }
         function buildList(){
-            html.empty();var episodes=visibleEpisodes();
+            html.empty();var episodes=visibleEpisodes(),target=resumeTarget();
             if(!episodes.length){message('Нет доступных серий');return;}
             episodes.forEach(function(ep,i){
-                var row=$('<div class="online selector"></div>'),serial=!!(item.seasons&&item.seasons.length),st=statusOf(ep,i,choice.season),target=resumeTarget(),isResume=target&&target.season===choice.season&&target.index===i;
+                var row=$('<div class="online selector"></div>'),serial=!!(item.seasons&&item.seasons.length),st=statusOf(ep,i,choice.season),isResume=target&&target.season===choice.season&&target.index===i;
                 var title=serial?'Серия '+(ep.number||i+1)+(ep.title?' · '+ep.title:''):episodes.length===1?'Смотреть фильм':(ep.title||'Видео '+(i+1));
                 $('<div class="online__title"></div>').text((st&&st.status===1?'✓ ':isResume?'▶ ':'')+title).appendTo(row);
                 var voices=audiosOf(ep),audio=choice.voice?voices.filter(function(a){return voiceKey(a)===choice.voice;})[0]:null;
@@ -304,7 +306,7 @@
                 if(st&&st.status===1){$('<div style="color:#65bb90;font-size:.85em"></div>').text('Просмотрено').appendTo(row);}
                 else if(st&&st.status===0&&st.time>0){
                     var percent=st.duration?Math.min(100,Math.max(0,Math.floor(st.time/st.duration*100))):0;
-                    row.attr('style','border-left:3px solid #45af7d;');
+                    row.attr('style','border-left:3px solid #45af7d;background:rgba(39,132,92,.18);');
                     $('<div style="color:#65bb90;font-size:.85em"></div>').text('Продолжить · '+timeLabel(st.time)+(st.duration?' / '+timeLabel(st.duration):'')).appendTo(row);
                     if(st.duration){var bar=$('<div style="height:4px;background:rgba(255,255,255,.16);margin-top:.45em;border-radius:4px"></div>');bar.append($('<div></div>').attr('style','height:4px;background:#45af7d;border-radius:4px;width:'+percent+'%'));row.append(bar);}
                 }else if(isResume)$('<div style="color:#65bb90;font-size:.85em"></div>').text('Следующая серия').appendTo(row);
