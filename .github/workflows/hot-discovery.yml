@@ -87,7 +87,7 @@ jobs:
           for attempt in 1 2 3; do
             git fetch --depth=25 origin main
             git reset --hard origin/main
-            if ! git diff --quiet "${{ steps.checkout.outputs.sha }}" HEAD -- scripts/hot*.cjs scripts/kp-demand-history.cjs scripts/auto-release-surs-hot.cjs scripts/build-surs.cjs build/surs.source.txt surs.js surs-editor.js data/surs-hot-release.json .github/workflows/hot-discovery.yml; then
+            if ! git diff --quiet "${{ steps.checkout.outputs.sha }}" HEAD -- ':(glob)scripts/hot*.cjs' scripts/kp-demand-history.cjs scripts/auto-release-surs-hot.cjs scripts/build-surs.cjs build/surs.source.txt surs.js surs-editor.js data/surs-hot-release.json .github/workflows/hot-discovery.yml; then
               echo "::error::Builder changed before reservation"; exit 1
             fi
             node scripts/hot-kp-reservation.cjs reserve
@@ -153,7 +153,7 @@ jobs:
             git fetch --depth=25 origin main
             git reset --hard origin/main
             # Validate the actual checkout, not the triggering event SHA.
-            if ! git diff --quiet "${{ steps.checkout.outputs.sha }}" HEAD -- scripts/hot*.cjs scripts/kp-demand-history.cjs scripts/auto-release-surs-hot.cjs scripts/build-surs.cjs build/surs.source.txt surs.js surs-editor.js data/surs-hot-release.json .github/workflows/hot-discovery.yml; then
+            if ! git diff --quiet "${{ steps.checkout.outputs.sha }}" HEAD -- ':(glob)scripts/hot*.cjs' scripts/kp-demand-history.cjs scripts/auto-release-surs-hot.cjs scripts/build-surs.cjs build/surs.source.txt surs.js surs-editor.js data/surs-hot-release.json .github/workflows/hot-discovery.yml; then
               echo "::error::Builder or plugin source changed; refusing stale publication."
               exit 1
             fi

@@ -3226,7 +3226,9 @@ test('one hundred native Russian storefront switches preserve a single header an
         assert.equal(v.component.items.filter(x=>x.data.params&&x.data.params.sursPinned==='stream_selector').length,1);
         assert.ok(v.component.items.some(x=>String(x.data.url).includes('/'+slug+'/')));
         assert.ok(!v.component.items.some(x=>String(x.data.url).includes('/'+(slug==='wink'?'okko':'wink')+'/')));
-        assert.ok(v.component.items.length<=8);
+        const content=v.component.items.filter(x=>!(x.data.params&&x.data.params.sursPinned));
+        assert.ok(content.length<=7,'unexpected storefront rows: '+content.map(x=>x.data.url).join(', '));
+        assert.equal(new Set(content.map(x=>x.data.url)).size,content.length);
     }
     assert.equal(app.listenerCount(),listeners);
     assert.equal(v.state.pushes+v.state.replaces,0);

@@ -26,6 +26,9 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
       - name: Recovery freshness gate
         id: freshness
         env:
@@ -43,9 +46,6 @@ jobs:
       - name: Record actual checkout
         id: checkout
         run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
       - if: steps.freshness.outputs.due == 'true'
         run: node --test tests/hot-docs.test.cjs
       - name: Persist documentary attempt before collection
@@ -59,7 +59,7 @@ jobs:
           for attempt in 1 2 3; do
             git fetch --depth=25 origin main
             git reset --hard origin/main
-            if ! git diff --quiet "${{ steps.checkout.outputs.sha }}" HEAD -- scripts/hot*.cjs scripts/kp-demand-history.cjs .github/workflows/hot-docs.yml; then
+            if ! git diff --quiet "${{ steps.checkout.outputs.sha }}" HEAD -- ':(glob)scripts/hot*.cjs' scripts/kp-demand-history.cjs .github/workflows/hot-docs.yml; then
               echo "::error::Builder changed before documentary collection"; exit 1
             fi
             node -e 'require("fs").writeFileSync("data/hot-docs-attempt.json",JSON.stringify({schema:1,at:new Date().toISOString(),run:process.env.GITHUB_RUN_ID+":"+process.env.GITHUB_RUN_ATTEMPT})+"\n")'
@@ -87,7 +87,7 @@ jobs:
           for attempt in 1 2 3; do
             git fetch --depth=25 origin main
             git reset --hard origin/main
-            if ! git diff --quiet "${{ steps.checkout.outputs.sha }}" HEAD -- scripts/hot*.cjs scripts/kp-demand-history.cjs .github/workflows/hot-docs.yml; then
+            if ! git diff --quiet "${{ steps.checkout.outputs.sha }}" HEAD -- ':(glob)scripts/hot*.cjs' scripts/kp-demand-history.cjs .github/workflows/hot-docs.yml; then
               echo 'Builder changed; refusing stale data publication'; exit 1
             fi
             if ! git diff --quiet "${{ steps.attempt.outputs.sha }}" HEAD -- data/hot-docs-attempt.json data/hot-docs.json data/hot-docs-history.json; then

@@ -135,7 +135,7 @@ jobs:
           git commit -m 'data(streaming): refresh Russian streaming catalogs [skip ci]'
           for attempt in 1 2 3; do
             git fetch --depth=25 origin main
-            if ! git diff --quiet "${{ steps.checkout.outputs.sha }}" origin/main -- scripts/streaming*.py scripts/premiere*.py data/streaming-legacy-premieres.json .github/workflows/streaming-discovery.yml data/streaming-discovery; then
+            if ! git diff --quiet "${{ steps.checkout.outputs.sha }}" origin/main -- ':(glob)scripts/streaming*.py' ':(glob)scripts/premiere*.py' data/streaming-legacy-premieres.json .github/workflows/streaming-discovery.yml data/streaming-discovery; then
               echo "::error::Streaming builder or data changed; refusing stale publication."
               exit 1
             fi
