@@ -1522,7 +1522,7 @@ function streamFixture(slug='wink',count=41){
         const keys=cards.filter(c=>media==='all'||c.type===media).map(c=>c.type+':'+c.id);
         sections[media]={new:keys,popular:keys,rating:keys,votes:keys,seasons:keys.filter(k=>k.startsWith('tv:'))};
     }
-    return {schema:1,quality_version:5,kind:'vod',service:slug,generated_at:new Date().toISOString(),items:cards,sections,source_updates:{}};
+    return {schema:1,quality_version:5,hybrid_version:1,kind:'vod',service:slug,generated_at:new Date().toISOString(),items:cards,sections,source_updates:{}};
 }
 test('national premieres share one server feed, preserve both shelves and native pagination',()=>{
     const app=boot({saved:[{id:'rus_movies',enabled:true},{id:'rus_tv',enabled:true}]});
