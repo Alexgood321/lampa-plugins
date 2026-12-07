@@ -148,7 +148,7 @@
                 var audios=Array.isArray(r.audios)&&r.audios.length?r.audios:fallback.audios;
                 var audio=requestedVoice?audios.filter(function(a){return voiceKey(a)===requestedVoice;})[0]:null;
                 if(requestedVoice&&!audio)throw {code:'voice_unavailable'};
-                var url=stream(file),qualities={};
+                var url=stream(file),qualities=Object.create(null);
                 all.forEach(function(f){var q=resolution(f);if(q&&!qualities[q+'p'])qualities[q+'p']=stream(f);});
                 var subs=Array.isArray(r.subtitles)?r.subtitles:fallback.subtitles;
                 var play={url:url,title:String(movie.title||movie.name||item.title||'')+(item.seasons&&item.seasons.length?' · Серия '+(ep.number||index+1):''),quality:qualities,subtitles:subs.filter(function(s){return /^https:\/\//i.test(s.url||'');}).map(function(s){return {label:s.lang||'Субтитры',url:s.url};})};
@@ -176,7 +176,7 @@
             scroll.append(html);if(active())Lampa.Controller.enable('content');
         }
         function load(found,n){
-            if(!current(n))return;loader(true);
+            if(!current(n))return;n=++seq;loader(true);
             api('items/'+found.id,{nolinks:0}).then(function(r){
                 if(!current(n))return;if(!r.item)throw {code:'bad_response'};item=r.item;
                 seasons=Array.isArray(item.seasons)&&item.seasons.length?item.seasons.map(function(s,i){return {id:String(s.number==null?i+1:s.number),title:'Сезон '+(s.number==null?i+1:s.number),episodes:Array.isArray(s.episodes)?s.episodes:[]};}):[{id:'movie',title:'Фильм',episodes:Array.isArray(item.videos)?item.videos:[]}];
@@ -187,7 +187,7 @@
             }).catch(function(e){if(current(n))fail(e);});
         }
         function find(query){
-            var n=++seq;playSeq++;busy=false;item=null;loader(true);
+            var n=++seq;playSeq++;busy=false;item=null;seasons=[];focusIndex=0;filter.set('filter',[]);html.empty();loader(true);
             searchItems(movie,query).then(function(r){
                 if(!current(n))return;loader(false);
                 if(r.exact){load(r.exact,n);return;}
@@ -229,7 +229,7 @@
     function settings(){
         if(!Lampa.SettingsApi)return;
         Lampa.SettingsApi.addComponent({component:'kinopub_pro',name:'KinoPub Pro',icon:ICON});
-        Lampa.SettingsApi.addParam({component:'kinopub_pro',param:{name:PREFIX+'card_button',type:'trigger',default:false},field:{name:'Кнопка KinoPub в карточке',description:'Показывать сразу после кнопки «Смотреть»; меню источников остаётся доступным.'},onChange:function(v){$('.view--kinopub-pro-card').toggleClass('hide',!(v===true||v==='true'||v===1||v==='1'));}});
+        Lampa.SettingsApi.addParam({component:'kinopub_pro',param:{name:PREFIX+'card_button',type:'trigger',default:false},field:{name:'Кнопка KinoPub в карточке',description:'Показывать сразу после кнопки «Смотреть»; меню источников остаётся доступным.'},onChange:function(v){var enabled=v===true||v==='true'||v===1||v==='1';Lampa.Storage.set(PREFIX+'card_button',enabled);$('.view--kinopub-pro-card').toggleClass('hide',!enabled);}});
         function action(name,title,description,fn){Lampa.SettingsApi.addParam({component:'kinopub_pro',param:{name:PREFIX+name,type:'button'},field:{name:title,description:description},onChange:fn});}
         action('client_edit','OAuth-клиент','Необязательно: свои реквизиты заменяют совместимый клиент XBMC.',function(){
             Lampa.Input.edit({title:'Client ID',value:'',free:true,nosave:true},function(id){
