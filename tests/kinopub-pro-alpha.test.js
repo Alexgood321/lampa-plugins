@@ -83,7 +83,7 @@ async function run(src) {
     lastScroll.content.childrenList[0].handlers['hover:enter']();await drain();
     check(requests[0].url.endsWith('/v1/items/media-links')&&requests[0].data.mid===456,'media links requested only on playback');
     reply({files:fs,audios:[a]});await drain();
-    check(plays.length===1&&plays[0].url==='https://example.invalid/720.m3u8'&&plays[0].quality['1080p'],'selected quality and alternate resolutions passed to player');
+    check(plays.length===1&&plays[0].url==='https://example.invalid/720.m3u8'&&Object.keys(plays[0].quality).join(',')==='720p','selected quality cannot be overridden by global player preference');
     check(plays[0].timeline.time===0,'completed episode starts from beginning');
     plays[0].timeline.handler(20,200,1000);await drain();check(requests.length===0,'replaying completed episode does not reset its status');
     lastScroll.content.childrenList[1].handlers['hover:enter']();await drain();reply({files:fs,audios:[]});await drain();
