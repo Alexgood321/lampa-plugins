@@ -1513,14 +1513,54 @@ used[key]=true;return true;
 });
 });
 }
+function streamFeedSanitize(feed,slug){
+if(streamFeedValid(feed,slug))return feed;
+
+
+if(!feed||feed.hybrid_version!==1||!Array.isArray(feed.items)||!feed.sections)return null;
+var expired=Object.create(null),seen=Object.create(null),now=Date.now()/1000;
+if(!feed.items.every(function(c){
+if(!c||!c.id||!['movie','tv'].includes(c.media_type))return false;
+var key=c.media_type+':'+c.id;if(seen[key])return false;seen[key]=true;
+var age=now-Number(c.stream_calendar_verified_at);
+if(Array.isArray(c.stream_sources)&&c.stream_sources.length===1&&c.stream_sources[0]==='independent_calendar'&&isFinite(age)&&age>7*86400){
+
+var checked=Object.assign({},c,{stream_calendar_verified_at:now});
+if(!streamIndependentEvidence(checked,slug)||!streamLiveAction(c))return false;
+expired[key]=true;
+}
+return true;
+})||!Object.keys(expired).length)return null;
+var sections={};
+if(!Object.keys(STREAM_FEED_MEDIA).every(function(media){
+var group=feed.sections[media];if(!group)return false;
+sections[media]={};
+return Object.keys(STREAM_FEED_SECTIONS).every(function(lane){
+var refs=group[lane],used=Object.create(null);
+if(!Array.isArray(refs)||refs.length>120||!refs.every(function(key){
+if(!seen[key]||used[key]||(media!=='all'&&key.indexOf(media+':')!==0))return false;
+used[key]=true;return true;
+}))return false;
+sections[media][lane]=refs.filter(function(key){return !expired[key];});
+return true;
+});
+}))return null;
+var clean=Object.assign({},feed,{sections:sections,items:feed.items.filter(function(c){return !expired[c.media_type+':'+c.id];})});
+return streamFeedValid(clean,slug)?clean:null;
+}
 function streamFeedRead(slug){
-var entry=streamFeedMemory[slug];
-if(entry&&streamFeedValid(entry.feed,slug))return entry;
+function usable(entry){
+if(!entry)return null;
+var clean=streamFeedSanitize(entry.feed,slug);
+return clean?{at:entry.at,feed:clean}:null;
+}
+var entry=usable(streamFeedMemory[slug]);
+if(entry)return entry;
 try{
 var saved=Lampa.Storage.get(STREAM_FEED_STORAGE,{});
-if(saved&&saved[slug]&&streamFeedValid(saved[slug].feed,slug))return saved[slug];
+entry=usable(saved&&saved[slug]);if(entry)return entry;
 var legacy=Lampa.Storage.get('surs_streaming_discovery_v5',{});
-if(legacy&&legacy[slug]&&streamFeedValid(legacy[slug].feed,slug))return {at:0,feed:legacy[slug].feed};
+entry=usable(legacy&&legacy[slug]);if(entry)return {at:0,feed:entry.feed};
 }catch(e){}
 return null;
 }
@@ -1532,49 +1572,63 @@ keys.slice(3).forEach(function(k){delete streamFeedMemory[k];});
 try{
 var old=Lampa.Storage.get(STREAM_FEED_STORAGE,{})||{},next={};
 old[slug]=entry;
-Object.keys(old).filter(function(k){return old[k]&&streamFeedValid(old[k].feed,k);}).sort(function(a,b){return old[b].at-old[a].at;}).slice(0,2).forEach(function(k){
+Object.keys(old).filter(function(k){return old[k]&&streamFeedSanitize(old[k].feed,k);}).sort(function(a,b){return old[b].at-old[a].at;}).slice(0,2).forEach(function(k){
 next[k]=old[k];if(JSON.stringify(next).length>850000)delete next[k];
 });
 Lampa.Storage.set(STREAM_FEED_STORAGE,next);
 }catch(e){}
 }
 function streamFeedLoad(slug,owner,done){
-var old=streamFeedRead(slug);
-if(old&&Date.now()-old.at<STREAM_FEED_TTL)return done(old.feed,'cache');
+var started=Date.now(),old=streamFeedRead(slug);
+if(old&&started-old.at>=0&&started-old.at<STREAM_FEED_TTL)return done(old.feed,'cache');
 if(streamFeedWaiting[slug]){streamFeedWaiting[slug].push(done);return;}
-if(Date.now()-(streamFeedAttempt[slug]||0)<30000)return done(old&&old.feed,'cached_or_unavailable');
-streamFeedAttempt[slug]=Date.now();streamFeedWaiting[slug]=[done];
+if(started-(streamFeedAttempt[slug]||0)<30000)return done(old&&old.feed,'cached_or_unavailable');
+streamFeedAttempt[slug]=started;streamFeedWaiting[slug]=[done];
 var hybrid=slug==='russian'||['kinopoisk','premier','start','ivi','okko','kion','wink'].indexOf(slug)!==-1;
-var finished=false,attempt=0,timer=setTimeout(function(){finish(null,'timeout');},4200);
-function finish(feed,status){
-if(finished)return;finished=true;clearTimeout(timer);
-if(streamFeedValid(feed,slug)&&!(old&&streamFeedValid(old.feed,slug)&&old.feed.sections.all.new.length&&!feed.sections.all.new.length)){streamFeedRemember(slug,feed);}
-else{feed=old&&streamFeedValid(old.feed,slug)?old.feed:null;status=feed?'stale_cache':'unavailable';}
+var root='https://raw.githubusercontent.com/Alexgood321/lampa-plugins/main/data/streaming-discovery/';
+var cdn='https://cdn.jsdelivr.net/gh/Alexgood321/lampa-plugins@main/data/streaming-discovery/';
+var routes=hybrid?[{base:root+'hybrid/',name:'raw_hybrid'},{base:cdn+'hybrid/',name:'cdn_hybrid'}]:[{base:root,name:'raw'},{base:cdn,name:'cdn'}];
+if(hybrid&&!(old&&old.feed.hybrid_version===1))routes.push({base:cdn,name:'cdn_baseline'});
+var finished=false,attempt=0,serial=0,perTimer=null,errors=[];
+var timer=setTimeout(function(){finish(null,'timeout','cache');},4200);
+function finish(feed,status,route){
+if(finished)return;finished=true;clearTimeout(timer);clearTimeout(perTimer);serial++;
+if(feed){streamFeedRemember(slug,feed);}
+else{feed=old&&streamFeedSanitize(old.feed,slug);status=feed?'stale_cache':'unavailable';}
 var d=window.SURS_PERFORMANCE.streaming_discovery||(window.SURS_PERFORMANCE.streaming_discovery={});
-d[slug]={status:status,generated_at:feed&&feed.generated_at||null,count:feed?feed.items.length:0,
+d[slug]={status:status,route:feed?route:'none',duration_ms:Date.now()-started,errors:errors,
+generated_at:feed&&feed.generated_at||null,count:feed?feed.items.length:0,
 sources:feed&&feed.source_updates||{},kind:feed&&feed.kind||null};
 var callbacks=streamFeedWaiting[slug]||[];delete streamFeedWaiting[slug];
 callbacks.forEach(function(fn){try{fn(feed,status);}catch(e){}});
 }
-var root='https://raw.githubusercontent.com/Alexgood321/lampa-plugins/main/data/streaming-discovery/';
-var cdn='https://cdn.jsdelivr.net/gh/Alexgood321/lampa-plugins@main/data/streaming-discovery/';
-var routes=hybrid?[root+'hybrid/',cdn]:[root,cdn];
-function request(base){
+function request(){
 if(finished)return;
-var network;
-try{
-network=new Lampa.Reguest();
-if(!network||typeof network.silent!=='function')return finish(null,'network_unavailable');
-network.silent(base+slug+'.json?v='+Math.floor(Date.now()/STREAM_FEED_TTL),function(data){
-if(finished)return;
-try{if(typeof data==='string')data=JSON.parse(data);}catch(e){data=null;}
-if(streamFeedValid(data,slug))finish(data,data.hybrid_version===1?'hybrid_ready':'ready');
-else retry();
-},retry);
-}catch(e){retry();}
+if(attempt>=routes.length||Date.now()-started>=4200)return finish(null,'network_error','cache');
+var route=routes[attempt],ticket=++serial,settled=false;
+function retry(reason){
+if(finished||settled||ticket!==serial)return;
+settled=true;clearTimeout(perTimer);errors.push(route.name+':'+reason);attempt++;request();
 }
-function retry(){if(finished)return;if(++attempt>=routes.length)return finish(null,'network_error');request(routes[attempt]);}
-request(routes[0]);
+var budget=Math.min(hybrid?1800:2100,Math.max(1,4200-(Date.now()-started)));
+perTimer=setTimeout(function(){retry('timeout');},budget);
+try{
+var network=new Lampa.Reguest();
+if(!network||typeof network.silent!=='function')return retry('network_unavailable');
+network.silent(route.base+slug+'.json?v='+Math.floor(Date.now()/STREAM_FEED_TTL),function(data){
+if(finished||settled||ticket!==serial)return;
+try{if(typeof data==='string')data=JSON.parse(data);}catch(e){data=null;}
+var clean=streamFeedSanitize(data,slug);
+if(!clean)return retry('invalid');
+if(/_hybrid$/.test(route.name)&&clean.hybrid_version!==1)return retry('not_hybrid');
+if(old&&((old.feed.hybrid_version===1&&clean.hybrid_version!==1)||
+Date.parse(clean.generated_at)<Date.parse(old.feed.generated_at)||
+(old.feed.sections.all.new.length&&!clean.sections.all.new.length)))return retry('inferior');
+settled=true;finish(clean,clean.hybrid_version===1?'hybrid_ready':'ready',route.name);
+},function(){retry('network_error');});
+}catch(e){retry('network_error');}
+}
+request();
 }
 function streamNewEvidence(c){
 var evidence=c.stream_new_evidence;
