@@ -22,6 +22,9 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: main
+      - name: Record actual checkout
+        id: checkout
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -37,13 +40,15 @@ jobs:
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           temp="$(mktemp -d)"
+          trap 'rm -rf "$temp"' EXIT
           cp data/hot-docs*.json "$temp/"
           for attempt in 1 2 3; do
             git fetch --depth=25 origin main
             git reset --hard origin/main
-            if ! git diff --quiet "$GITHUB_SHA" HEAD -- scripts/hot-docs.cjs; then
+            if ! git diff --quiet "${{ steps.checkout.outputs.sha }}" HEAD -- scripts/hot*.cjs scripts/kp-demand-history.cjs .github/workflows/hot-docs.yml; then
               echo 'Builder changed; refusing stale data publication'; exit 1
             fi
+            node -e 'const fs=require("fs"),a=JSON.parse(fs.readFileSync("data/hot-docs.json")),b=JSON.parse(fs.readFileSync(process.argv[1]));if(Date.parse(a.generated_at)>Date.parse(b.generated_at))process.exit(1)' "$temp/hot-docs.json" || { echo "Newer documentary feed already published"; exit 0; }
             cp "$temp/hot-docs.json" "$temp/hot-docs-history.json" data/
             git add data/hot-docs.json data/hot-docs-history.json
             if git diff --cached --quiet; then exit 0; fi

@@ -38,6 +38,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Record actual checkout
+        id: checkout
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
       - name: Validate builder offline
         run: |
           node --check scripts/hot-discovery.cjs
@@ -97,15 +100,17 @@ jobs:
             echo "No changes to publish" >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
-          if printf '%s\n' "${changed[@]}" | grep -qx 'surs.js'; then
-            echo "surs_released=true" >> "$GITHUB_OUTPUT"
-          fi
           # Never resolve conflicts by force-pushing or rebasing generated JSON.
           # Re-apply only new generated files on the latest main in each attempt.
           pushed=0
           for attempt in 1 2 3; do
             git fetch --depth=25 origin main
             git reset --hard origin/main
+            # Validate the actual checkout, not the triggering event SHA.
+            if ! git diff --quiet "${{ steps.checkout.outputs.sha }}" HEAD -- scripts/hot*.cjs scripts/kp-demand-history.cjs scripts/auto-release-surs-hot.cjs scripts/build-surs.cjs build/surs.source.txt surs.js surs-editor.js data/surs-hot-release.json .github/workflows/hot-discovery.yml; then
+              echo "::error::Builder or plugin source changed; refusing stale publication."
+              exit 1
+            fi
             current_date="$(node -e "try{console.log(require('./data/hot-discovery-audit.json').generated_at)}catch(e){console.log('')}")"
             new_date="$(node -p "require('$temp/hot-discovery-audit.json').generated_at")"
             if [[ -n "$current_date" && "$current_date" > "$new_date" ]]; then
@@ -116,6 +121,8 @@ jobs:
               cp "$temp/$(basename "$file")" "$file"
             done
             node -e "const fs=require('fs');for(const p of process.argv.slice(1))if(p.endsWith('.json'))JSON.parse(fs.readFileSync(p,'utf8'))" "${changed[@]}"
+            node scripts/auto-release-surs-hot.cjs --check
+            node scripts/build-surs.cjs --check
             git add -- "${changed[@]}"
             if git diff --cached --quiet; then
               pushed=1
@@ -130,6 +137,9 @@ jobs:
           if [[ "$pushed" != 1 ]]; then
             echo "::error::Unable to publish audited feed without overwriting upstream work."
             exit 1
+          fi
+          if printf '%s\n' "${changed[@]}" | grep -qx 'surs.js'; then
+            echo "surs_released=true" >> "$GITHUB_OUTPUT"
           fi
           echo "Updated Hot Discovery; previous good feed preserved in Git history." >> "$GITHUB_STEP_SUMMARY"
           node -e "const a=require('./data/hot-discovery-audit.json');console.log('Candidates evaluated:',a.candidate_total,'Eligible:',a.eligible,'Selected:',a.selected)" >> "$GITHUB_STEP_SUMMARY"

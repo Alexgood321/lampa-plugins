@@ -25,6 +25,7 @@ test('Hot release bumps patch, boot message, editor URL and cache only', () => {
   assert.ok(result.source.includes('console.log(\'SURS Pro v' + expected +
     ' (Hot Discovery 5.0) успешно инициализирован.\');'));
   assert.ok(result.source.includes("version: '" + expected + "'"));
+  assert.ok(result.source.includes("return {version:'" + expected + "', ready:"));
   assert.ok(result.source.includes('surs-editor.js?v=' + expected));
   assert.match(result.source, new RegExp("HOT_CACHE_KEY='surs_hot_json_v" + result.cacheVersion + "'"));
   assert.match(result.source, new RegExp("HOT_OLD_CACHE_KEY='surs_hot_json_v" + (result.cacheVersion - 1) + "'"));
