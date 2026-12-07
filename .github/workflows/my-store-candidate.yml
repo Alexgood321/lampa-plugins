@@ -52,6 +52,15 @@ jobs:
           for file in sync_sources.json catalog_seed.json live_catalog.json my_store_release.json; do
             python3 -m json.tool "$file" >/dev/null
           done
+      - name: Checkout canonical-publisher guard
+        uses: actions/checkout@v4
+        with:
+          repository: Alexgood321/lampa-plugins
+          ref: 2cf81494940dab736bf22f3542500335eea27c67
+          path: _reconciler_guard
+          persist-credentials: false
+      - name: Test legacy publisher isolation
+        run: node --test _reconciler_guard/tests/surs-store-reconcile.test.cjs
       - name: Verify immutable CDN delivery against checkout
         run: |
           set -euo pipefail
