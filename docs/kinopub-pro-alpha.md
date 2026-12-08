@@ -21,3 +21,6 @@
 ## Проверки
 `node tests/kinopub-pro-alpha.test.js`
 25 проверок пройдены в изолированном JavaScript-окружении. Мок-тесты не используют сеть, аккаунт или контент. Перед релизом нужны реальная авторизация с 2FA, проверки источника и Back, повторное открытие, совпадение фильма/сериала, доступные качества, реальные аудиодорожки и воспроизведение на целевых устройствах, обновление и отзыв токена. Не публиковать стабильную версию без прохождения этих проверок.
+
+## 0.1.9-alpha.syncdiag — isolated Universal Sync diagnostic
+Explicit settings button reads current user, bookmark folder list, one folder page, first history page, and one item watching response, then rechecks account. Uses the existing plugin API and current auth. No library mutations, no automatic requests, no CUB or Supabase writes. Reports only aggregate field availability/counts, not raw private data; does not establish full history or exact progress semantics. Test build only; no My Store release.

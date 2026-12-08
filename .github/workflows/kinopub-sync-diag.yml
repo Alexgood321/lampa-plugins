@@ -1,0 +1,19 @@
+name: KinoPub Universal Sync diagnostic
+on:
+  push:
+    branches: [feature/kinopub-universal-read-diagnostic-v1]
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check kinopub.js
+      - run: node tests/kinopub-pro-alpha.test.js

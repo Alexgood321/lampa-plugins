@@ -48,6 +48,27 @@ async function run(src) {
     timers.shift().f();reply({access_token:'test-access',refresh_token:'test-refresh',expires_in:3600});await drain();
     check(JSON.parse(storage.getItem('kinopub_pro_token')).access==='test-access','token persisted');
     check(requests[0].url.endsWith('/v1/device/notify'),'device registered');reply({status:200});await drain();
+
+    // Authenticated source capability probe: only GET, aggregate report.
+    settings.kinopub_pro_sync_diagnostics.onChange();await drain();
+    check(requests[0].url.endsWith('/v1/user')&&requests[0].method==='GET','sync diagnostic uses native authenticated read');
+    reply({status:200,user:{username:'private-account',reg_date:1}});await drain();
+    check(requests[0].url.endsWith('/v1/bookmarks')&&requests[0].method==='GET','sync diagnostic reads bookmark folders');
+    reply({status:200,items:[{id:7,count:1}]});await drain();
+    check(requests[0].url.endsWith('/v1/bookmarks/7')&&requests[0].method==='GET','sync diagnostic reads one folder');
+    reply({status:200,folder:{id:7},items:[{id:123}]});await drain();
+    check(requests[0].url.endsWith('/v1/history')&&requests[0].method==='GET','sync diagnostic reads history');
+    reply({status:200,history:[{item:{id:123},media:{id:456,snumber:2,number:4,duration:2000},counter:1,first_seen:1,last_seen:2,time:100,deleted:false}],pagination:{current:1,total:1,total_items:1}});await drain();
+    check(requests[0].url.endsWith('/v1/watching')&&requests[0].method==='GET','sync diagnostic reads watching, never marktime or toggle');
+    reply({status:200,item:{id:123,videos:[{time:100,duration:2000}]}});await drain();
+    check(requests[0].url.endsWith('/v1/user'),'sync diagnostic rechecks account identity');
+    reply({status:200,user:{username:'private-account',reg_date:1}});await drain();
+    check(selects.at(-1).title==='KinoPub · Universal Sync'&&selects.at(-1).items.some(x=>x.title==='Сезон и серия: 1')&&!JSON.stringify(selects.at(-1)).includes('private-account'),'sync diagnostic reports counts without account identity');
+    settings.kinopub_pro_sync_diagnostics.onChange();await drain();
+    reply({status:200,user:{username:'private-account',reg_date:1}});await drain();
+    reply({status:200,items:[]});await drain();
+    reply({status:200,history:null});await drain();
+    check(selects.at(-1).items.some(x=>x.title.includes('Проверка неполная'))&&requests.length===0,'malformed history fails closed');
     listeners.full({type:'complite',object:{activity:{render:()=>root}},data:{movie:{name:'Тест',first_air_date:'2026-01-01'}}});
     check(shortcut.hidden&&play.next===shortcut,'optional direct shortcut immediately after native play');
     settings.kinopub_pro_card_button.onChange(true);check(!shortcut.hidden&&store.get('kinopub_pro_card_button')===true,'shortcut toggle persisted');

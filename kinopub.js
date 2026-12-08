@@ -1,10 +1,10 @@
-/* KinoPub Pro 0.1.8-alpha. Independent Lampa source; official API.
+/* KinoPub Pro 0.1.9-alpha.syncdiag. Independent Lampa source; official API.
  * Compatibility mode uses publicly distributed XBMC application credentials; no public proxy or telemetry.
  * Experimental: direct CORS and audio selection require device validation.
  */
 (function () {
     'use strict';
-    var VERSION = '0.1.8-alpha', BASE = 'https://api.service-kp.com';
+    var VERSION = '0.1.9-alpha.syncdiag', BASE = 'https://api.service-kp.com';
     // Application identity distributed in existing public Kodi-style clients; not a user session.
     // Provider permission and current live compatibility are not confirmed.
     var COMPAT_CLIENT = {id:"xbmc",secret:"cgg3gtifu46urtfp2zp1nqtba0k2ezxh"};
@@ -424,6 +424,101 @@
         pending=null;
     }
     function open(movie){var run=++openRun;pending=null;function launch(){if(run===openRun)Lampa.Activity.push({url:'',title:'KinoPub '+VERSION+' - '+(movie.title||movie.name||''),component:'kinopub_pro_online',movie:movie,page:1});}if(!read('token'))authenticate(launch);else launch();}
+
+    // Explicit, read-only probe on the existing authenticated transport.
+    // No raw provider data, user identifiers, credentials or URLs leave the closure.
+    var syncProbeBusy=false;
+    function syncProbe(){
+        if(syncProbeBusy)return notify('Проверка уже запущена');
+        var g=epoch,account=null,rows=[],sample=null,stage='user';
+        syncProbeBusy=true;
+        function readOnly(path,query){
+            if(g!==epoch)return Promise.reject({code:'cancelled'});
+            if(!/^(?:user|bookmarks|bookmarks\/[1-9]\d{0,11}|history|watching)$/.test(path))return Promise.reject({code:'blocked'});
+            stage=path.replace(/\/\d+$/,'/folder');
+            return api(path,query||{},'GET').then(function(r){
+                if(g!==epoch)throw {code:'cancelled'};
+                if(!r||Number(r.status)!==200)throw {code:'bad_response'};
+                return r;
+            });
+        }
+        function num(v){return (typeof v==='number'||typeof v==='string'&&/^(0|[1-9]\d{0,15})$/.test(v))&&Number.isSafeInteger(Number(v))&&Number(v)>=0?Number(v):null;}
+        function ident(v){var k=num(v);return k&&k<=999999999999?k:null;}
+        function present(v){return typeof v==='number'&&isFinite(v)&&v>=0;}
+        function append(s){rows.push({title:s});}
+        function show(ok){
+            if(g!==epoch)return;
+            append(ok?'Режим: наблюдение, не подтверждение записи':'Проверка неполная; синхронизация не разрешена');
+            if(Lampa.Select&&Lampa.Select.show)Lampa.Select.show({title:'KinoPub · Universal Sync',items:rows,onBack:function(){Lampa.Controller.toggle('settings_component');},onSelect:function(){Lampa.Controller.toggle('settings_component');}});
+            else notify(ok?'Проверка чтения завершена':'Проверка неполная');
+        }
+        notify('Проверяем аккаунт, закладки и историю; только чтение');
+        readOnly('user').then(function(r){
+            var u=r.user;
+            if(!u||typeof u.username!=='string'||!u.username.trim()||u.username.length>250)throw {code:'account_unverified'};
+            account={name:u.username,registered:u.reg_date};
+            append('Аккаунт: API возвращает идентификатор');
+            return readOnly('bookmarks');
+        }).then(function(r){
+            if(!Array.isArray(r.items)||r.items.length>500)throw {code:'bad_response'};
+            var seen=Object.create(null),total=0,folder=null;
+            r.items.forEach(function(f){
+                var id=f&&ident(f.id),count=f&&num(f.count);
+                if(!id||count===null||count>20000||seen[id])throw {code:'bad_response'};
+                seen[id]=true;total+=count;if(!folder&&count>0)folder={id:id,count:count};
+            });
+            append('Папок закладок: '+r.items.length);
+            append('Карточек в папках (с дублями): '+total);
+            if(!folder)return;
+            return readOnly('bookmarks/'+folder.id,{page:1,perpage:10}).then(function(q){
+                if(!q.folder||ident(q.folder.id)!==folder.id||!Array.isArray(q.items)||q.items.length>10000)throw {code:'bad_response'};
+                if(q.items.some(function(i){return !i||!ident(i.id);}))throw {code:'bad_response'};
+                append('Выборочная папка: '+q.items.length+' из '+folder.count);
+                append('Пагинация папки: '+(q.pagination&&typeof q.pagination==='object'?'есть':'не предоставлена'));
+            });
+        }).then(function(){return readOnly('history',{page:1,perpage:10});}).then(function(r){
+            if(!Array.isArray(r.history)||r.history.length>1000)throw {code:'bad_response'};
+            var counter=0,dates=0,episode=0,times=0,deleted=0;
+            r.history.forEach(function(h){
+                if(!h||!h.item||!ident(h.item.id)||!h.media||!ident(h.media.id))throw {code:'bad_response'};
+                if(num(h.counter)!==null)counter++;
+                if(num(h.first_seen)!==null&&num(h.last_seen)!==null&&Number(h.last_seen)>=Number(h.first_seen))dates++;
+                if(ident(h.media.snumber)&&ident(h.media.number))episode++;
+                if(present(h.time)&&present(h.media.duration))times++;
+                if(h.deleted===true)deleted++;
+                if(!sample&&h.deleted!==true)sample=ident(h.item.id);
+            });
+            var p=r.pagination||{},count=num(p.total_items),current=num(p.current),pages=num(p.total);
+            append('История: '+r.history.length+' на первой странице');
+            append('История, всего: '+(count===null?'не предоставлено':count));
+            append('Пагинация: '+(current===1&&pages!==null&&count!==null?'структура есть':'не подтверждена'));
+            append('Счётчик просмотров: '+counter);
+            append('Даты просмотра: '+dates);
+            append('Сезон и серия: '+episode);
+            append('Время и длительность: '+times);
+            append('Удалённые записи: '+deleted);
+            if(!sample)return;
+            return readOnly('watching',{id:sample}).then(function(r){
+                var item=r.item,entries=[];
+                if(!item||ident(item.id)!==sample)throw {code:'bad_response'};
+                if(Array.isArray(item.videos))entries=item.videos;
+                else if(Array.isArray(item.seasons))item.seasons.forEach(function(s){if(s&&Array.isArray(s.episodes))entries=entries.concat(s.episodes);});
+                else throw {code:'bad_response'};
+                if(entries.length>20000)throw {code:'bad_response'};
+                append('Watching: '+entries.length+' записей');
+                append('Watching с таймкодом: '+entries.filter(function(v){return v&&present(v.time)&&present(v.duration);}).length);
+            });
+        }).then(function(){return readOnly('user');}).then(function(r){
+            if(!r.user||r.user.username!==account.name||r.user.reg_date!==account.registered)throw {code:'scope_changed'};
+            append('Аккаунт не менялся в ходе проверки');
+            show(true);
+        }).catch(function(e){
+            if(g!==epoch)return;
+            var codes=['bad_response','account_unverified','scope_changed','not_authorized','invalid_grant','blocked','cancelled'];
+            append('Сбой '+stage+': '+(codes.indexOf(e&&e.code)>=0?e.code:'не удалось прочитать'));
+            show(false);
+        }).then(function(){syncProbeBusy=false;},function(){syncProbeBusy=false;});
+    }
     function cardButtonEnabled(){var v=Lampa.Storage.get(PREFIX+'card_button',false);return v===true||v==='true'||v===1||v==='1';}
     function settings(){
         if(!Lampa.SettingsApi)return;
@@ -445,6 +540,7 @@
             var m=Lampa.Storage.get(PREFIX+'voice_player','configured');
             Lampa.Select.show({title:'KinoPub · Плеер для озвучки',items:[{title:'Системный плеер',value:'configured',selected:m!=='inner'},{title:'Встроенный плеер Lampa',value:'inner',selected:m==='inner'}],onBack:function(){Lampa.Controller.toggle('settings_component');},onSelect:function(v){Lampa.Storage.set(PREFIX+'voice_player',v.value);Lampa.Controller.toggle('settings_component');}});
         });
+        action('sync_diagnostics','Universal Sync: проверка данных','Избранное, история, поля эпизодов и прогресса. Только чтение, без записи в CUB.',syncProbe);
         action('diagnostics','Диагностика воспроизведения','Этап, формат, разрешение, HTTP и состояние озвучки; без ссылок и токенов.',function(){Lampa.Select.show({title:'KinoPub '+VERSION,items:[{title:'Этап: '+lastPlayback.stage},{title:'Формат: '+(lastPlayback.format||'—')},{title:'Качество: '+(lastPlayback.quality||'—')},{title:'HTTP: '+(lastPlayback.status||'—')},{title:'Озвучка: '+voiceState}],onBack:function(){Lampa.Controller.toggle('settings_component');},onSelect:function(){Lampa.Controller.toggle('settings_component');}});});
         action('login','Авторизоваться','Код активации и 2FA на сайте KinoPub',function(){authenticate();});
         action('logout','Выйти из аккаунта','Удалить локальную сессию',logout);
