@@ -18,13 +18,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
-      CANDIDATE_SHA: 1145756c88af5899b917c60dba9083627cc86da8
+      CANDIDATE_SHA: 5e20d932b589ccd0e0be066fdbd7be0329c49888
     steps:
       - name: Checkout exact My Store candidate
         uses: actions/checkout@v4
         with:
           repository: Alexgood321/store
-          ref: 1145756c88af5899b917c60dba9083627cc86da8
+          ref: 5e20d932b589ccd0e0be066fdbd7be0329c49888
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
