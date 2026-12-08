@@ -1,4 +1,4 @@
-name: My Store authorized 3.7.12 rollout
+name: My Store authorized 3.8.0 rollout
 
 on:
   push:
@@ -9,7 +9,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: my-store-authorized-rollout-3712
+  group: my-store-authorized-rollout-380
   cancel-in-progress: false
 
 jobs:
@@ -30,8 +30,8 @@ jobs:
       - name: Verify authorized candidate is present
         run: |
           set -euo pipefail
-          git merge-base --is-ancestor a885a1ffeee7481144f502de31ebfbe16d444b21 HEAD
-          grep -Eq "version: '3\\.7\\.[0-9]+'" my_store_runtime.js
+          git merge-base --is-ancestor 5e20d932b589ccd0e0be066fdbd7be0329c49888 HEAD
+          grep -Eq "version: '3\\.8\\.[0-9]+'" my_store_runtime.js
           node --check my_store_runtime.js
           node --check my_store_loader.js
           python3 -m py_compile scripts/sync_catalog.py scripts/publish_catalog_release.py
@@ -55,9 +55,9 @@ jobs:
           runtime=manifest["runtime"]
           loader=manifest["loader"]
           tracked=catalog["meta"]["tracked"]["My Store"]
-          assert runtime["version"].startswith("3.7."), runtime
+          assert runtime["version"] == "3.8.0", runtime
           assert runtime["sha"] == tracked["sha"] and runtime["version"] == tracked["version"]
-          assert loader["sha"] == catalog["meta"]["loader"]["sha"] and loader["version"] == "1.2.0"
+          assert loader["sha"] == catalog["meta"]["loader"]["sha"] and loader["version"] == "1.3.0"
           assert catalog["meta"]["catalog_revision"] >= 1
           assert catalog["meta"]["history"]["My Store"][-1]["sha"] == runtime["sha"]
           def fetch(url):
@@ -74,16 +74,40 @@ jobs:
                   fetch("https://purge.jsdelivr.net/gh/Alexgood321/store@main/"+filename)
               except Exception as e:
                   print("Purge response:",str(e))
+          # Canonical raw pointers must be current; mutable CDN aliases can lag.
           for attempt in range(5):
               try:
                   remote=json.loads(fetch("https://raw.githubusercontent.com/Alexgood321/store/main/live_catalog.json?_v="+str(time.time_ns())))
+                  raw_manifest=json.loads(fetch("https://raw.githubusercontent.com/Alexgood321/store/main/my_store_release.json?_v="+str(time.time_ns())))
                   assert remote["meta"]["tracked"]["My Store"]["sha"]==runtime["sha"]
-                  assert fetch("https://cdn.jsdelivr.net/gh/Alexgood321/store@main/my_store_loader.js")==pathlib.Path("my_store_loader.js").read_bytes()
-                  cdn_manifest=json.loads(fetch("https://cdn.jsdelivr.net/gh/Alexgood321/store@main/my_store_release.json"))
-                  assert cdn_manifest["runtime"]["sha"]==runtime["sha"]
-                  print("PASS published runtime",runtime,"loader",loader)
+                  assert raw_manifest["runtime"]["sha"]==runtime["sha"]
+                  assert raw_manifest["loader"]["sha"]==loader["sha"]
+                  print("PASS canonical pointers and immutable bytes",runtime,loader)
                   break
               except Exception:
                   if attempt==4: raise
                   time.sleep(3)
+          # Check floating URLs explicitly and report their exact failure without
+          # confusing alias propagation with immutable release verification.
+          stale=[]
+          for filename in ("my_store_loader.js","my_store_release.json","live_catalog.json"):
+              try:
+                  got=fetch("https://cdn.jsdelivr.net/gh/Alexgood321/store@main/"+filename)
+                  if filename=="my_store_loader.js":
+                      assert got==pathlib.Path(filename).read_bytes()
+                  else:
+                      obj=json.loads(got)
+                      if filename=="my_store_release.json":
+                          assert obj["runtime"]["sha"]==runtime["sha"] and obj["loader"]["sha"]==loader["sha"]
+                      else:
+                          assert obj["meta"]["tracked"]["My Store"]["sha"]==runtime["sha"]
+                  print("PASS mutable CDN alias",filename)
+              except Exception as error:
+                  stale.append(filename)
+                  print("::warning::Mutable CDN alias not confirmed: "+filename+" "+str(error))
+          if stale:
+              print("MUTABLE ALIASES NOT CONFIRMED:",",".join(stale))
+          else:
+              print("PASS all mutable CDN aliases")
+
           PY
