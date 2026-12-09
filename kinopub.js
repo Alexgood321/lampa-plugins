@@ -1,10 +1,10 @@
-/* KinoPub Pro 0.1.10-alpha. Independent Lampa source; official API.
+/* KinoPub Pro 0.1.11-alpha. Independent Lampa source; official API.
  * Compatibility mode uses publicly distributed XBMC application credentials; no public proxy or telemetry.
  * Experimental: direct CORS and audio selection require device validation.
  */
 (function () {
     'use strict';
-    var VERSION = '0.1.10-alpha', BASE = 'https://api.service-kp.com';
+    var VERSION = '0.1.11-alpha', BASE = 'https://api.service-kp.com';
     // Application identity distributed in existing public Kodi-style clients; not a user session.
     // Provider permission and current live compatibility are not confirmed.
     var COMPAT_CLIENT = {id:"xbmc",secret:"cgg3gtifu46urtfp2zp1nqtba0k2ezxh"};
@@ -95,6 +95,20 @@
                 return out;
             }
             if(path==='history'){
+                // The authenticated GET has already succeeded at the HTTP
+                // transport. Some history envelopes omit the redundant JSON
+                // status. Only accept that variant with a complete list and
+                // pagination object; explicit error statuses are never changed.
+                // Sync Pro still validates cardinality, rows and both account reads.
+                if(r&&typeof r==='object'&&!Array.isArray(r)&&r.status===undefined&&
+                    !r.error&&r.success!==false&&r.secuses!==false&&Array.isArray(r.history)&&
+                    r.pagination&&typeof r.pagination==='object'&&!Array.isArray(r.pagination)){
+                    var p=r.pagination;
+                    if(['total','current','perpage','total_items'].every(function(k){
+                        return (typeof p[k]==='number'||typeof p[k]==='string')&&/^\d{1,8}$/.test(String(p[k]));
+                    }))out.status=200;
+                }
+                if(r&&(r.success===false||r.secuses===false))out.status=400;
                 out.history=Array.isArray(r.history)?r.history.map(function(x){
                     if(!x||typeof x!=='object')return null;
                     var row=pick(x,['counter','first_seen','last_seen','time','deleted']);

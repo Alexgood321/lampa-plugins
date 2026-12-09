@@ -155,6 +155,18 @@ async function run(src) {
     var history=reader.get('history',{page:1,perpage:50});await drain();
     reply({status:200,history:[{counter:1,first_seen:1,last_seen:2,time:12,deleted:false,item:{id:123,type:'serial'},media:{id:555,number:1,snumber:1,duration:100,url:'private'}}],pagination:{total:1,current:1,perpage:50,total_items:1}});await drain();
     check(!(await history).history[0].media.url,'history output stripped to evidence fields');
+    var noStatus=reader.get('history',{page:1,perpage:50});await drain();
+    reply({history:[],pagination:{total:0,current:1,perpage:50,total_items:0}});await drain();
+    check((await noStatus).status===200,'successful authenticated history with omitted JSON status');
+    var denied=reader.get('history',{page:1,perpage:50});await drain();
+    reply({status:403,history:[],pagination:{total:0,current:1,perpage:50,total_items:0}});await drain();
+    check((await denied).status===403,'explicit provider failure never rewritten');
+    var bad=reader.get('history',{page:1,perpage:50});await drain();
+    reply({history:[],pagination:{total:0,current:1,perpage:50}});await drain();
+    check((await bad).status===undefined,'incomplete history envelope not promoted');
+    var negative=reader.get('history',{page:1,perpage:50});await drain();
+    reply({success:false,history:[],pagination:{total:0,current:1,perpage:50,total_items:0}});await drain();
+    check((await negative).status===400,'explicit negative success flag not promoted');
         settings.kinopub_pro_logout.onChange();check(storage.getItem('kinopub_pro_token')===null,'logout clears token');
     check(reader.context()===null,'logout invalidates import scope');
     return results;
