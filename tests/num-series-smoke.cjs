@@ -85,7 +85,7 @@ function boot({mac = false, appready = true, tv = false} = {}) {
     return {...ctx, stream, modal, timeline, storage, settings, components, logs, scrollUpdates};
 }
 
-test('syntax and version', () => assert.match(source, /var VERSION = '2\.0\.12'/));
+test('syntax and version', () => assert.match(source, /var VERSION = '2\.0\.13'/));
 test('rollback version archived', () => {
     const old = fs.readFileSync(path.join(__dirname, '..', 'num_series_v1_3_0.js'), 'utf8');
     assert.match(old, /var VERSION = '1\.3\.0'/);
@@ -123,7 +123,7 @@ test('boot and native subscriptions', () => {
     assert.equal(p.timeline.count('update'), 1);
     assert.equal(p.timeline.count('read'), 1);
     assert.equal(p.settings.length, 7);
-    assert.ok(p.logs.some(s => s.includes('v2.0.12')));
+    assert.ok(p.logs.some(s => s.includes('v2.0.13')));
 });
 test('native episode metadata wins over filename fallback', () => {
     const p = boot();
@@ -496,4 +496,22 @@ test('HDRezka confirmed progress overrides stale local torrent timeline without 
 test('2.0.11 archive retained for precise rollback',()=>{
     const prior=fs.readFileSync(path.join(__dirname,'..','num_series_v2_0_11.js'),'utf8');
     assert.match(prior,/var VERSION = '2\.0\.11'/);
+});
+
+test('shared view covers each episode and ignores stale local percent',()=>{
+    const p=boot(),card={id:123,source:'tmdb',name:'Show'};
+    const row={season:1,episode:2,element:{card,timeline:{percent:95}},item:element()};
+    p.window.LampaSyncPro={episodeViewVersion:1,getEpisodeState:()=>null,getEpisodeView:(_c,key)=>key==='s1:e2'?{known:true,status:'started',percent:20}:null};
+    const qa=p.window.__num2Qa;
+    assert.equal(qa.effectivePercent(row),20);
+    p.window.LampaSyncPro.getEpisodeView=()=>({known:true,status:'none',percent:null});
+    assert.equal(qa.effectivePercent(row),0);
+});
+test('shared completed status works without native Timeline',()=>{
+    const p=boot(),card={id:123,source:'tmdb',name:'Show'},item=element();
+    p.window.LampaSyncPro={episodeViewVersion:1,getEpisodeState:()=>null,getEpisodeView:()=>({known:true,status:'done',percent:100})};
+    p.stream.send('torrent_file',{type:'list_open',movie:card});
+    p.stream.send('torrent_file',{type:'render',element:{card,season:1,episode:1,path:'S01E01.mkv'},item});
+    assert.equal(item.attr('data-num-watch-state'),'done');
+    assert.equal(p.window.__num2Qa.groups()[0].percent,100);
 });

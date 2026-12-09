@@ -9,7 +9,7 @@
     window.plugin_num_series_ready = true;
 
     var PLUGIN_NAME = 'NUM Series Pro';
-    var VERSION = '2.0.12';
+    var VERSION = '2.0.13';
 
     function startPlugin() {
         // Локализация
@@ -266,7 +266,20 @@
             }
             return null;
         }
+        function sharedEpisodeView(row) {
+            var sync=cloudApi(),card=selectedCard(row);
+            if(!sync||!card||sync.episodeViewVersion!==1||typeof sync.getEpisodeView!=='function'||
+                !row||row.season<=0||row.episode<=0)return null;
+            var view=sync.getEpisodeView(card,'s'+row.season+':e'+row.episode);
+            return view&&view.known===true?view:null;
+        }
         function effectivePercent(row) {
+            var shared=sharedEpisodeView(row);
+            if(shared){
+                if(shared.status==='done'||shared.status==='inferred')return 100;
+                if(shared.status==='started'&&shared.percent!==null)return Math.max(0,Math.min(threshold-1,Number(shared.percent)||0));
+                return 0;
+            }
             if(!row || !row.element || !row.element.timeline)return 0;
             var native=Math.max(0,Math.min(100,Number(row.element.timeline.percent)||0));
             if(!row.season || !row.episode)return native;
@@ -293,6 +306,7 @@
         // A series status is shared across different torrents and devices via Sync Pro.
         // 'inferred' is intentionally distinct from a manually or playback-confirmed completion.
         function episodeStatus(row) {
+            var shared=sharedEpisodeView(row);if(shared)return shared.status;
             if (!row || !row.element || !row.element.timeline) return 'none';
             var native = Math.max(0, Math.min(100, Number(row.element.timeline.percent) || 0));
             if (row.season > 0 && row.episode > 0) {
@@ -367,10 +381,10 @@
             title.append(badge);
         }
         function paintPercent(row, value) {
-            if(!row || !row.item || !row.element || !row.element.timeline)return;
+            if(!row || !row.item || !row.element)return;
             var percent=Math.max(0,Math.min(100,Number(value)||0));
             row.item.attr('data-num-percent',percent);
-            row.item.attr('data-num-updated',Number(row.element.timeline.updated)||0);
+            row.item.attr('data-num-updated',Number(row.element.timeline&&row.element.timeline.updated)||0);
             var title=row.item.find('.torrent-serial__title, .torrent-file__title');
             title.find('.num-resume-badge').remove();
             if(setting('percents') && percent>0 && percent<threshold)
@@ -438,6 +452,7 @@
                     }
                 }
                 if (element.timeline) setPercent(row, element.timeline.percent);
+                else paintPercent(row,effectivePercent(row));
             }
             if (event.type === 'onlong' && event.menu && event.element) {
                 var chosen = currentRows.filter(function (r) { return r.element === event.element; })[0];
@@ -471,10 +486,10 @@
             var map = {};
             var result = [];
             currentRows.forEach(function (row) {
-                if (!row.element || !row.element.timeline || row.season <= 0 || row.episode <= 0) return;
+                if (!row.element || row.season <= 0 || row.episode <= 0 || !row.element.timeline&&!sharedEpisodeView(row)) return;
                 var key = row.season + ':' + row.episode;
                 var progress = effectivePercent(row);
-                var updated = Number(row.element.timeline.updated) || 0;
+                var updated = Number(row.element.timeline&&row.element.timeline.updated) || 0;
                 var group = map[key];
                 if (!group) {
                     group = map[key] = { key: key, season: row.season, episode: row.episode, percent: 0, updated: 0, row: row, alternatives: [] };
@@ -567,7 +582,7 @@
                 );
             });
             return {
-                status: partial ? 'Продолжить просмотр' : hasPreviousWatched ? 'Следующая серия' : 'Начать просмотр',
+                status: partial || candidate.row&&episodeStatus(candidate.row)==='started' ? 'Продолжить просмотр' : hasPreviousWatched ? 'Следующая серия' : 'Начать просмотр',
                 meta: 'С' + candidate.season + ' · Е' + candidate.episode,
                 percent: partial ? percent : 0
             };
