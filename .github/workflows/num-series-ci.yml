@@ -1,0 +1,18 @@
+name: NUM Series Pro checks
+on:
+  pull_request:
+    paths: ['num_series.js','num_series_v2_0_12.js','tests/num-series-smoke.cjs','.github/workflows/num-series-ci.yml']
+  push:
+    paths: ['num_series.js','num_series_v2_0_12.js','tests/num-series-smoke.cjs','.github/workflows/num-series-ci.yml']
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check num_series.js && node tests/num-series-smoke.cjs
