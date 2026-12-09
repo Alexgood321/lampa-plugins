@@ -1,10 +1,10 @@
-/* KinoPub Pro 0.1.11-alpha. Independent Lampa source; official API.
+/* KinoPub Pro 0.1.12-alpha. Independent Lampa source; official API.
  * Compatibility mode uses publicly distributed XBMC application credentials; no public proxy or telemetry.
  * Experimental: direct CORS and audio selection require device validation.
  */
 (function () {
     'use strict';
-    var VERSION = '0.1.11-alpha', BASE = 'https://api.service-kp.com';
+    var VERSION = '0.1.12-alpha', BASE = 'https://api.service-kp.com';
     // Application identity distributed in existing public Kodi-style clients; not a user session.
     // Provider permission and current live compatibility are not confirmed.
     var COMPAT_CLIENT = {id:"xbmc",secret:"cgg3gtifu46urtfp2zp1nqtba0k2ezxh"};
@@ -85,6 +85,14 @@
             var r=await api(path,q,'GET');
             if(!valid()||session!==c||expected!==scope)error('scope_changed');
             var out={status:r&&r.status};
+            // Successful authenticated read may omit redundant body status.
+            // Normalize only documented shapes, and never explicit failure.
+            if(r&&typeof r==='object'&&!Array.isArray(r)&&r.status===undefined&&!r.error&&r.success!==false&&r.secuses!==false){
+                if((path==='bookmarks'&&Array.isArray(r.items))||
+                   (isFolder&&Array.isArray(r.items)&&r.folder&&String(r.folder.id)===path.split('/')[1])||
+                   (isItem&&r.item&&String(r.item.id)===path.split('/')[1]&&typeof r.item.type==='string'))out.status=200;
+            }
+            if(r&&(r.success===false||r.secuses===false))out.status=400;
             if(path==='user'){
                 if(account(r)!==expected){session=null;scope=null;error('scope_changed');}
                 out.user={username:'verified_account',reg_date:1};return out;
@@ -110,7 +118,7 @@
                 }
                 if(r&&(r.success===false||r.secuses===false))out.status=400;
                 out.history=Array.isArray(r.history)?r.history.map(function(x){
-                    if(!x||typeof x!=='object')return null;
+                    if(!x||typeof x!=='object'||Array.isArray(x))return null;
                     var row=pick(x,['counter','first_seen','last_seen','time','deleted']);
                     if(!row)return null;
                     // The documented active history listing does not require
