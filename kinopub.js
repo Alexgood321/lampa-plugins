@@ -112,6 +112,12 @@
                 out.history=Array.isArray(r.history)?r.history.map(function(x){
                     if(!x||typeof x!=='object')return null;
                     var row=pick(x,['counter','first_seen','last_seen','time','deleted']);
+                    if(!row)return null;
+                    // The documented active history listing does not require
+                    // a deleted field. Missing means no deletion marker in this
+                    // list, not proof of completion or an unwatched state.
+                    // Explicit null, unknown values and true are not rewritten.
+                    if(!Object.prototype.hasOwnProperty.call(x,'deleted'))row.deleted=false;
                     row.item=item(x.item);row.media=pick(x.media,['id','number','snumber','duration']);return row;
                 }):null;out.pagination=pagination(r.pagination);return out;
             }

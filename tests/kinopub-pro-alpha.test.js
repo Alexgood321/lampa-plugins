@@ -167,6 +167,11 @@ async function run(src) {
     var negative=reader.get('history',{page:1,perpage:50});await drain();
     reply({success:false,history:[],pagination:{total:0,current:1,perpage:50,total_items:0}});await drain();
     check((await negative).status===400,'explicit negative success flag not promoted');
+    var legacy=reader.get('history',{page:1,perpage:50});await drain();
+    var hrow={counter:1,first_seen:1,last_seen:2,time:12,item:{id:123,type:'serial'},media:{id:555,number:1,snumber:1,duration:100}};
+    reply({history:[hrow,{...hrow,deleted:true},{...hrow,deleted:null}],pagination:{total:1,current:1,perpage:50,total_items:3}});await drain();
+    var legacyRows=(await legacy).history;
+    check(legacyRows[0].deleted===false&&legacyRows[1].deleted===true&&legacyRows[2].deleted===null,'documented history without deletion marker accepted; explicit markers preserved');
         settings.kinopub_pro_logout.onChange();check(storage.getItem('kinopub_pro_token')===null,'logout clears token');
     check(reader.context()===null,'logout invalidates import scope');
     return results;
