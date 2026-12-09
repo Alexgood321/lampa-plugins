@@ -32,7 +32,8 @@ async function run(src) {
     var L={SettingsApi:{addComponent:()=>{},addParam:o=>settings[o.param.name]=o},Storage:{get:(k,d)=>store.has(k)?store.get(k):d,set:(k,v)=>store.set(k,v)},Listener:{follow:(n,f)=>listeners[n]=f},Component:{add:(n,f)=>components[n]=f},Activity:{active:()=>({activity:active}),push:o=>pushes.push(o),backward:()=>{}},Scroll,Explorer,Filter,PlayerVideo:{listener:{follow:(n,f)=>listeners['video:'+n]=f}},Player:{listener:{follow:(n,f)=>listeners['player:'+n]=f},play:o=>plays.push(o),playlist:()=>{}},Noty:{show:n=>notices.push(n)},Modal:{open:o=>modals.push(o),close:()=>{}},Select:{show:o=>selects.push(o)},Controller:{add:()=>{},toggle:()=>{},enable:()=>{},collectionSet:()=>{},collectionFocus:()=>{}}};
     var drain=async()=>{for(var i=0;i<30;i++)await Promise.resolve();};
     function reply(data){if(!requests.length)throw Error('no pending request');requests.shift().success(data);}
-    new Function('window','Lampa','localStorage','$','setTimeout','clearTimeout','document','Navigator',src)({appready:true},L,storage,$,(f,d)=>{timers.push({f,d});return timers.length;},()=>{},{querySelector:()=>null},{canmove:()=>true,move:()=>{}});
+    var runtime={appready:true};
+    new Function('window','Lampa','localStorage','$','setTimeout','clearTimeout','document','Navigator',src)(runtime,L,storage,$,(f,d)=>{timers.push({f,d});return timers.length;},()=>{},{querySelector:()=>null},{canmove:()=>true,move:()=>{}});
     check(!!components.kinopub_pro_online&&!!settings.kinopub_pro_login,'native source and settings registered');
     settings.kinopub_pro_login.onChange();await drain();
     check(requests.length===1&&requests[0].data.client_id==='xbmc','default compatible application client');
@@ -140,7 +141,22 @@ async function run(src) {
     check(lastScroll.content.childrenList.length===1&&lastScroll.content.childrenList[0].childrenList[0].value.includes('Next'),'season button updates episode list');
     lastFilter.onSearch('Другой');await drain();view.destroy();reply({items:[{id:999,title:'Другой'}]});await drain();
     check(requests.length===0,'destroy ignores stale search result');
-    settings.kinopub_pro_logout.onChange();check(storage.getItem('kinopub_pro_token')===null,'logout clears token');
+    var reader=runtime.LampaKinoPubImport;
+    check(reader&&reader.version===1,'read-only import interface registered');
+    var opened=reader.open();await drain();
+    check(requests[0].url.endsWith('/v1/user'),'verify authorized account before import');
+    reply({status:200,user:{username:'test-account',reg_date:12345}});await drain();await opened;
+    var blocked=false;try{await reader.get('watching/toggle',{id:123});}catch(e){blocked=e.message==='read_only_path';}
+    check(blocked&&requests.length===0,'mutation disguised as GET cannot pass read-only interface');
+    var detail=reader.get('items/123');await drain();
+    check(requests[0].data.nolinks===1,'import details omit links');
+    reply({status:200,item:{id:123,type:'serial',year:2022,imdb:1234567,files:[{url:'https://example.invalid/private'}],token:'secret'}});await drain();
+    var safe=await detail;check(safe.item.imdb===1234567&&!safe.item.files&&!safe.item.token,'no private stream or credential output');
+    var history=reader.get('history',{page:1,perpage:50});await drain();
+    reply({status:200,history:[{counter:1,first_seen:1,last_seen:2,time:12,deleted:false,item:{id:123,type:'serial'},media:{id:555,number:1,snumber:1,duration:100,url:'private'}}],pagination:{total:1,current:1,perpage:50,total_items:1}});await drain();
+    check(!(await history).history[0].media.url,'history output stripped to evidence fields');
+        settings.kinopub_pro_logout.onChange();check(storage.getItem('kinopub_pro_token')===null,'logout clears token');
+    check(reader.context()===null,'logout invalidates import scope');
     return results;
 }
 if(typeof module!=='undefined'){
