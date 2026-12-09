@@ -33,7 +33,7 @@ async function run(src) {
     var drain=async()=>{for(var i=0;i<30;i++)await Promise.resolve();};
     function reply(data){if(!requests.length)throw Error('no pending request');requests.shift().success(data);}
     var runtime={appready:true};
-    new Function('window','Lampa','localStorage','(f,d)=>{timers.push({f,d});return timers.length;},()=>{},{querySelector:()=>null},{canmove:()=>true,move:()=>{}});
+    new Function('window','Lampa','localStorage','$','setTimeout','clearTimeout','document','Navigator',src)(runtime,L,storage,$,(f,d)=>{timers.push({f,d});return timers.length;},()=>{},{querySelector:()=>null},{canmove:()=>true,move:()=>{}});
     check(!!components.kinopub_pro_online&&!!settings.kinopub_pro_login,'native source and settings registered');
     settings.kinopub_pro_login.onChange();await drain();
     check(requests.length===1&&requests[0].data.client_id==='xbmc','default compatible application client');
