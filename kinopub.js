@@ -1,10 +1,10 @@
-/* KinoPub Pro 0.1.9-alpha. Independent Lampa source; official API.
+/* KinoPub Pro 0.1.10-alpha. Independent Lampa source; official API.
  * Compatibility mode uses publicly distributed XBMC application credentials; no public proxy or telemetry.
  * Experimental: direct CORS and audio selection require device validation.
  */
 (function () {
     'use strict';
-    var VERSION = '0.1.9-alpha', BASE = 'https://api.service-kp.com';
+    var VERSION = '0.1.10-alpha', BASE = 'https://api.service-kp.com';
     // Application identity distributed in existing public Kodi-style clients; not a user session.
     // Provider permission and current live compatibility are not confirmed.
     var COMPAT_CLIENT = {id:"xbmc",secret:"cgg3gtifu46urtfp2zp1nqtba0k2ezxh"};
@@ -46,6 +46,64 @@
         var g=epoch;
         function send(token){if(g!==epoch)throw {code:'cancelled'};return request('/v1/'+path,data,method||'GET',token);}
         return access(false).then(send).catch(function(e){if(e.status===401&&g===epoch)return access(true).then(send);throw e;}).then(function(r){if(g!==epoch)throw {code:'cancelled'};return r;});
+    }
+    // Read-only interface for the one-time Sync Pro import. Never export
+    // OAuth tokens, playback URLs, account passwords or arbitrary API access.
+    function createImportReader(){
+        var run=0,session=null,scope=null;
+        function error(code){throw Error(code);}
+        function valid(){return session!==null&&session.epoch===epoch&&!!read('token');}
+        function scalar(x){return typeof x==='string'||typeof x==='number'||typeof x==='boolean'?x:null;}
+        function pick(x,keys){if(!x||typeof x!=='object'||Array.isArray(x))return null;var r={};keys.forEach(function(k){if(Object.prototype.hasOwnProperty.call(x,k))r[k]=scalar(x[k]);});return r;}
+        function item(x){return pick(x,['id','type','year','imdb','title','kinopoisk']);}
+        function folder(x){return pick(x,['id','count','updated']);}
+        function pagination(x){return pick(x,['total','current','perpage','total_items']);}
+        function account(r){
+            var u=r&&r.user;
+            if(Number(r&&r.status)!==200||!u||typeof u.username!=='string'||!u.username.trim()||u.username.length>250)error('account_unverified');
+            var reg=scalar(u.reg_date);if(reg===null||!/^[1-9]\d{0,15}$/.test(String(reg)))error('account_unverified');
+            return JSON.stringify([u.username,String(reg)]);
+        }
+        async function open(){
+            if(!read('token'))error('not_authorized');
+            var g=epoch,n=++run,r=await api('user');
+            if(g!==epoch||n!==run||!read('token'))error('scope_changed');
+            scope=account(r);session={epoch:g,id:String(g)+':'+String(n)};
+            return {scope:scope,session:session.id};
+        }
+        function context(){return valid()?{scope:scope,session:session.id}:null;}
+        async function get(path,params){
+            if(!valid())error('scope_changed');
+            var c=session,expected=scope,q={},isFolder=/^bookmarks\/[1-9]\d{0,11}$/.test(path),isItem=/^items\/[1-9]\d{0,11}$/.test(path);
+            if(!['user','bookmarks','history'].includes(path)&&!isFolder&&!isItem)error('read_only_path');
+            if(isFolder||path==='history'){
+                var page=Number(params&&params.page||1),perpage=Number(params&&params.perpage||50);
+                if(!Number.isSafeInteger(page)||page<1||page>100||!Number.isSafeInteger(perpage)||perpage<1||perpage>100)error('pagination_invalid');
+                q={page:page,perpage:perpage};
+            }
+            if(isItem)q={nolinks:1};
+            var r=await api(path,q,'GET');
+            if(!valid()||session!==c||expected!==scope)error('scope_changed');
+            var out={status:r&&r.status};
+            if(path==='user'){
+                if(account(r)!==expected){session=null;scope=null;error('scope_changed');}
+                out.user={username:'verified_account',reg_date:1};return out;
+            }
+            if(path==='bookmarks'||isFolder){
+                out.items=Array.isArray(r.items)?r.items.map(path==='bookmarks'?folder:item):null;
+                if(isFolder){out.folder=folder(r.folder);if(r.pagination)out.pagination=pagination(r.pagination);}
+                return out;
+            }
+            if(path==='history'){
+                out.history=Array.isArray(r.history)?r.history.map(function(x){
+                    if(!x||typeof x!=='object')return null;
+                    var row=pick(x,['counter','first_seen','last_seen','time','deleted']);
+                    row.item=item(x.item);row.media=pick(x.media,['id','number','snumber','duration']);return row;
+                }):null;out.pagination=pagination(r.pagination);return out;
+            }
+            out.item=item(r.item);return out;
+        }
+        return Object.freeze({version:1,open:open,context:context,get:get});
     }
     function report(e){if(e&&e.code==='cancelled')return;var m={missing_client:'Настройте собственный OAuth-клиент',not_authorized:'Требуется авторизация',invalid_client:'Неверные реквизиты OAuth',invalid_grant:'Сессия истекла, войдите снова',bad_response:'Неожиданный ответ API'};notify(m[e&&e.code]||(e&&e.status===0?'Нет связи с API или ограничение CORS': 'Ошибка API'+(e&&e.status?' (HTTP '+e.status+')':'')));}
     function stopAuth(){authRun++;if(timer)clearTimeout(timer);timer=null;}
@@ -573,7 +631,7 @@
         action('clear','Сбросить OAuth-клиент','Возвращает совместимый режим XBMC и удаляет локальную сессию',function(){logout();write('client',null);});
     }
     function init(){
-        if(window.__kinopubProLoaded)return;window.__kinopubProLoaded=VERSION;settings();Lampa.Component.add('kinopub_pro_online',sourceComponent);
+        if(window.__kinopubProLoaded)return;window.__kinopubProLoaded=VERSION;window.LampaKinoPubImport=createImportReader();settings();Lampa.Component.add('kinopub_pro_online',sourceComponent);
         Lampa.Listener.follow('full',function(e){
             if(!e||e.type!=='complite'||!e.object||!e.object.activity||!e.object.activity.render)return;
             var root=e.object.activity.render();if(!root||!root.find)return;
