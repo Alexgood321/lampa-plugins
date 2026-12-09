@@ -1,0 +1,3 @@
+# KinoPub Pro 0.1.9-alpha
+
+Common NUM palette and status action; Sync Pro 0.2.4 read projection takes precedence over provider data when canonical TMDB IMDb identity and season inventory agree. Unknown is distinct from reset. Explicit per-episode user confirmation allows shared manual marking when automatic proof is absent; otherwise the existing native toggle remains available. No automated provider mutation, mass import, or new cloud playback writer. Existing HLS4, quality, and audio handling preserved. Missing season numbers are not substituted by array indexes for writes. Stale timeline callbacks fenced by activity and playback generation. Rollback pinned 0.1.8-alpha.

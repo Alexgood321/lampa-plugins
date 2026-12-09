@@ -69,7 +69,7 @@ async function run(src) {
     check(buttons.length===2&&buttons.every(x=>!x.hidden&&x.capture===true),'independent voice and quality controls');
     check(filters.filter.length===0,'stock filter is disabled');
     check(lastScroll.content.childrenList[0].childrenList[0].value==='✓ Серия 1 · Pilot','server completed status shown');
-    check(lastScroll.content.childrenList[1].childrenList[0].value==='▶ Серия 2 · Second'&&lastScroll.content.childrenList[1].childrenList[2].value.includes('6:40'),'server resume status and time shown');
+    check(lastScroll.content.childrenList[1].childrenList[0].value==='▶ Серия 2 · Second'&&lastScroll.content.childrenList[1].childrenList[2].childrenList.some(x=>String(x.value||'').includes('6:40')),'server resume status and time shown');
     var cancelled=0,evt={type:'click',preventDefault:()=>cancelled++,stopImmediatePropagation:()=>cancelled++,stopPropagation:()=>cancelled++};
     buttons[1].handlers['native:click'](evt);
     check(selects.at(-1).title==='KinoPub · Качество'&&selects.at(-1).items.some(v=>v.title==='720p'),'direct quality button opens options');
