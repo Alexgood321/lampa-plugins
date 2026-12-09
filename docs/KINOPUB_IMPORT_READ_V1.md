@@ -1,0 +1,3 @@
+# KinoPub one-time import reader
+
+Version 0.1.10-alpha. Exposes `LampaKinoPubImport` version 1. `open()` proves user identity through the current authorized session. `get()` accepts user, bookmarks, numeric folder, history and numeric item read only; item detail requests omit links. Normalized response removes tokens, stream URLs, credentials and arbitrary paths. Account continuity fenced by local auth epoch, reader generation and repeated user checks. No writes, no automatic scans, no changes to playback. The Sync Pro importer must validate completeness and match provider identities; this interface alone performs no import.
