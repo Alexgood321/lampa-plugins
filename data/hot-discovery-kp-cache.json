@@ -273,14 +273,18 @@
     },
     "tt26545992": {
       "imdbId": "tt26545992",
-      "checked_at": "2026-11-29",
+      "checked_at": "2026-12-30",
       "kp": {
         "value": 7.6,
-        "votes": 21402,
+        "votes": 22878,
         "via": "kinopoisk_unofficial",
         "kinopoisk_id": 5253825
       },
-      "imdb": null
+      "imdb": {
+        "value": 7.7,
+        "votes": 99173,
+        "via": "kinopoisk_unofficial"
+      }
     },
     "tt31349844": {
       "imdbId": "tt31349844",
@@ -1179,16 +1183,16 @@
     },
     "tt31710249": {
       "imdbId": "tt31710249",
-      "checked_at": "2026-12-04",
+      "checked_at": "2026-12-30",
       "kp": {
-        "value": 7.1,
-        "votes": 3056,
+        "value": 7.2,
+        "votes": 3147,
         "via": "kinopoisk_unofficial",
         "kinopoisk_id": 5511685
       },
       "imdb": {
         "value": 7.3,
-        "votes": 21914,
+        "votes": 23677,
         "via": "kinopoisk_unofficial"
       }
     },
@@ -3613,7 +3617,7 @@
     },
     "tt53974306": {
       "imdbId": "tt53974306",
-      "checked_at": "2026-12-29",
+      "checked_at": "2026-12-30",
       "kp": null
     },
     "tt50514651": {
@@ -3725,6 +3729,16 @@
       "imdbId": "tt38351954",
       "checked_at": "2026-12-30",
       "kp": null
+    },
+    "tt0419937": {
+      "imdbId": "tt0419937",
+      "checked_at": "2026-12-30",
+      "kp": null,
+      "imdb": {
+        "value": 5.8,
+        "votes": 66,
+        "via": "kinopoisk_unofficial"
+      }
     }
   },
   "popular": {
@@ -5737,13 +5751,21 @@
         {
           "id": 7661386,
           "votes": 1563
+        },
+        {
+          "id": 5511685,
+          "votes": 3147
+        },
+        {
+          "id": 5253825,
+          "votes": 22878
         }
       ]
     }
   ],
   "daily_budget": {
     "date": "2026-12-30",
-    "used": 70,
+    "used": 75,
     "limit": 210
   }
 }
